@@ -1,5 +1,6 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Estimaciones/CAD a JPG  ( IJPG ).LSP
+;;; Parches aplicados: compat-ijpg
 
 ;;; ============================================================================
 ;;; IJPG.LSP v3.8 - Exportar a JPG/PNG y EMF Vectorial (Recorte Perfecto)
@@ -732,7 +733,7 @@
             )
           )
           (setq wshObj (vlax-create-object "WScript.Shell"))
-          (setq execRes (vl-catch-all-apply '(lambda () (vlax-invoke-method wshObj 'Run psCmd 0 :vlax-true))))
+          (setq execRes (vl-catch-all-apply '(lambda () (vlax-invoke-method wshObj 'Run psCmd 0 :vlax-true)) nil))
           (vlax-release-object wshObj)
           (if (vl-catch-all-error-p execRes)
             (princ (strcat "\n(no se pudo ejecutar recorte automatico: " (vl-catch-all-error-message execRes)))
@@ -797,8 +798,8 @@
               (setq pt1W (trans pt1 1 0))
               (setq pt2W (trans pt2 1 0))
               
-              (setq ss (ssget "_W" pt1W pt2W))
-              (if (not ss) (setq ss (ssget "_C" pt1W pt2W)))
+              (setq ss (ssget "_W" pt1 pt2))
+              (if (not ss) (setq ss (ssget "_C" pt1 pt2)))
               
               (if ss
                 (progn
@@ -810,22 +811,25 @@
                   (setq oldColor (getvar "CECOLOR"))
                   
                   ;; Color blanco puro (invisible en Excel con fondo blanco)
-                  (command-s "_.-COLOR" "255,255,255" "")
+                  ;; MemoPRO: sin -COLOR; el rectángulo se crea blanco
                   ;; Dibujar el rectangulo de la ventana
-                  (command-s "_.RECTANG" pt1W pt2W)
+                  (entmake (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (cons 8 (getvar "CLAYER")) '(62 . 7) '(420 . 16777215) '(100 . "AcDbPolyline") '(90 . 4) '(70 . 1)) (mapcar '(lambda (p / w) (setq w (trans p 1 0)) (list 10 (car w) (cadr w))) (list pt1 (list (car pt2) (cadr pt1) (caddr pt1)) pt2 (list (car pt1) (cadr pt2) (caddr pt1))))))
                   (setq rect (entlast))
                   ;; Añadir a la seleccion
                   (ssadd rect ss)
                   
                   ;; Exportar
-                  (setq ok (vl-catch-all-apply '(lambda () (command-s "_.EXPORT" "_EMF" filepath ss ""))))
+                  (if (findfile filepath) (vl-file-delete filepath))
+                  (setq ok (if command-s (vl-catch-all-apply '(lambda () (command-s "_.EXPORT" "_EMF" filepath ss "")) nil) "ZWCAD"))
                                 
                   (if (or (vl-catch-all-error-p ok) (not (vl-file-size filepath)))
                     (progn
                       (princ "\n(EXPORT EMF no soportado. Usando WMFOUT...)")
                       (if (vl-file-size filepath) (vl-file-delete filepath))
-                      (command-s "_.WMFOUT" filepath ss "")
-                      (princ (strcat "\n*** WMF generado con exito: " filepath " ***"))
+                      (setq filepath (strcat (vl-filename-directory filepath) "\\" (vl-filename-base filepath) ".wmf"))
+                      (if (findfile filepath) (vl-file-delete filepath))
+                      (if command-s (command-s "_.WMFOUT" filepath ss "") (command "_.WMFOUT" filepath ss ""))
+                      (princ (if (findfile filepath) (strcat "\n*** WMF generado con exito: " filepath " ***") "\n*** No se pudo generar el WMF. ***"))
                     )
                     (princ (strcat "\n*** EMF generado con exito: " filepath " ***"))
                   )

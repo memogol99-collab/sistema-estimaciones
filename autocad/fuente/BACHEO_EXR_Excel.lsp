@@ -123,7 +123,7 @@
                 ws (exr:valor (vlax-get-property hojas 'Item 1)))
           (vlax-invoke-method ws 'Activate)
           (setq bloques (exr:llenar ws lista calle esp))
-          (vlax-invoke-method wb 'Save))))
+          (vlax-invoke-method wb 'Save)) nil))
      (vl-catch-all-apply 'vlax-put-property (list xl 'ScreenUpdating :vlax-true))
      (vl-catch-all-apply 'vlax-put-property (list xl 'Visible :vlax-true))
      (foreach o (list ws hojas wb libros xl)

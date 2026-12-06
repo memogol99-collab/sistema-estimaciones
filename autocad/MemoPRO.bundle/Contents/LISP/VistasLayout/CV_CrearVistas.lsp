@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_VistasLayout/Crear Vistas ( CV ).lsp
 
 (defun c:CV (/ pt1 num_vistas ancho alto base_x base_y i y_offset nombre_vista p1 p2 old_osmode old_clayer)
@@ -13,14 +13,14 @@
   
   ; Asegurar que estamos en el espacio modelo
   (if (= (getvar "TILEMODE") 0)
-    (command "_.TILEMODE" "1")
+    (setvar "TILEMODE" 1)
   )
   
   ; Crear capa VISTAS si no existe, con color 24
   (if (not (tblsearch "LAYER" "VISTAS"))
     (progn
-      (command "_.LAYER" "_N" "VISTAS" "")
-      (command "_.LAYER" "_C" "24" "VISTAS" "")
+      (command "_.-LAYER" "_N" "VISTAS" "")
+      (command "_.-LAYER" "_C" "24" "VISTAS" "")
     )
   )
   
@@ -54,7 +54,7 @@
     (setq nombre_vista (strcat (if (< i 10) "0" "") (itoa i)))
     
     ; Crear la vista guardada usando el comando -VIEW
-    (command "_.-VIEW" "_W" nombre_vista p1 p2)
+    (progn (memo:borrar-vista nombre_vista) (command "_.-VIEW" "_W" nombre_vista "_non" p1 "_non" p2))
     
     ; Crear rectángulo en cada vista (en capa VISTAS)
     (command "_.RECTANG" "_non" p1 "_non" p2)

@@ -1,5 +1,6 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Textos/Pendiente ( PTE ).lsp
+;;; Parches aplicados: compat-pte
 
 ; PENDIENTE.LSP 1.6
 ;
@@ -135,7 +136,7 @@
   (if osnap_viejo (setvar "osmode" osnap_viejo))
   (if textsize_viejo (setvar "TEXTSIZE" textsize_viejo))
   (if cmd_viejo (setvar "cmdecho" cmd_viejo))
-  (if (and msg (/= msg "Function cancelled") (/= msg "quit / exit abort"))
+  (if (and msg (not (memo:cancelado-p msg)) T)
    (princ (strcat "\nError: " msg))
   )
   (princ)
@@ -298,7 +299,7 @@
      (setvar "osmode" 0)
      (setvar "TEXTSIZE" altura_texto)
 
-     (command "_text" "c" punto_texto_desfasado "" angulo_txt texto_pte)
+     (memo:texto punto_texto_desfasado altura_texto (* angulo_txt (/ pi 180.0)) texto_pte "C" nil)
 
      (setvar "TEXTSIZE" textsize_viejo)
      (setvar "osmode" osnap_viejo)

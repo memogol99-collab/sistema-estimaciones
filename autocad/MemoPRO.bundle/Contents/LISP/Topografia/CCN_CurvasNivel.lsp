@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Curvas_Nivel ( CCN ).lsp
 
 ;;; ============================================================================
@@ -255,7 +255,7 @@
                 (if (= 0 (car (car (ccn:get 'eligible stats))))
                   (progn (alert "No hay elevaciones validas en objetos desbloqueados. Revise textos/geometria.") (setq code -1))
                   (progn
-                    (setq lot (strcat (vl-string-translate "." "_" (rtos (getvar "CDATE") 2 6)) "_" (itoa (getvar "MILLISECS"))))
+                    (setq lot (strcat (vl-string-translate "." "_" (rtos (getvar "CDATE") 2 6)) "_" (itoa (memo:millisecs))))
                     (setq result (if *ccn:shared* *ccn:shared* (ccn:try 'ccn:classes (list cfg stats lot))))
                     (if (vl-catch-all-error-p result) (progn (alert (ccn:errmsg result)) (setq code -1))
                       (progn (setq classes result) (if (= code 2) (ccn:preview classes)))))))))))
@@ -272,7 +272,7 @@
                   (setq path (ccn:unique-file path))
                   (setq *ccn:temp* (vl-filename-mktemp "ccn_csv_" (vl-filename-directory path) ".tmp"))))))
           (vla-StartUndoMark doc) (setq *ccn:undo* T)
-          (setq i 0 total 0 invalid 0 locked 0 counts nil start (getvar "MILLISECS"))
+          (setq i 0 total 0 invalid 0 locked 0 counts nil start (memo:millisecs))
           (repeat (sslength ss)
             (setq en (ssname ss (float i)))
             (cond
@@ -288,7 +288,7 @@
             (if (= 0 (rem i 1000)) (princ (strcat "\rCCN: " (itoa i) " objetos revisados..."))))
           (if (= total 0) (ccn:fail "No se colorearon objetos."))
           (vla-Regen doc 1)
-          (if (= (ccn:get "zoom" cfg) "1") (vl-catch-all-apply 'command-s (list "_.ZOOM" "_Object" ss "")))
+          (if (= (ccn:get "zoom" cfg) "1") (if command-s (vl-catch-all-apply 'command-s (list "_.ZOOM" "_Object" ss "")) (vl-catch-all-apply 'memo:comando-lista (list (list "_.ZOOM" "_Object" ss "")))))
           (if (= (ccn:get "legend" cfg) "1")
             (progn
               (redraw)
@@ -302,7 +302,7 @@
               (if (not (vl-file-rename *ccn:temp* path)) (ccn:fail "No se pudo publicar el CSV."))
               (setq *ccn:temp* nil)))
           (vla-EndUndoMark doc) (setq *ccn:undo* nil *ccn:journal* nil *ccn:created* nil)
-          (setq elapsed (/ (- (getvar "MILLISECS") start) 1000.0))
+          (setq elapsed (/ (- (memo:millisecs) start) 1000.0))
           (princ (strcat "\nCCN terminado: " (itoa total) " coloreados; " (itoa invalid)
             " ambiguos/variables omitidos; " (itoa locked) " bloqueados. Tiempo: " (rtos elapsed 2 2) " s."))
           (if path (princ (strcat "\nCSV: " path)))

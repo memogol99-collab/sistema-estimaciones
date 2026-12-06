@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_VistasLayout/Configurar Layouts  ( CFTL ).lsp
 
 (defun c:CFTL ( / *error* doc layouts lay_obj nombre_lay lista_lays
@@ -100,7 +100,7 @@
         ;; -- TODOS --
         ((or (null opt_destino) (= opt_destino "Todos"))
           (vlax-for lay (vla-get-Layouts doc)
-            (if (/= (vla-get-Name lay) "Model")
+            (if (= (vla-get-ModelType lay) :vlax-false)
               (setq lista_lays (cons lay lista_lays))
             )
           )
@@ -114,7 +114,7 @@
           (setq temp_obj (getstring T "\nEscribe nombres de layouts separados por coma (ej: Layout1, Layout2): "))
           (foreach n (str-sep temp_obj ",")
             (setq n (vl-string-trim " " n)) ; Quitamos espacios extra
-            (if (and (/= n "") (/= (strcase n) "MODEL"))
+            (if (and (/= n "") (not (memo:nombre-modelo-p n)))
               (if (not (vl-catch-all-error-p (setq temp_obj (vl-catch-all-apply 'vla-Item (list (vla-get-Layouts doc) n)))))
                 (setq lista_lays (cons temp_obj lista_lays))
                 (princ (strcat "\nAdvertencia: Layout '" n "' no encontrado."))

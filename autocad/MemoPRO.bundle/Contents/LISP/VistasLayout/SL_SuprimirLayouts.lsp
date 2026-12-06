@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_VistasLayout/SuprimirLayouts ( SL ).lsp
 ;;; Parches aplicados: prefijo:sl
 
@@ -30,7 +30,7 @@
   ; Crear lista de nombres de layouts (excluyendo Modelo)
   (setq layout_names '())
   (vlax-for layout layouts
-    (if (/= (vla-get-name layout) "Model")
+    (if (= (vla-get-ModelType layout) :vlax-false)
       (setq layout_names (cons (vla-get-name layout) layout_names))
     )
   )
@@ -90,7 +90,7 @@
           '(lambda ()
              (setq layout (vla-item layouts layout_name))
              (vla-delete layout)
-           )
+           ) nil
         )
       )
       

@@ -28,15 +28,18 @@ from xml.sax.saxutils import escape, quoteattr
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import catalogo as cat  # noqa: E402
-import iconos  # noqa: E402
+import iconos
+import compat  # noqa: E402
 
-VERSION = "3.1.1"
+VERSION = "3.2.0"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
 BUNDLE = os.path.join(BASE, "MemoPRO.bundle")
 CONT = os.path.join(BUNDLE, "Contents")
 MENU = "MemoPRO"
+MENU_ZW = "MemoPRO_ZWCAD"        # menú clásico (MNU) para ZWCAD
+GRUPO_ZW = "MemoPRO_ZW"          # su grupo de menú (distinto del CUIX de AutoCAD)
 
 MAX_SIMBOLO = 32
 SIMB = r"[\w\-*:!?.$&]"   # caracteres válidos en un símbolo AutoLISP
@@ -172,6 +175,13 @@ def aplicar_parches(texto, parches, nombre, bitacora):
             texto = reemplazar(texto, '(setq texto_nuevo (getstring T "\\nNuevo texto: "))',
                                '(setq texto_nuevo (memo:pedir-texto "\\nNuevo texto"))', nombre)
             bitacora.append("  - propone como nuevo texto lo copiado en el portapapeles (Enter = usarlo)")
+        elif p in COMPAT_PARCHES:
+            for desc, patron, nuevo_, veces in COMPAT_PARCHES[p]:
+                texto, n = re.subn(patron, nuevo_, texto)
+                if n != veces:
+                    raise SystemExit("Parche %s fallido en %s: %r (%d de %d)" % (p, nombre, desc, n, veces))
+                bitacora.append("  - " + desc)
+                COMPAT_PARCHES_HECHOS.setdefault(nombre, []).append(desc)
         elif p in CFG_PARCHES:
             for viejo, nuevo_ in CFG_PARCHES[p]:
                 texto = reemplazar(texto, viejo, nuevo_, nombre)
@@ -265,6 +275,91 @@ RS_ANCHO = r""";;; MemoPRO: ancho de RS con UN solo punto o el valor tecleado.
      (if (< cruz 0.0) (setq rs:lado -1))
      (if (> largo 0.0) (/ (abs cruz) largo)))))
 """
+
+
+# Arreglos puntuales para AutoCAD 2018+ / ZWCAD 2018+ en inglés o español
+# (lo general lo hace compat.py en todos los archivos).
+#   (descripción, patrón regex, reemplazo, veces que debe aparecer)
+COMPAT_PARCHES = {
+    "compat-rs": [
+        ("RS/RSHATCH: hatch de cada bache sin -HATCH (SOLID no pide escala ni ángulo; ZWCAD pregunta distinto)",
+         r"\(vl-catch-all-apply\s+'\(lambda \(\)\s+\(command \"\._-HATCH\"\s+\"_P\" RS:HATCH_PATTERN RS:HATCH_SCALE RS:HATCH_ANGLE\s+\"_S\" (ent(?:-plinea)?) \"\" \"\"\)\)\)",
+         r"(memo:sombrear \1 RS:HATCH_PATTERN RS:HATCH_SCALE RS:HATCH_ANGLE RS:HATCH_LAYER)", 2),
+        ("RS: número del bache sin el comando TEXT (falla si el estilo ARIAL tiene altura fija)",
+         re.escape('(command "._TEXT" "_S" "ARIAL" "_J" "_MC" centro 0.6 "0" (itoa contador))'),
+         '(memo:texto centro 0.6 0.0 (itoa contador) "MC" "ARIAL")', 1),
+        ("RS: opción Cerrar de PLINE con nombre internacional (_C)",
+         re.escape('(command "._PLINE" pt1 p2 p3-calc p4 "C")'),
+         '(command "._PLINE" pt1 p2 p3-calc p4 "_C")', 1),
+    ],
+    "compat-pte": [
+        ("PTE: rótulo sin el comando TEXT (opción 'c' en inglés y altura fija del estilo)",
+         re.escape('(command "_text" "c" punto_texto_desfasado "" angulo_txt texto_pte)'),
+         '(memo:texto punto_texto_desfasado altura_texto (* angulo_txt (/ pi 180.0)) texto_pte "C" nil)', 1),
+    ],
+    "compat-ijpg": [
+        ("IJPG-EMF: sin -COLOR (el rectángulo blanco se crea ya con su color)",
+         re.escape('(command-s "_.-COLOR" "255,255,255" "")'),
+         ";; MemoPRO: sin -COLOR; el rectángulo se crea blanco", 1),
+        ("IJPG-EMF: rectángulo del borde con entmake (RECTANG recibía puntos universales y usaba OSNAP)",
+         re.escape('(command-s "_.RECTANG" pt1W pt2W)'),
+         "(entmake (append (list '(0 . \"LWPOLYLINE\") '(100 . \"AcDbEntity\") (cons 8 (getvar \"CLAYER\")) "
+         "'(62 . 7) '(420 . 16777215) '(100 . \"AcDbPolyline\") '(90 . 4) '(70 . 1)) "
+         "(mapcar '(lambda (p / w) (setq w (trans p 1 0)) (list 10 (car w) (cadr w))) "
+         "(list pt1 (list (car pt2) (cadr pt1) (caddr pt1)) pt2 (list (car pt1) (cadr pt2) (caddr pt1))))))", 1),
+        ("IJPG-EMF: la ventana de selección usa los puntos del SCP actual (ssget no recibe puntos universales)",
+         r'\(ssget "_(W|C)" pt1W pt2W\)', r'(ssget "_\1" pt1 pt2)', 2),
+        ("IJPG-EMF: EXPORT sólo en AutoCAD (en ZWCAD sus preguntas son otras); si el archivo ya existía se reemplaza",
+         r"(\s*)" + re.escape(r"""(setq ok (vl-catch-all-apply '(lambda () (command-s "_.EXPORT" "_EMF" filepath ss ""))))"""),
+         lambda m: m.group(1) + r"(if (findfile filepath) (vl-file-delete filepath))" + m.group(1)
+         + r"""(setq ok (if command-s (vl-catch-all-apply '(lambda () (command-s "_.EXPORT" "_EMF" filepath ss ""))) "ZWCAD"))""", 1),
+        ("IJPG-EMF: WMFOUT guarda con extensión .wmf (antes quedaba un WMF llamado .emf) y avisa si no se generó",
+         re.escape(r'(command-s "_.WMFOUT" filepath ss "")') + r"(\s*)"
+         + re.escape(r'(princ (strcat "\n*** WMF generado con exito: " filepath " ***"))'),
+         lambda m: r'(setq filepath (strcat (vl-filename-directory filepath) "\\" (vl-filename-base filepath) ".wmf"))'
+         + m.group(1) + r"(if (findfile filepath) (vl-file-delete filepath))"
+         + m.group(1) + r'(command-s "_.WMFOUT" filepath ss "")'
+         + m.group(1) + r'(princ (if (findfile filepath) (strcat "\n*** WMF generado con exito: " filepath " ***") "\n*** No se pudo generar el WMF. ***"))', 1),
+    ],
+    "compat-av": [
+        ("AV: comprueba que la vista exista antes de restaurarla (antes decía 'restaurada' aunque no existiera)",
+         re.escape(r"""(command "_.-view" "_restore" num)""") + r"(\s*)"
+         + re.escape(r"""(princ (strcat "\nVista '" num "' restaurada"))"""),
+         lambda m: r"""(if (tblsearch "VIEW" num)""" + m.group(1)
+         + r"""  (progn (command "_.-view" "_restore" num) (princ (strcat "\nVista '" num "' restaurada")))""" + m.group(1)
+         + r"""  (princ (strcat "\nNo existe la vista '" num "'")))""", 1),
+    ],
+    "compat-sph": [
+        ("SPH: el color de fondo del sombreado es opcional (BackgroundColor no existe en todos los programas)",
+         r"\(vla-get-backgroundcolor (hatchObj|\(vlax-ename->vla-object hentinfo\))\)",
+         r"(vl-catch-all-apply 'vla-get-backgroundcolor (list \1))", 2),
+        ("FH: restaurar el color de fondo sólo si el programa lo admite",
+         re.escape("(vla-put-backgroundcolor (vlax-ename->vla-object ent) BGColor)"),
+         "(vl-catch-all-apply 'vla-put-backgroundcolor (list (vlax-ename->vla-object ent) BGColor))", 1),
+    ],
+    "compat-upp": [
+        ("UPP: al cerrar la polilínea basta con _C (el Enter de más podía repetir PLINE)",
+         re.escape('(command "_C" "")'), '(command "_C")', 1),
+    ],
+    "compat-chs": [
+        ("CHS: HPANNOTATIVE no existe en ZWCAD (ya no detiene el comando)",
+         re.escape('(setvar "HPANNOTATIVE" 0)'),
+         '(vl-catch-all-apply (quote setvar) (list "HPANNOTATIVE" 0))', 1),
+        ("CHS: -HATCH en lugar de BHATCH (BHATCH no existe en todos los programas)",
+         re.escape('(command "._BHATCH")'), '(command "_.-HATCH")', 1),
+    ],
+    "compat-ibc": [
+        ("IBC: inserción sin -INSERT (preguntas distintas con atributos o escala uniforme); "
+         "corrige el giro, que se pasaba en radianes donde -INSERT espera grados",
+         re.escape('(command "_-INSERT" blk_name pt escala_x escala_y angulo)'),
+         '(memo:insertar-bloque blk_name pt escala_x escala_y angulo nil)', 1),
+    ],
+    "compat-ibcz": [
+        ("IBCZ: inserción sin -INSERT (preguntas distintas con atributos o escala uniforme)",
+         re.escape('(command "_-INSERT" blk_name pt escala_x escala_y angulo)'),
+         '(memo:insertar-bloque blk_name pt escala_x escala_y (* pi (/ angulo 180.0)) nil)', 2),
+    ],
+}
 
 
 CFG_PARCHES = {
@@ -388,6 +483,10 @@ def combinar(partes, destino, bitacora):
     return "\r\n\r\n".join(textos)
 
 
+COMPAT_INFORME = []      # (destino, cambios automáticos, avisos pendientes)
+COMPAT_PARCHES_HECHOS = {}   # destino -> [descripción de cada parche compat-* aplicado]
+
+
 def construir_lisp():
     mapa = []          # (destino, [comandos])
     bitacora = []
@@ -398,6 +497,7 @@ def construir_lisp():
     if not parentesis_balanceados(texto):
         raise SystemExit("Paréntesis desbalanceados en " + destino)
     escribir_lisp(destino, texto, origen, [])
+    COMPAT_INFORME.append((destino, [], compat.revisar(texto)))
     for origen, destino, parches in cat.ARCHIVOS:
         base = os.path.splitext(os.path.basename(destino))[0].lower()
         if base in bases:
@@ -420,6 +520,12 @@ def construir_lisp():
         if origen != "@combinar" and (parches or destino in cat.MENSAJES):
             bitacora.append("%s:" % destino)
             texto = aplicar_parches(texto, parches, destino, bitacora)
+        texto, notas = compat.adaptar(texto)
+        if notas:
+            bitacora.append("%s: compatibilidad AutoCAD/ZWCAD, inglés/español:" % destino)
+            for m in sorted(set(m for _, m in notas)):
+                bitacora.append("  - %s (%d)" % (m, sum(1 for _, x in notas if x == m)))
+        COMPAT_INFORME.append((destino, notas, compat.revisar(texto, cat.COMPAT_REVISADO.get(destino, ()))))
         if not parentesis_balanceados(texto):
             raise SystemExit("Paréntesis desbalanceados en " + destino)
         texto = escribir_lisp(destino, texto, origen, parches)
@@ -465,9 +571,23 @@ CARGADOR = r""";;; =============================================================
 ;;;  abrir cada dibujo: define cada comando como "stub" y el archivo real
 ;;;  se carga la primera vez que se usa el comando (carga bajo demanda).
 ;;;  Si existen versiones compiladas (MEMO_COMPILAR) de esta misma versión,
-;;;  carga los .fas en lugar de los .lsp.
+;;;  carga los .fas en lugar de los .lsp (sólo AutoCAD).
+;;;  Funciona en AutoCAD 2018+ y ZWCAD 2018+, en inglés o en español.
 ;;; =====================================================================
 (vl-load-com)
+
+;;; ---------------------------------------------------------------------
+;;; Programa: AutoCAD o ZWCAD
+;;; ---------------------------------------------------------------------
+(defun memo:es-zwcad (/ app nombre)
+  (setq app (vl-catch-all-apply 'vlax-get-acad-object nil)
+        nombre (if (vl-catch-all-error-p app) nil (vl-catch-all-apply 'vla-get-FullName (list app))))
+  (wcmatch (strcase (strcat (vl-princ-to-string (getvar "PRODUCT")) " "
+                            (vl-princ-to-string (getvar "PROGRAM")) " "
+                            (if (= (type nombre) 'STR) nombre "")))
+           "*ZWCAD*,*ZWSOFT*"))
+(setq memo:*zw* (memo:es-zwcad))
+(setq memo:*programa* (if memo:*zw* "ZWCAD" "AUTOCAD"))
 
 ;;; ---------------------------------------------------------------------
 ;;; Copias instaladas: si hay más de una (por ejemplo, una vieja en el
@@ -491,16 +611,26 @@ CARGADOR = r""";;; =============================================================
     (progn (setq v (read-line f)) (close f)))
   (if v v "0"))
 
+(defun memo:ruta-soporte (/ sp pre)
+  (setq sp (vl-catch-all-apply
+             '(lambda () (vla-get-SupportPath (vla-get-Files (vla-get-Preferences (vlax-get-acad-object))))) nil)
+        pre (getvar "ACADPREFIX"))
+  (strcat (if (= (type pre) 'STR) pre "") ";" (if (= (type sp) 'STR) sp "")))
+
 (defun memo:copias (/ dirs pos txt d res)
-  (setq dirs nil txt (getvar "ACADPREFIX"))
+  (setq dirs nil txt (memo:ruta-soporte))
   (while (and txt (/= txt ""))
     (if (setq pos (vl-string-search ";" txt))
       (setq dirs (cons (substr txt 1 pos) dirs) txt (substr txt (+ pos 2)))
       (setq dirs (cons txt dirs) txt "")))
-  (foreach e '("APPDATA" "ProgramFiles" "ProgramData")
-    (if (getenv e)
-      (foreach b '("MemoPRO.bundle" "MEMO_SISTEMA.bundle")   ; nombre actual y el anterior
-        (setq dirs (cons (strcat (getenv e) "/Autodesk/ApplicationPlugins/" b "/Contents") dirs)))))
+  (if memo:*zw*
+    ;; ZWCAD: la copia que deja INSTALAR.bat en %APPDATA%\MemoPRO
+    (if (getenv "APPDATA") (setq dirs (cons (strcat (getenv "APPDATA") "/MemoPRO") dirs)))
+    ;; AutoCAD: los bundles del Autoloader
+    (foreach e '("APPDATA" "ProgramFiles" "ProgramData")
+      (if (getenv e)
+        (foreach b '("MemoPRO.bundle" "MEMO_SISTEMA.bundle")   ; nombre actual y el anterior
+          (setq dirs (cons (strcat (getenv e) "/Autodesk/ApplicationPlugins/" b "/Contents") dirs))))))
   (foreach d dirs
     (setq d (vl-string-right-trim "/" (vl-string-translate "\\" "/" d)))
     (if (and (/= d "") (findfile (strcat d "/MEMO_Cargador.lsp")) (not (assoc (strcase d) res)))
@@ -539,7 +669,7 @@ CARGADOR = r""";;; =============================================================
       (if (and (setq f (findfile (strcat memo:dir-fas "version.txt")))
                (setq f (open f "r")))
         (progn (setq v (read-line f)) (close f) (= v memo:version))))
-    (setq memo:usar-fas (memo:fas-vigente-p))
+    (setq memo:usar-fas (and (not memo:*zw*) (memo:fas-vigente-p)))   ; ZWCAD: siempre los .lsp
 
     ;; Ruta real a cargar (.fas compilado o .lsp)
     (defun memo:ruta (rel / fas)
@@ -605,9 +735,9 @@ CARGADOR = r""";;; =============================================================
             (foreach c (reverse memo:*ya-definidos*) (princ (strcat c " ")))
             (princ "\n      (revise APPLOAD > Conjunto de inicio y quite los LISP viejos)")))
         (setq memo:cargado T)
-        (princ (strcat "\nMemoPRO " memo:version " listo: " (itoa memo:num-comandos)
+        (princ (strcat "\nMemoPRO " memo:version " listo en " (if memo:*zw* "ZWCAD" "AutoCAD") ": " (itoa memo:num-comandos)
                        " comandos" (if memo:usar-fas " (compilados)" "")
-                       ". Escriba MEMO_AYUDA para ver la lista.")))
+                       ". Escriba MEMOPRO para elegir un comando o MEMO_AYUDA para ver la lista.")))
       (princ "\nMEMO: no se encontró MEMO_Cargador.lsp en las rutas de soporte."))))
 
 ;;; ---------------------------------------------------------------------
@@ -623,7 +753,8 @@ CARGADOR = r""";;; =============================================================
   (princ))
 
 (defun c:MEMO_INFO ()
-  (princ (strcat "\nMemoPRO " memo:version))
+  (princ (strcat "\nMemoPRO " memo:version "  en " (if memo:*zw* "ZWCAD" "AutoCAD")
+                 " (" (vl-princ-to-string (getvar "ACADVER")) ")"))
   (princ (strcat "\nCarpeta: " (if memo:raiz memo:raiz "(no encontrada)")))
   (princ "\nCopias instaladas:")
   (foreach c (memo:copias)
@@ -642,7 +773,7 @@ CARGADOR = r""";;; =============================================================
   (if memo:archivos-cargados
     (foreach a (reverse memo:archivos-cargados) (princ (strcat "\n  " a)))
     (princ "\n  (ninguno todavía: se cargan al usar cada comando)"))
-  (princ (strcat "\nMenú @MENU@: " (if (menugroup "@MENU@") "cargado" "NO cargado")))
+  (princ (strcat "\nMenú " (memo:grupo-menu) ": " (if (menugroup (memo:grupo-menu)) "cargado" "NO cargado (escriba MEMO_MENU)")))
   (princ))
 
 (defun c:MEMO_QUITAR_ANTERIOR (/ old n)
@@ -652,7 +783,7 @@ CARGADOR = r""";;; =============================================================
   (setq n 0)
   (foreach g '("MEMO" "MEMO_SISTEMA")      ; menús de versiones anteriores
     (if (menugroup g)
-      (progn (command "_.CUIUNLOAD" g) (setq n (1+ n))
+      (progn (command (if memo:*zw* "_.MENUUNLOAD" "_.CUIUNLOAD") g) (setq n (1+ n))
              (princ (strcat "\nMenú anterior " g " descargado.")))))
   (setvar "CMDECHO" old)
   (if (= n 0) (princ "\nNo hay menús anteriores cargados. Nada que hacer."))
@@ -677,14 +808,69 @@ CARGADOR = r""";;; =============================================================
                (vla-AddMenuItem sub (vla-get-Count sub) (car it) (strcat "^C^C" (cadr it) " "))))))
        (if (= (vla-get-OnMenuBar menu) :vlax-false)
          (vla-InsertInMenuBar menu (vla-get-Count (vla-get-MenuBar acad))))
-       (setvar "MENUBAR" 1))))
+       (vl-catch-all-apply 'setvar '("MENUBAR" 1))
+       T)
+    nil))
   (if (vl-catch-all-error-p r)
     (princ (strcat "\nNo se pudo crear el menú desplegable: " (vl-catch-all-error-message r)))
     (princ "\nMenú desplegable MEMO creado en la barra de menús (arriba)."))
   (princ))
 
+;;; Grupo del menú: AutoCAD usa el CUIX (fichas), ZWCAD el menú clásico MNU
+(defun memo:grupo-menu () (if memo:*zw* "@GRUPOZW@" "@MENU@"))
+
+;;; Pone en la barra de menús los menús desplegables de un grupo
+(defun memo:menu-en-barra (grupo)
+  (vl-catch-all-apply
+    '(lambda (/ acad m)
+       (setq acad (vlax-get-acad-object))
+       (vlax-for m (vla-get-Menus (vla-Item (vla-get-MenuGroups acad) grupo))
+         (if (= (vla-get-OnMenuBar m) :vlax-false)
+           (vla-InsertInMenuBar m (vla-get-Count (vla-get-MenuBar acad))))))
+    nil))
+
+;;; ZWCAD: menú clásico MemoPRO_ZWCAD.mnu (menú desplegable y barras de
+;;; herramientas con iconos). Con el menú se carga MemoPRO_ZWCAD.mnl, que
+;;; carga este sistema en cada dibujo.
+(defun memo:menu-zwcad (/ mnu old)
+  (setq mnu (vl-string-translate "/" "\\" (strcat memo:raiz "/@MENUZW@.mnu")))
+  (princ "\n=== MEMO_MENU (ZWCAD) ===")
+  (cond
+    ((menugroup "@GRUPOZW@")
+     (princ "\nEl menú @GRUPOZW@ ya está cargado."))
+    ((not (findfile mnu))
+     (princ (strcat "\nNo se encuentra " mnu ". Vuelva a ejecutar INSTALAR.bat.")))
+    (T
+     (princ (strcat "\nCargando " mnu " ..."))
+     (vl-catch-all-apply 'vla-Load (list (vla-get-MenuGroups (vlax-get-acad-object)) mnu))
+     (if (not (menugroup "@GRUPOZW@"))
+       (progn
+         (setq old (getvar "FILEDIA"))
+         (setvar "FILEDIA" 0)
+         (command "_.MENULOAD" mnu)
+         (while (> (getvar "CMDACTIVE") 0) (command ""))
+         (setvar "FILEDIA" old)))
+     (if (menugroup "@GRUPOZW@")
+       (princ "\nMenú cargado.")
+       (progn
+         (princ "\n*** ZWCAD no pudo cargar el menú. Se crea el menú desplegable MemoPRO con ActiveX. ***")
+         (memo:menu-activex)))))
+  (if (menugroup "@GRUPOZW@")
+    (progn
+      (memo:menu-en-barra "@GRUPOZW@")
+      (vl-catch-all-apply 'setvar '("MENUBAR" 1))
+      (princ "\nArriba, en la barra de menús, está el menú MemoPRO.")
+      (princ "\nBarras de herramientas: clic derecho sobre cualquier barra > @GRUPOZW@ >")
+      (princ "\n  MemoPRO, MemoPRO Estimaciones, MemoPRO Topografía, MemoPRO Dibujo.")
+      (princ "\nEl comando MEMOPRO abre un cuadro con todos los comandos.")))
+  (princ))
+
 ;;; Carga y muestra el menú MEMO (fichas y menú desplegable)
-(defun c:MEMO_MENU (/ cuix old)
+(defun c:MEMO_MENU ()
+  (if memo:*zw* (memo:menu-zwcad) (memo:menu-autocad))
+  (princ))
+
+(defun memo:menu-autocad (/ cuix old)
   (setq cuix (strcat memo:raiz "/@MENU@.cuix"))
   (princ "\n=== MEMO_MENU ===")
   (if (not (menugroup "@MENU@"))
@@ -709,7 +895,7 @@ CARGADOR = r""";;; =============================================================
     (progn
       (initget "Si No")
       (if (/= (getkword "\n¿Mostrar también la barra de menús clásica con el menú MEMO? [Si/No] <Si>: ") "No")
-        (setvar "MENUBAR" 1))
+        (vl-catch-all-apply 'setvar '("MENUBAR" 1)))
       (command "_.RIBBON")
       (princ "\nMenú MemoPRO cargado. Arriba, en la barra de menús, debe verse el menú MemoPRO.")
       (princ "\nSi las fichas MEMO no aparecen en la cinta:")
@@ -752,10 +938,86 @@ CARGADOR = r""";;; =============================================================
       (princ "\n================================================")))
   (princ))
 
+;;; ---------------------------------------------------------------------
+;;; MEMOPRO: cuadro con TODOS los comandos por grupo y con buscador.
+;;; Sirve en AutoCAD y en ZWCAD (que no tiene las fichas de la cinta).
+;;; ---------------------------------------------------------------------
+(setq memo:*lz-grupo* 0 memo:*lz-cmd* 0 memo:*lz-buscar* "" memo:*lz-vista* nil)
+
+;; Comandos a mostrar: los del grupo elegido o, si hay texto en Buscar,
+;; todos los que lo contienen (nombre, comando o descripción)
+(defun memo:lz-lista (/ txt res)
+  (setq txt (strcase memo:*lz-buscar*))
+  (if (= txt "")
+    (cdr (nth memo:*lz-grupo* memo:*menu-def*))
+    (progn
+      (foreach sec memo:*menu-def*
+        (foreach it (cdr sec)
+          (if (and (vl-string-search txt (strcase (strcat (car it) " " (caddr it))))
+                   (not (assoc (car it) res)))
+            (setq res (cons it res)))))
+      (reverse res))))
+
+(defun memo:lz-desc (/ it)
+  (setq it (nth memo:*lz-cmd* memo:*lz-vista*))
+  (set_tile "desc" (if it (caddr it) "")))
+
+(defun memo:lz-llenar ()
+  (setq memo:*lz-vista* (memo:lz-lista))
+  (start_list "cmds")
+  (foreach it memo:*lz-vista* (add_list (car it)))
+  (end_list)
+  (if (>= memo:*lz-cmd* (length memo:*lz-vista*)) (setq memo:*lz-cmd* 0))
+  (if memo:*lz-vista* (set_tile "cmds" (itoa memo:*lz-cmd*)))
+  (memo:lz-desc))
+
+(defun c:MEMOPRO (/ dcl r it)
+  (setq dcl (memo:dcl-abrir
+              (list "memopro : dialog {"
+                    (strcat "  label = \"MemoPRO " memo:version " - Todos los comandos\";")
+                    "  : row {"
+                    "    : list_box { key = \"grupos\"; label = \"Grupo\"; width = 24; height = 20; }"
+                    "    : column {"
+                    "      : edit_box { key = \"buscar\"; label = \"Buscar (Enter):\"; edit_width = 30; }"
+                    "      : list_box { key = \"cmds\"; label = \"Comando (doble clic = ejecutar)\"; width = 58; height = 18; }"
+                    "    }"
+                    "  }"
+                    "  : text { key = \"desc\"; width = 84; }"
+                    "  : row { alignment = centered; fixed_width = true;"
+                    "    : button { key = \"accept\"; label = \"Ejecutar\"; width = 12; is_default = true; }"
+                    "    : button { key = \"cancel\"; label = \"Cancelar\"; width = 12; is_cancel = true; }"
+                    "  }"
+                    "}")))
+  (cond
+    ((not dcl) (princ "\nNo se pudo crear el cuadro de MemoPRO (carpeta temporal)."))
+    ((not (new_dialog "memopro" (car dcl)))
+     (memo:dcl-cerrar dcl)
+     (princ "\nNo se pudo abrir el cuadro de MemoPRO."))
+    (T
+     (start_list "grupos")
+     (foreach sec memo:*menu-def* (add_list (car sec)))
+     (end_list)
+     (if (>= memo:*lz-grupo* (length memo:*menu-def*)) (setq memo:*lz-grupo* 0))
+     (set_tile "grupos" (itoa memo:*lz-grupo*))
+     (set_tile "buscar" memo:*lz-buscar*)
+     (memo:lz-llenar)
+     (action_tile "grupos" "(setq memo:*lz-grupo* (atoi $value) memo:*lz-cmd* 0 memo:*lz-buscar* \"\") (set_tile \"buscar\" \"\") (memo:lz-llenar)")
+     (action_tile "buscar" "(setq memo:*lz-buscar* $value memo:*lz-cmd* 0) (memo:lz-llenar)")
+     (action_tile "cmds" "(setq memo:*lz-cmd* (atoi $value)) (memo:lz-desc) (if (= $reason 4) (done_dialog 1))")
+     (action_tile "accept" "(done_dialog 1)")
+     (setq r (start_dialog))
+     (memo:dcl-cerrar dcl)
+     (if (and (= r 1) (setq it (nth memo:*lz-cmd* memo:*lz-vista*)))
+       (progn
+         (princ (strcat "\nMemoPRO: " (cadr it)))
+         (memo:llamar (cadr it))))))
+  (princ))
+
 ;;; Compila todos los LISP a FAS (carga más rápida, código protegido).
 (defun c:MEMO_COMPILAR (/ base ok mal res f lista)
-  (if (not vlisp-compile)
-    (princ "\nEsta versión de AutoCAD no tiene vlisp-compile; se siguen usando los .lsp.")
+  (if (or memo:*zw* (not vlisp-compile))
+    (princ (strcat "\n" (if memo:*zw* "ZWCAD" "Esta versión de AutoCAD")
+                   " no tiene vlisp-compile: se siguen usando los .lsp (funcionan igual)."))
     (progn
       (setq base (vl-string-right-trim "/" (vl-filename-directory (vl-string-right-trim "/" memo:dir-fas))))
       (vl-mkdir base)
@@ -782,6 +1044,105 @@ CARGADOR = r""";;; =============================================================
 """
 
 
+INSTALADOR = r""";;; =====================================================================
+;;;  MemoPRO_Instalar.lsp  -  MemoPRO @VERSION@
+;;;  Instalación dentro del programa, SIN el bundle de AutoCAD:
+;;;   - ZWCAD 2018 o posterior (inglés o español);
+;;;   - AutoCAD 2018 o posterior cuando no se puede usar el bundle.
+;;;  Uso (UNA sola vez):
+;;;   1. Ejecute INSTALAR.bat (copia los archivos a %APPDATA%\MemoPRO).
+;;;   2. En ZWCAD (o AutoCAD) escriba APPLOAD y cargue
+;;;      %APPDATA%\MemoPRO\MemoPRO_Instalar.lsp
+;;;      (o arrastre este archivo a la ventana del dibujo).
+;;;  Agrega la carpeta a las rutas de soporte (y, en AutoCAD, a las de
+;;;  confianza), carga el menú y el sistema. Desde entonces MemoPRO se
+;;;  carga solo al abrir cada dibujo (lo carga el menú, con su .mnl).
+;;;  Se puede repetir sin problema (por ejemplo, después de actualizar).
+;;; =====================================================================
+(vl-load-com)
+
+(defun memoi:zwcad-p (/ app nombre)
+  (setq app (vl-catch-all-apply 'vlax-get-acad-object nil)
+        nombre (if (vl-catch-all-error-p app) nil (vl-catch-all-apply 'vla-get-FullName (list app))))
+  (wcmatch (strcase (strcat (vl-princ-to-string (getvar "PRODUCT")) " "
+                            (vl-princ-to-string (getvar "PROGRAM")) " "
+                            (if (= (type nombre) 'STR) nombre "")))
+           "*ZWCAD*,*ZWSOFT*"))
+
+;; Carpeta de MemoPRO: la copia de INSTALAR.bat, la que ya está en las
+;; rutas de soporte o la que indique el usuario
+(defun memoi:carpeta (/ d f)
+  (cond
+    ((and (setq d (getenv "APPDATA"))
+          (findfile (strcat d "\\MemoPRO\\MEMO_Cargador.lsp")))
+     (strcat d "\\MemoPRO"))
+    ((setq f (findfile "MEMO_Cargador.lsp"))
+     (vl-filename-directory f))
+    ((setq f (getfiled "MemoPRO: indique dónde está MEMO_Cargador.lsp" "" "lsp" 0))
+     (if (= (strcase (vl-filename-base f)) "MEMO_CARGADOR") (vl-filename-directory f)))))
+
+;; Agrega carpetas al final de las rutas de soporte (sin repetirlas)
+(defun memoi:rutas (dirs / r)
+  (setq r (vl-catch-all-apply
+    '(lambda (/ files sp nuevo)
+       (setq files (vla-get-Files (vla-get-Preferences (vlax-get-acad-object)))
+             sp (vla-get-SupportPath files)
+             nuevo sp)
+       (foreach d dirs
+         (if (not (vl-string-search (strcat ";" (strcase d) ";") (strcat ";" (strcase nuevo) ";")))
+           (setq nuevo (strcat nuevo (if (= nuevo "") "" ";") d))))
+       (if (/= nuevo sp) (vla-put-SupportPath files nuevo))
+       T)
+    nil))
+  (not (vl-catch-all-error-p r)))
+
+;; AutoCAD: carpeta de confianza (sin avisos de seguridad al cargar)
+(defun memoi:confianza (d / tp)
+  (setq tp (getvar "TRUSTEDPATHS"))
+  (if (and (= (type tp) 'STR)
+           (not (vl-string-search (strcase (strcat d "\\...")) (strcase tp))))
+    (vl-catch-all-apply 'setvar (list "TRUSTEDPATHS" (strcat tp (if (= tp "") "" ";") d "\\...")))))
+
+(defun c:MEMOPRO_INSTALAR (/ zw d)
+  (setq zw (memoi:zwcad-p))
+  (princ (strcat "\n=== Instalación de MemoPRO @VERSION@ en " (if zw "ZWCAD" "AutoCAD") " ==="))
+  (cond
+    ((and (not zw) memo:cargado memo:raiz (wcmatch (strcase memo:raiz) "*APPLICATIONPLUGINS*"))
+     (princ "\nMemoPRO ya está instalado en AutoCAD con INSTALAR.bat (bundle): no hace falta este instalador."))
+    ((not (setq d (memoi:carpeta)))
+     (princ "\nNo se encontró MemoPRO. Ejecute primero INSTALAR.bat (copia los archivos a %APPDATA%\\MemoPRO)."))
+    (T
+     (princ (strcat "\nCarpeta: " d))
+     (if (memoi:rutas (list d (strcat d "\\Iconos") (strcat d "\\Plantillas")))
+       (princ "\nRutas de soporte: listas.")
+       (princ (strcat "\n*** No se pudieron agregar las rutas de soporte. Agréguelas a mano en"
+                      "\n    OPCIONES > Archivos > Rutas de búsqueda de archivos de soporte:"
+                      "\n    " d "\n    " d "\\Iconos\n    " d "\\Plantillas")))
+     (if (not zw) (memoi:confianza d))
+     (setq memo:cargado nil)
+     (load (strcat d "\\MEMO_Cargador.lsp"))
+     (if memo:cargado
+       (progn
+         (c:MEMO_MENU)
+         (princ "\n\nListo. MemoPRO se cargará solo al abrir cada dibujo.")
+         (princ "\nEscriba MEMOPRO para ver todos los comandos.")
+         (princ "\nSi al abrir otro dibujo no aparece 'MemoPRO listo', agregue MEMO_Cargador.lsp")
+         (princ "\nal Conjunto de inicio (APPLOAD > Conjunto de inicio > Contenido)."))
+       (princ "\n*** No se pudo cargar MEMO_Cargador.lsp. ***"))))
+  (princ))
+
+(c:MEMOPRO_INSTALAR)
+"""
+
+
+def construir_instalador():
+    texto = INSTALADOR.replace("@VERSION@", VERSION)
+    if not parentesis_balanceados(texto):
+        raise SystemExit("Instalador desbalanceado")
+    texto = texto.replace("\r\n", "\n").replace("\n", "\r\n")
+    open(os.path.join(CONT, "MemoPRO_Instalar.lsp"), "wb").write(texto.encode("cp1252"))
+
+
 def construir_cargador(mapa):
     autoloads = []
     for destino, cmds in mapa:
@@ -804,11 +1165,13 @@ def construir_cargador(mapa):
         for panel, items in paneles:
             cmds = [c for it in items for c in (it if isinstance(it, list) else [it])]
             menudef.append("  (%s %s)" % (lisp_str(panel), " ".join(
-                "(%s %s)" % (lisp_str("%s (%s)" % (cat.COMANDOS[c][0], c)), lisp_str(c)) for c in cmds)))
+                "(%s %s %s)" % (lisp_str("%s (%s)" % (cat.COMANDOS[c][0], c)), lisp_str(c), lisp_str(cat.COMANDOS[c][1]))
+                for c in cmds)))
     texto = (CARGADOR.replace("@VERSION@", VERSION).replace("@MENUDEF@", "\n".join(menudef)).replace("@NARCH@", str(len(mapa)))
              .replace("@CFG@", "\n".join(cfg)).replace("@AUTOLOADS@", "\n".join(autoloads))
              .replace("@AYUDA@", "\n".join(ayuda)).replace("@RENOMBRES@", "\n".join(ren))
-             .replace("@LIB@", cat.BIBLIOTECA[1][:-4]).replace("@MENU@", MENU))
+             .replace("@LIB@", cat.BIBLIOTECA[1][:-4]).replace("@MENU@", MENU)
+             .replace("@GRUPOZW@", GRUPO_ZW).replace("@MENUZW@", MENU_ZW))
     if not parentesis_balanceados(texto):
         raise SystemExit("Cargador desbalanceado")
     texto = texto.replace("\r\n", "\n").replace("\n", "\r\n")
@@ -819,6 +1182,81 @@ def construir_cargador(mapa):
            "(if (and (not memo:cargado) (findfile \"MEMO_Cargador.lsp\"))\r\n"
            "  (load (findfile \"MEMO_Cargador.lsp\")))\r\n(princ)\r\n")
     open(os.path.join(CONT, MENU + ".mnl"), "wb").write(mnl.encode("ascii"))
+
+
+# ---------------------------------------------------------------------------
+# 2b. Menú clásico para ZWCAD (MNU + MNL)
+# ---------------------------------------------------------------------------
+def _mnu_texto(t):
+    """Etiqueta segura dentro de [ ] en un MNU."""
+    return t.replace("[", "(").replace("]", ")").replace("&", "y").replace('"', "'")
+
+
+def _mnu_id(prefijo, cmd):
+    return "%s_%s" % (prefijo, re.sub(r"[^A-Za-z0-9]", "_", cmd))
+
+
+def construir_mnu_zwcad(dueño):
+    """MemoPRO_ZWCAD.mnu: menú desplegable MemoPRO (fichas > paneles >
+    comandos), barra MemoPRO visible y una barra oculta por ficha.
+    ZWCAD carga MemoPRO_ZWCAD.mnl junto con el menú."""
+    validos = set(dueño) | set(cat.COMANDOS_CARGADOR)
+    t = ["//  %s.mnu - MemoPRO %s para ZWCAD (menú clásico)" % (MENU_ZW, VERSION),
+         "//  Archivo generado por construir_bundle.py: no editar a mano.",
+         "//  Se carga con MEMO_MENU (o con MemoPRO_Instalar.lsp).",
+         "***MENUGROUP=%s" % GRUPO_ZW, "", "***POP1", "**MEMOPRO_POP",
+         "ID_ZW_MEMOPRO [Memo&PRO]",
+         "ID_ZP_MEMOPRO [Todos los comandos... (MEMOPRO)]^C^CMEMOPRO;",
+         "              [--]"]
+    ayudas, usados = [("ID_ZP_MEMOPRO", cat.COMANDOS["MEMOPRO"][1])], {"ID_ZP_MEMOPRO"}
+    for ti, (tab, _k, paneles) in enumerate(cat.FICHAS):
+        t.append("ID_ZW_T%d [->%s]" % (ti, _mnu_texto(tab)))
+        for pi, (panel, items) in enumerate(paneles):
+            cmds = [c for it in items for c in (it if isinstance(it, list) else [it]) if c in validos]
+            t.append("ID_ZW_T%dP%d [->%s]" % (ti, pi, _mnu_texto(panel)))
+            for ci, c in enumerate(cmds):
+                cierre = ""
+                if ci == len(cmds) - 1:
+                    cierre = "<-<-" if pi == len(paneles) - 1 else "<-"
+                ident = _mnu_id("ID_ZP", c)
+                if ident in usados:
+                    ident = "%s_%d%d" % (ident, ti, pi)
+                usados.add(ident)
+                t.append("%s [%s%s (%s)]^C^C%s;" % (ident, cierre, _mnu_texto(cat.COMANDOS[c][0]), c, c))
+                ayudas.append((ident, cat.COMANDOS[c][1]))
+    t += ["", "***TOOLBARS"]
+
+    def barra(nombre, ident, visible, y, cmds):
+        t.append("**%s" % ident)
+        t.append('%s [_Toolbar("%s", _Floating, %s, 200, %d, 1)]' % (ident, _mnu_texto(nombre), visible, y))
+        for c in cmds:
+            if c == "--":
+                t.append("            [--]")
+                continue
+            ib = _mnu_id(ident.replace("TB_", "TBB_"), c)
+            t.append('%s [_Button("%s (%s)", "%s", "%s")]^C^C%s;' % (
+                ib, _mnu_texto(cat.COMANDOS[c][0]), c, nombre_icono(c, 16), nombre_icono(c, 32), c))
+            ayudas.append((ib, cat.COMANDOS[c][1]))
+
+    barra("MemoPRO", "TB_MEMOPRO", "_Show", 120, ["MEMOPRO", "MEMO_AYUDA", "MEMO_CONFIG", "MEMO_INFO"])
+    for ti, (tab, _k, paneles) in enumerate(cat.FICHAS):
+        cmds = []
+        for panel, items in paneles:
+            grandes = [it for it in items if not isinstance(it, list) and it in validos]
+            if grandes:
+                if cmds:
+                    cmds.append("--")
+                cmds += grandes
+        barra(tab, "TB_MEMOPRO_%d" % ti, "_Hide", 160 + 40 * ti, cmds)
+    t += ["", "***HELPSTRINGS"]
+    for ident, desc in ayudas:
+        t.append("%s [%s]" % (ident, _mnu_texto(desc)))
+    texto = "\r\n".join(t) + "\r\n"
+    open(os.path.join(CONT, MENU_ZW + ".mnu"), "wb").write(texto.encode("cp1252"))
+    mnl = (";;; %s.mnl - ZWCAD lo carga junto con %s.mnu (en cada dibujo)\r\n" % (MENU_ZW, MENU_ZW) +
+           "(if (and (not memo:cargado) (findfile \"MEMO_Cargador.lsp\"))\r\n"
+           "  (load (findfile \"MEMO_Cargador.lsp\")))\r\n(princ)\r\n")
+    open(os.path.join(CONT, MENU_ZW + ".mnl"), "wb").write(mnl.encode("ascii"))
 
 
 # ---------------------------------------------------------------------------
@@ -1064,7 +1502,8 @@ def construir_cuix(dueño):
 # ---------------------------------------------------------------------------
 def construir_package():
     pc = """<?xml version="1.0" encoding="utf-8"?>
-<!-- MemoPRO %(v)s - Autoloader de AutoCAD.
+<!-- MemoPRO %(v)s - Autoloader de AutoCAD 2018 o posterior (R22.0 en adelante).
+     En ZWCAD no se usa este archivo: vea LEEME.txt (MemoPRO_Instalar.lsp).
      Copie la carpeta MemoPRO.bundle a:
        %%ProgramFiles%%\\Autodesk\\ApplicationPlugins   (recomendado, ubicación de confianza)
        o %%APPDATA%%\\Autodesk\\ApplicationPlugins       (sin permisos de administrador)
@@ -1075,10 +1514,10 @@ def construir_package():
     AppNameSpace="memo.sistema" HelpFile="./Contents/LEEME.txt"
     ProductCode="{%(pc)s}" UpgradeCode="{%(uc)s}">
   <CompanyDetails Name="MEMO" />
-  <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R20.0"
+  <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R22.0"
       SupportPath="./Contents;./Contents/Iconos;./Contents/Plantillas" />
   <Components Description="MemoPRO">
-    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R20.0" />
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R22.0" />
     <ComponentEntry AppName="MEMO_Menu" Version="%(v)s" ModuleName="./Contents/%(m)s.cuix"
         AppDescription="Menú MEMO con fichas e iconos" LoadOnAutoCADStartup="True" />
     <ComponentEntry AppName="MEMO_Cargador" Version="%(v)s" ModuleName="./Contents/MEMO_Cargador.lsp"
@@ -1095,8 +1534,14 @@ def construir_package():
 
 def construir_leeme(mapa):
     t = ["MemoPRO %s" % VERSION, "=" * 40, "",
-         "Escriba MEMO_AYUDA en AutoCAD para ver todos los comandos.",
-         "Escriba MEMO_INFO para ver la carpeta y los archivos cargados.", "",
+         "AutoCAD 2018 o posterior y ZWCAD 2018 o posterior, en inglés o en español.", "",
+         "Escriba MEMOPRO para elegir cualquier comando en un cuadro con buscador.",
+         "Escriba MEMO_AYUDA para ver todos los comandos en la línea de comandos.",
+         "Escriba MEMO_INFO para ver el programa, la carpeta y los archivos cargados.", "",
+         "AutoCAD: INSTALAR.bat copia esta carpeta como bundle y se carga sola.",
+         "ZWCAD (sólo la primera vez): APPLOAD > cargue %APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp",
+         "  (INSTALAR.bat copia ahí esta carpeta). Agrega las rutas de soporte, carga el",
+         "  menú MemoPRO y las barras de herramientas; después se carga solo en cada dibujo.", "",
          "Archivos LISP incluidos y sus comandos:", ""]
     for d, cs in mapa:
         t.append("  %-45s %s" % (d, " ".join(cs)))
@@ -1108,14 +1553,53 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 > Archivo generado por `herramientas/construir_bundle.py`, a partir de `catalogo.py`.
 > Imprime esta lista o cópiala a Excel y marca cada prueba.
 
-## 0. Prueba automática (2 minutos)
+## 0. Prueba automática (2 minutos, en cada programa)
 
-1. Abre un **dibujo nuevo** (con plantilla vacía).
-2. Escribe `MEMO_INFO`: debe mostrar la carpeta del bundle, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado*.
+1. Abre un **dibujo nuevo** (con plantilla vacía) en AutoCAD o en ZWCAD.
+2. Escribe `MEMO_INFO`: debe decir *MemoPRO @VERSION@ en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.0: MemoPRO y herramientas de áreas (probar primero)
+## 1. Lo nuevo en 3.2: AutoCAD y ZWCAD, en inglés y en español (probar primero)
+
+Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en español**, **AutoCAD en inglés**, **ZWCAD en español** y **ZWCAD en inglés**. En la columna OK anota cuál probaste (por ejemplo *ACAD-ES, ZW-EN*).
+
+### Instalación y menú
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| Z1 | `INSTALAR.bat` como administrador | Dice *Instalado para AutoCAD en ...* y *Copia para ZWCAD en: ...\\AppData\\Roaming\\MemoPRO* | |
+| Z2 | AutoCAD: abre un dibujo | *MemoPRO @VERSION@ listo en AutoCAD* y las fichas MemoPRO, como antes | |
+| Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **MemoPRO** arriba y la barra de herramientas **MemoPRO**, y dice *listo en ZWCAD* | |
+| Z4 | ZWCAD: ciérralo, ábrelo y abre otro dibujo | El menú sigue y los comandos funcionan sin volver a usar APPLOAD | |
+| Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *MemoPRO_ZW* | Se pueden mostrar las barras *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*, con sus iconos | |
+| Z6 | ZWCAD: menú *MemoPRO* → una ficha → un panel → un comando | Ejecuta el comando | |
+| Z7 | `MEMOPRO` | Cuadro con los grupos a la izquierda y sus comandos a la derecha; *Buscar* (Enter) filtra por nombre o descripción; doble clic o *Ejecutar* corre el comando | |
+| Z8 | ZWCAD: `MEMO_COMPILAR` | Avisa que sólo aplica en AutoCAD (sin error) | |
+
+### Comandos que dependían del idioma o de AutoCAD
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| Z9 | Varios comandos (RS, COP, AC, PERFIL...) cancelados con **ESC** a la mitad | No aparece *Function cancelled* / *Función cancelada* como error, y OSMODE, la capa y demás quedan como estaban | |
+| Z10 | `CV` dos veces con el mismo nombre de vista, con OSNAP (Punto final) activado | No pregunta si reemplaza la vista y la vista queda en las esquinas exactas (no salta a un punto cercano) | |
+| Z11 | `COP`, `ASI` y `CSSA` con vistas por concepto | Igual que Z10; textos con su estilo (MONOTXT4/ARIAL) sin preguntas del comando STYLE | |
+| Z12 | `AV`: guardar una vista que ya existe; restaurar una que no existe | Guarda sin preguntar; con la que no existe dice *No existe la vista* (antes decía *restaurada*) | |
+| Z13 | `RS` y luego `HR` | Rectángulo, cotas, número y sombreado sólido. En ZWCAD, si no admite transparencia, el sombreado queda opaco pero **se crea** | |
+| Z14 | `PTE` | Texto de la pendiente centrado y girado como la línea | |
+| Z15 | `CHS`: toca un hatch y luego puntos internos | Hatch nuevo con el patrón, la escala, el ángulo y la capa del de referencia | |
+| Z16 | `SPH` y `FH` | Separa y fusiona; en ZWCAD sin error de *BackgroundColor* | |
+| Z17 | `UPP` | Une los puntos en una polilínea cerrada y el comando termina (no queda otra PLINE abierta) | |
+| Z18 | `IBC` / `IBCZ` | Inserta los bloques con su escala y giro, sin preguntas de atributos | |
+| Z19 | `CLIPIT`: polilínea cerrada (rectángulo o polígono) y luego la imagen | La imagen queda recortada al contorno; si ya tenía recorte, se reemplaza | |
+| Z20 | `IJPG-EMF` con un SCP girado | Sale el área marcada. En ZWCAD, si no puede exportar EMF, genera un **WMF** con el mismo nombre | |
+| Z21 | `ICE` (importar puntos) | Cuadros de mensaje y de abrir archivo sin Express Tools (también en ZWCAD) | |
+| Z22 | `CCN`, `PCC`, `IXYZ`, `CTAF` | Terminan y dicen el tiempo que tardaron (en ZWCAD también) | |
+| Z23 | `CFTL` y `SL` en AutoCAD en inglés y en español | No toman la ficha *Model* / *Modelo* como layout | |
+| Z24 | `PERFIL`: Cancelar en el cuadro, o Enter sin elegir líneas | Sale sin mensajes de error (en ZWCAD también) | |
+| Z25 | `EXR` y `EA` en ZWCAD con Excel instalado | Llenan Excel igual que en AutoCAD | |
+
+## 1a. Versión 3.0 y 3.1: MemoPRO, bacheo y áreas
 
 ### Instalación con el nombre nuevo
 
@@ -1167,7 +1651,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | 19 | `CAS` sobre un círculo | "CIRCULO =PI*r²" (antes salía como RECTANGULO) | |
 | 20 | `HA2`, `AM2`, `QA`, `HAPREF`, `AHINFO` | Ya no existen (todo está en MAREA) | |
 
-## 1a. Lo nuevo en 2.5
+## 1b. Lo nuevo en 2.5
 
 ### Menú
 
@@ -1191,7 +1675,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | 11 | `MEMO_CONFIG` → *patrón del tipo BASE* = `*BASE*,*BAS-*` | Las capas "BAS-..." se reconocen como BASE | |
 | 12 | `MEMO_CONFIG` → *tipos que son RELLENO* agrega SUBBASE | En RESUMEN, SUBBASE suma al relleno | |
 
-## 1b. Versión 2.4: EA
+## 1c. Versión 2.4: EA
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -1205,7 +1689,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | 8 | Un texto "AREA..." en el membrete o en la capa NOTAS | Se ignora | |
 | 9 | `MEMO_CONFIG` → *EA: decimales* = 3 → `EA-HA` | El área se escribe con 3 decimales (12.500) aunque DIMZIN suprima ceros | |
 
-## 1c. Versión 2.3: malla de puntos
+## 1d. Versión 2.3: malla de puntos
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -1218,7 +1702,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | 7 | Batimetría con curva de nivel 0: `MEMO_CONFIG` → *usar curvas con elevación 0* = `SI` | La curva 0 se toma en cuenta (antes se ignoraba siempre) | |
 | 8 | Compara el tiempo con la versión anterior en el mismo dibujo | Igual o más rápido (en las pruebas fue unas 9 veces más rápido) | |
 
-## 1d. Versión 2.2
+## 1e. Versión 2.2
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -1236,7 +1720,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | 12 | `MEMO_CONFIG` → *Tablas: tomar datos del portapapeles* = `PREGUNTAR` → `COP` | Vuelve a preguntar antes de usar lo copiado | |
 | 13 | `MEMO_CONFIG` → *Un solo Deshacer...* = `NO` → abre otro dibujo → `COP` → `U` | Deshace paso por paso, como antes (sirve si algún comando se comportara raro) | |
 
-## 1e. Versión 2.1
+## 1f. Versión 2.1
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -1267,6 +1751,84 @@ def construir_pruebas():
     open(os.path.join(BASE, "LISTA_DE_PRUEBAS.md"), "w", encoding="utf-8").write("\n".join(t) + "\n")
 
 
+COMPAT_REGLAS = [
+    ("Comando u opción sin guion bajo, por ejemplo `\"LINE\"` o `\"C\"`",
+     "En AutoCAD o ZWCAD en español el comando y sus opciones se llaman distinto",
+     "Todos llevan `_` (nombre internacional: `\"_.LINE\"`, `\"_C\"`). El generador se detiene si falta alguno"),
+    ("`command-s`", "No existe en ZWCAD",
+     "`(if command-s (command-s ...) (command ...))`: cada programa usa el que tiene"),
+    ("`command` dentro de `*error*`", "AutoCAD 2015 o posterior no lo permite", "Igual que arriba"),
+    ("`-STYLE`", "Pregunta distinto con fuentes SHX o TrueType, y en ZWCAD",
+     "`memo:estilo-texto` crea o actualiza el estilo directamente"),
+    ("`TEXT`", "Si el estilo tiene altura fija no pregunta la altura y los datos se recorren",
+     "`memo:texto` crea el texto directamente"),
+    ("`-HATCH`", "Con SOLID no pide escala ni ángulo; ZWCAD pregunta en otro orden",
+     "`memo:sombrear` crea el sombreado con ActiveX"),
+    ("`-INSERT`", "Pregunta distinto si el bloque tiene atributos o escala uniforme",
+     "`memo:insertar-bloque` inserta con ActiveX"),
+    ("`LAYER`", "En ZWCAD abre el cuadro de diálogo", "`-LAYER`"),
+    ("`TILEMODE` como comando", "No siempre es comando", "`(setvar \"TILEMODE\" n)`"),
+    ("Funciones de Express Tools (`acet-ui-message`, `acet-ui-txted`, `acet-ui-getfile`)",
+     "No existen en ZWCAD ni en AutoCAD sin Express Tools", "Cuadros propios `memo:ui-*` (DCL)"),
+    ("Mensaje de ESC `\"Function cancelled\"`", "En español es *Función cancelada*",
+     "`memo:cancelado-p` reconoce la cancelación en cualquier idioma"),
+    ("Ficha `\"Model\"`", "En español se llama *Modelo*", "Se reconoce por `ModelType`, no por el nombre"),
+    ("`-VIEW` con una vista que ya existe", "Puede preguntar si se reemplaza; los OSNAP movían la ventana",
+     "Se borra antes con `memo:borrar-vista`; los puntos llevan `_non`"),
+    ("`MILLISECS`", "No existe en todos los programas", "`memo:millisecs` (con respaldo por DATE)"),
+    ("`setvar` de MODEMACRO, MENUBAR, HPANNOTATIVE, BACKGROUNDPLOT...", "No existen en todos los programas",
+     "Protegido con `vl-catch-all-apply`: si no existe, se ignora"),
+    ("`vl-exit-with-error`", "Sólo existe en AutoCAD", "`(exit)`"),
+    ("`(vl-catch-all-apply 'command-s ...)`", "No existe en ZWCAD",
+     "En ZWCAD los datos se pasan uno a uno a `command` (`memo:comando-lista`)"),
+    ("`(vl-catch-all-apply '(lambda () ...))` sin lista de argumentos", "AutoCAD lo acepta; ZWCAD podría exigir la lista",
+     "Se agrega `nil` como lista. El generador se detiene si queda alguno"),
+    ("Un `lambda` protegido que termina en otro `vl-catch-all-apply`",
+     "Si ese último paso falla, todo el bloque cuenta como fallo (HR borraba el sombreado si no se podía poner la transparencia)",
+     "El generador se detiene; el `lambda` debe terminar en `T`"),
+    ("Constantes de ActiveX (`vlax-vbDouble`, `acHatchPatternTypePreDefined`...)", "Podrían faltar en alguna versión de ZWCAD",
+     "`MEMO_Lib` define las `vlax-vb*` si faltan; los tipos de sombreado van como número"),
+]
+
+
+def construir_informe_compat():
+    t = ["# Compatibilidad AutoCAD / ZWCAD - MemoPRO %s" % VERSION, "",
+         "> Archivo generado por `herramientas/construir_bundle.py` (no editar a mano).", "",
+         "## Programas", "",
+         "| Programa | Versiones | Idioma | Instalación |",
+         "|---|---|---|---|",
+         "| AutoCAD | 2018 o posterior | inglés, español u otro | `INSTALAR.bat` (bundle con fichas de cinta) |",
+         "| ZWCAD | 2018 o posterior | inglés o español | `INSTALAR.bat` y una vez `MemoPRO_Instalar.lsp` dentro de ZWCAD (menú y barras de herramientas) |",
+         "",
+         "## Cambios automáticos en todas las rutinas", "",
+         "Al generar el sistema, `herramientas/compat.py` revisa cada llamada de cada LISP y corrige lo que",
+         "depende del programa o del idioma. Los originales en `originales/` no se tocan.", "",
+         "| Qué había | Por qué fallaba | Cómo queda |", "|---|---|---|"]
+    for a, b, c in COMPAT_REGLAS:
+        t.append("| %s | %s | %s |" % (a, b, c))
+    t += ["", "## Cambios por archivo", ""]
+    notas = {}
+    for destino, ns, _avs in COMPAT_INFORME:
+        for _l, m in ns:
+            notas.setdefault(destino, []).append(m)
+    for destino in sorted(set(notas) | set(COMPAT_PARCHES_HECHOS)):
+        t.append("### %s" % destino)
+        for desc in COMPAT_PARCHES_HECHOS.get(destino, []):
+            t.append("- %s" % desc)
+        cuenta = {}
+        for m in notas.get(destino, []):
+            cuenta[m] = cuenta.get(m, 0) + 1
+        for m in sorted(cuenta):
+            t.append("- %s%s" % (m, " (%d)" % cuenta[m] if cuenta[m] > 1 else ""))
+        t.append("")
+    avisos = [(d, l, m) for d, _n, avs in COMPAT_INFORME for l, nivel, m in avs if nivel == "AVISO"]
+    t += ["## Revisión final", "",
+          "Archivos revisados: %d. Errores: 0. Avisos: %d." % (len(COMPAT_INFORME), len(avisos)), ""]
+    for a in avisos:
+        t.append("- AVISO `%s` línea %d: %s" % a)
+    open(os.path.join(BASE, "COMPATIBILIDAD.md"), "w", encoding="utf-8").write("\n".join(t) + "\n")
+
+
 def construir_zip():
     ruta = os.path.join(BASE, "MemoPRO_bundle.zip")
     with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as z:
@@ -1287,12 +1849,22 @@ def main():
     # Plantillas (Excel del generador de bacheo, etc.)
     shutil.copytree(os.path.join(FUENTE, "plantillas"), os.path.join(CONT, "Plantillas"))
     construir_cargador(mapa)
+    construir_instalador()
+    for nombre in ("MEMO_Cargador.lsp", "MemoPRO_Instalar.lsp"):
+        ruta = os.path.join(CONT, nombre)
+        if os.path.exists(ruta):
+            COMPAT_INFORME.append((nombre, [], compat.revisar(open(ruta, encoding="latin-1").read())))
+    errores = [(d, l, m) for d, _n, avs in COMPAT_INFORME for l, nivel, m in avs if nivel == "ERROR"]
+    if errores:
+        raise SystemExit("Compatibilidad AutoCAD/ZWCAD:\n" + "\n".join("  %s L%d: %s" % e for e in errores))
+    construir_informe_compat()
     todos = [c for c in cat.COMANDOS if c in set(dueño) | set(cat.COMANDOS_CARGADOR)]
     faltan = sorted(set(dueño) - set(cat.COMANDOS))
     if faltan:
         raise SystemExit("Comandos sin describir en catalogo.COMANDOS: %s" % faltan)
     iconos.generar(todos, cat, os.path.join(CONT, "Iconos"), nombre_icono)
     en_menu = construir_cuix(dueño)
+    construir_mnu_zwcad(dueño)
     construir_package()
     construir_leeme(mapa)
     construir_pruebas()
@@ -1300,6 +1872,10 @@ def main():
     print("Archivos LISP: %d   Comandos: %d   En menú: %d" % (len(mapa), len(dueño) + len(cat.COMANDOS_CARGADOR), len(en_menu)))
     print("Parches:")
     print("\n".join(bitacora))
+    avisos = [(d, l, m) for d, _n, avs in COMPAT_INFORME for l, nivel, m in avs if nivel == "AVISO"]
+    print("Compatibilidad AutoCAD/ZWCAD: 0 errores, %d avisos (ver COMPATIBILIDAD.md)" % len(avisos))
+    for a in avisos:
+        print("  AVISO %s L%d: %s" % a)
     print("Bundle: %s\nZIP:    %s" % (BUNDLE, z))
 
 

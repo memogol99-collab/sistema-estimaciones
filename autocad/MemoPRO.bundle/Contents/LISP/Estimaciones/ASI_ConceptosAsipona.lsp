@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Estimaciones/Conceptos Asipona ( ASI ).lsp
 ;;; Parches aplicados: prefijo:asi, portapapeles:7, cfg-asi
 
@@ -28,11 +28,11 @@
       (princ "\nCreando estilo MONOTXT4...")
       (if (findfile "monotxt.shx")
         (progn
-          (command "_.-STYLE" "MONOTXT4" "monotxt.shx" "0" "1.0" "0" "_N" "_N" "_N")
+          (memo:estilo-texto "MONOTXT4" "monotxt.shx" "0" "1.0")
           (princ " [con monotxt.shx]")
         )
         (progn
-          (command "_.-STYLE" "MONOTXT4" "simplex.shx" "0" "0.8" "0" "_N" "_N" "_N")
+          (memo:estilo-texto "MONOTXT4" "simplex.shx" "0" "0.8")
           (princ " [con simplex.shx]")
         )
       )
@@ -42,14 +42,14 @@
   (if (not (tblsearch "STYLE" "SIMPLEX"))
     (progn
       (princ "\nCreando estilo SIMPLEX...")
-      (command "_.-STYLE" "SIMPLEX" "simplex.shx" "0" "1.0" "0" "_N" "_N" "_N")
+      (memo:estilo-texto "SIMPLEX" "simplex.shx" "0" "1.0")
     )
   )
   
   (if (not (tblsearch "STYLE" "ARIAL"))
     (progn
       (princ "\nCreando estilo ARIAL...")
-      (command "_.-STYLE" "ARIAL" "Arial" "0" "0.8" "0" "_N" "_N" "_N")
+      (memo:estilo-texto "ARIAL" "Arial" "0" "0.8")
     )
   )
   
@@ -124,7 +124,7 @@
       (if (not (tblsearch "STYLE" "ARIAL"))
         (progn
           (princ "\nCreando estilo ARIAL...")
-          (command "_.-STYLE" "ARIAL" "Arial" "0" "0.2" "0" "_N" "_N" "_N")
+          (memo:estilo-texto "ARIAL" "Arial" "0" "0.2")
         )
       )
       
@@ -288,13 +288,13 @@
               (setvar "OSMODE" 0)  ; Desactivar todos los snaps
               
               (if (= (getvar "TILEMODE") 0)
-                (command "_.TILEMODE" "1")
+                (setvar "TILEMODE" 1)
               )
               
               (if (not (tblsearch "LAYER" "VISTAS"))
                 (progn
-                  (command "_.LAYER" "_N" "VISTAS" "")
-                  (command "_.LAYER" "_C" "24" "VISTAS" "")
+                  (command "_.-LAYER" "_N" "VISTAS" "")
+                  (command "_.-LAYER" "_C" "24" "VISTAS" "")
                 )
               )
               
@@ -316,7 +316,7 @@
                 (setq nombre_vista (strcat (if (< (1+ i) 10) "0" "") (itoa (1+ i))))
                 
                 ;; Crear vista con las coordenadas EXACTAS de la fila
-                (command "_.-VIEW" "_W" nombre_vista p1 p2)
+                (progn (memo:borrar-vista nombre_vista) (command "_.-VIEW" "_W" nombre_vista "_non" p1 "_non" p2))
                 
                 ;; Crear rectángulo de vista con las MISMAS coordenadas
                 (command "_.RECTANG" "_non" p1 "_non" p2)

@@ -1,6 +1,6 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Bloques/Insertar Bloques en Capa ( IBCZ ).lsp
-;;; Parches aplicados: renombrar:PV=IBPV, renombrar:TM=IBTM
+;;; Parches aplicados: renombrar:PV=IBPV, renombrar:TM=IBTM, compat-ibcz
 
 (defun c:IBCZ ( / *error* old_cmd old_osmode blk_list blk_name layer_filter final_layer escala_x escala_y angulo ss pt_count i pt_ent pt found)
   
@@ -8,7 +8,7 @@
   (defun *error* (msg)
     (if old_cmd (setvar "CMDECHO" old_cmd))
     (if old_osmode (setvar "OSMODE" old_osmode))
-    (if (not (member msg '("Function cancelled" "quit / exit abort")))
+    (if (not (memo:cancelado-p msg))
       (princ (strcat "\nError: " msg))
     )
     (princ)
@@ -71,7 +71,7 @@
               
               ; Insertar bloque con la escala definida en la lista
               (setvar "CLAYER" final_layer)
-              (command "_-INSERT" blk_name pt escala_x escala_y angulo)
+              (memo:insertar-bloque blk_name pt escala_x escala_y (* pi (/ angulo 180.0)) nil)
               
               ; Restaurar capa actual
               (setvar "CLAYER" current_layer)
@@ -123,7 +123,7 @@
             
             ; Insertar bloque con la escala definida
             (setvar "CLAYER" final_layer)
-            (command "_-INSERT" blk_name pt escala_x escala_y angulo)
+            (memo:insertar-bloque blk_name pt escala_x escala_y (* pi (/ angulo 180.0)) nil)
             
             (setq pt_count (1+ pt_count))
             (setq i (1+ i))

@@ -1,0 +1,4 @@
+;;; MemoPRO_ZWCAD.mnl - ZWCAD lo carga junto con MemoPRO_ZWCAD.mnu (en cada dibujo)
+(if (and (not memo:cargado) (findfile "MEMO_Cargador.lsp"))
+  (load (findfile "MEMO_Cargador.lsp")))
+(princ)

@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp
 
 ;;; ============================================================================
@@ -953,9 +953,9 @@
         (progn
           (setq *xyz:label-layer* (strcat (xyzt:get "labellayer" cfg) "_" lot))
           (xyzt:layer *xyz:label-layer* '(255 255 255))))
-      (setq start (getvar "MILLISECS"))
+      (setq start (memo:millisecs))
       (xyzt:import cfg *xyzt:polygon* sep classes lot)
-      (setq seconds (/ (- (getvar "MILLISECS") start) 1000.0))
+      (setq seconds (/ (- (memo:millisecs) start) 1000.0))
       (if (< seconds 0.0) (setq seconds 0.0))
       (if *xyzt:log* (progn (close *xyzt:log*) (setq *xyzt:log* nil)))
       (setq newstamp (list (vl-file-size (xyzt:get "file" cfg)) (vl-file-systime (xyzt:get "file" cfg))))

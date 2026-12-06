@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: @combinar
 ;;; Parches aplicados: combinado de 7 archivos
 
@@ -172,7 +172,7 @@
       (setvar "CMDECHO" 0)
       (vl-catch-all-apply
         '(lambda ()
-           (command-s "._-DIMSTYLE" "_R" *rs-old-dimstyle*)))
+           (if command-s (command-s "._-DIMSTYLE" "_R" *rs-old-dimstyle*) (command "._-DIMSTYLE" "_R" *rs-old-dimstyle*))) nil)
       (setvar "CMDECHO" old-cmdecho)))
   (princ))
 
@@ -252,11 +252,7 @@
 
   ;; Metodo: usar -HATCH con seleccion directa de la polilinea recien creada.
   ;; Cada llamada genera un hatch independiente asociado a esa polilinea.
-  (vl-catch-all-apply
-    '(lambda ()
-       (command "._-HATCH"
-                "_P" RS:HATCH_PATTERN RS:HATCH_SCALE RS:HATCH_ANGLE
-                "_S" ent-plinea "" "")))
+  (memo:sombrear ent-plinea RS:HATCH_PATTERN RS:HATCH_SCALE RS:HATCH_ANGLE RS:HATCH_LAYER)
 
   (setq hatch-ent (entlast))
 
@@ -365,7 +361,7 @@
     (vl-catch-all-apply 'setvar (list "CLAYER"   (or *rs-old-clayer*   "0")))
     (vl-catch-all-apply 'setvar (list "SNAPMODE" 0))
     (setq *error* *rs-old-error*)
-    (if (not (member msg '("Function cancelled" "quit / exit abort" "" nil)))
+    (if (not (memo:cancelado-p msg))
       (princ (strcat "\n[ERROR] " msg)))
     (princ))
 
@@ -428,7 +424,7 @@
 
             ;; Dibujar polilinea (rectangulo)
             (setvar "CLAYER" "GEOMETRIA_RECTANGULOS")
-            (command "._PLINE" pt1 p2 p3-calc p4 "C")
+            (command "._PLINE" pt1 p2 p3-calc p4 "_C")
             (setq ent (entlast))
 
             (rs-almacenar-datos-archivo ent contador largo-redondo ancho-redondo)
@@ -452,7 +448,7 @@
 
             ;; Numero central con estilo ARIAL
             (setvar "CLAYER" "NUMEROS_RECTANGULOS")
-            (command "._TEXT" "_S" "ARIAL" "_J" "_MC" centro 0.6 "0" (itoa contador))
+            (memo:texto centro 0.6 0.0 (itoa contador) "MC" "ARIAL")
 
             (setq *rectangulos-lista*
                   (append *rectangulos-lista*
@@ -482,7 +478,7 @@
     (vl-catch-all-apply 'setvar (list "OSMODE"   (or *rs-old-osmode*   0)))
     (vl-catch-all-apply 'setvar (list "CLAYER"   (or *rs-old-clayer*   "0")))
     (setq *error* *rs-old-error*)
-    (if (not (member msg '("Function cancelled" "quit / exit abort" "" nil)))
+    (if (not (memo:cancelado-p msg))
       (princ (strcat "\n[ERROR] " msg)))
     (princ))
   (setq *rs-old-dimstyle* (getvar "DIMSTYLE")
@@ -557,11 +553,7 @@
       (setvar "CLAYER" RS:HATCH_LAYER)
       (while (< i (sslength ss))
         (setq ent (ssname ss i))
-        (vl-catch-all-apply
-          '(lambda ()
-             (command "._-HATCH"
-                      "_P" RS:HATCH_PATTERN RS:HATCH_SCALE RS:HATCH_ANGLE
-                      "_S" ent "" "")))
+        (memo:sombrear ent RS:HATCH_PATTERN RS:HATCH_SCALE RS:HATCH_ANGLE RS:HATCH_LAYER)
         (setq i (1+ i)))
       (setvar "CLAYER" old-clayer)
       (princ (strcat "\n[OK] " (itoa i) " hatches individuales creados en '" RS:HATCH_LAYER "'.")))
@@ -854,7 +846,7 @@
 ;;; ============================================================================
 (defun crear-estilo-texto-arial ()
   (if (not (tblsearch "STYLE" "ARIAL"))
-    (command "._-STYLE" "ARIAL" "arial.ttf" "0" "1" "0" "N" "N" "N")
+    (memo:estilo-texto "ARIAL" "arial.ttf" "0" "1")
   )
 )
 
@@ -2378,7 +2370,7 @@
                 ws (exr:valor (vlax-get-property hojas 'Item 1)))
           (vlax-invoke-method ws 'Activate)
           (setq bloques (exr:llenar ws lista calle esp))
-          (vlax-invoke-method wb 'Save))))
+          (vlax-invoke-method wb 'Save)) nil))
      (vl-catch-all-apply 'vlax-put-property (list xl 'ScreenUpdating :vlax-true))
      (vl-catch-all-apply 'vlax-put-property (list xl 'Visible :vlax-true))
      (foreach o (list ws hojas wb libros xl)
@@ -2449,20 +2441,34 @@
     (vla-get-ModelSpace (vla-get-ActiveDocument (vlax-get-acad-object)))
     r))
 
+;; Transparencia por ActiveX; si el programa no tiene esa propiedad
+;; (algunas versiones de ZWCAD), con el código DXF 440. Si tampoco se
+;; puede, el sombreado se queda (opaco): no se borra.
+(defun hr:transparencia (h / r e)
+  (setq r (vl-catch-all-apply 'vla-put-EntityTransparency (list h (itoa hr:*transparencia*))))
+  (if (vl-catch-all-error-p r)
+    (progn
+      (setq e (entget (vlax-vla-object->ename h)))
+      (vl-catch-all-apply 'entmod
+        (list (append (vl-remove (assoc 440 e) e)
+                      (list (cons 440 (+ 33554432 (fix (* 2.55 (- 100 hr:*transparencia*)))))))))))
+  T)
+
 (defun hr:sombrear (ent / obj h arr r)
   (setq obj (vlax-ename->vla-object ent))
   (setq r (vl-catch-all-apply
     '(lambda ()
-       (setq h (vla-AddHatch (hr:espacio obj) acHatchPatternTypePreDefined "SOLID" :vlax-true))
+       ;; 1 = patrón predefinido (sin depender de la constante de ActiveX)
+       (setq h (vla-AddHatch (hr:espacio obj) 1 "SOLID" :vlax-true))
        (setq arr (vlax-make-safearray vlax-vbObject '(0 . 0)))
        (vlax-safearray-put-element arr 0 obj)
        (vla-AppendOuterLoop h arr)
        (vla-put-Layer h hr:*capa*)
        (vla-Evaluate h)
-       (vl-catch-all-apply 'vla-put-EntityTransparency (list h (itoa hr:*transparencia*))))))
-  (if (vl-catch-all-error-p r)
+       T) nil))
+  (if (or (vl-catch-all-error-p r) (not h))
     (progn (if h (vl-catch-all-apply 'vla-Delete (list h))) nil)
-    T))
+    (hr:transparencia h)))
 
 (defun c:HR (/ ss previos i ent n mal)
   ;; capa del sombreado

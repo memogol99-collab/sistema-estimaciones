@@ -362,3 +362,51 @@ class Lisp:
             return sorted(lst(l), key=functools.cmp_to_key(cmp)) or None
 
         B[Sym("VL-SORT")] = vl_sort
+
+        # Errores atrapados (vl-catch-all-apply) y sin ActiveX: en las
+        # pruebas no hay AutoCAD, así que vlax-get-acad-object falla y el
+        # código toma su camino de respaldo, igual que en un programa sin COM.
+        class ErrorAtrapado:
+            def __init__(self, msg):
+                self.msg = msg
+
+        def catch_all(f, l=None):
+            try:
+                return self.aplicar(f, list(lst(l)))
+            except Exception as e:      # noqa: BLE001 - igual que AutoLISP: atrapa todo
+                return ErrorAtrapado(str(e))
+
+        def sin_activex(*_a):
+            raise RuntimeError("ActiveX no disponible en las pruebas")
+
+        B[Sym("VL-CATCH-ALL-APPLY")] = catch_all
+        B[Sym("VL-CATCH-ALL-ERROR-P")] = lambda x: b(isinstance(x, ErrorAtrapado))
+        B[Sym("VL-CATCH-ALL-ERROR-MESSAGE")] = lambda x: x.msg
+        B[Sym("VLAX-GET-ACAD-OBJECT")] = sin_activex
+        B[Sym("VL-REGISTRY-READ")] = lambda *a: None
+        B[Sym("VL-REGISTRY-WRITE")] = lambda *a: None
+        B[Sym("VL-PRINC-TO-STRING")] = lambda x: "nil" if x is None else str(x)
+
+        def tipo(x):
+            if x is None:
+                return None
+            if isinstance(x, Sym):
+                return Sym("SYM")
+            if isinstance(x, str):
+                return Sym("STR")
+            if isinstance(x, bool):
+                return Sym("SYM")
+            if isinstance(x, int):
+                return Sym("INT")
+            if isinstance(x, float):
+                return Sym("REAL")
+            if isinstance(x, (list, tuple)):
+                return Sym("LIST")
+            if isinstance(x, Func):
+                return Sym("USUBR")
+            if callable(x):
+                return Sym("SUBR")
+            return Sym("VLA-OBJECT")
+
+        if Sym("TYPE") not in B:
+            B[Sym("TYPE")] = tipo

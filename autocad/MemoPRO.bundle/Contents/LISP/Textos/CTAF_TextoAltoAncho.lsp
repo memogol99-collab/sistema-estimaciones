@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Textos/Texto_Alto_Ancho.lsp
 
 (defun c:CTAF ( / *error* oldcmdecho oldregen altura factor ss i ent data starttime endtime segundos)
@@ -23,7 +23,7 @@
   (setq factor (getreal "\nNuevo factor de anchura: "))
   
   ; Contador de tiempo
-  (setq starttime (getvar "MILLISECS"))
+  (setq starttime (memo:millisecs))
   
   ; Seleccionar textos por VENTANA/CRUCE (cambiar aquí)
   (princ "\nSeleccione textos [Ventana/Cruce/Todos/Ayuda] <Ventana>: ")
@@ -58,7 +58,7 @@
       )
       
       ; Calcular tiempo transcurrido
-      (setq endtime (getvar "MILLISECS"))
+      (setq endtime (memo:millisecs))
       (setq segundos (/ (- endtime starttime) 1000.0))
       
       ; Mostrar resultados
@@ -87,7 +87,7 @@
   (setvar "CMDECHO" 0)
   (setvar "REGENMODE" 0)
   
-  (setq starttime (getvar "MILLISECS"))
+  (setq starttime (memo:millisecs))
   
   ; Seleccionar por ventana/cruce en lugar de todos
   (princ "\nSeleccione textos [Altura=0.35, Factor=0.60]: ")
@@ -112,7 +112,7 @@
         (entmod data)
       )
       
-      (setq segundos (/ (- (getvar "MILLISECS") starttime) 1000.0))
+      (setq segundos (/ (- (memo:millisecs) starttime) 1000.0))
       (princ (strcat "\n? Listo! " (itoa (sslength ss)) " textos en " 
                      (rtos segundos 2 2) " segundos"))
     )
@@ -150,7 +150,7 @@
   (setq opcion (getkword "\nSeleccionar por [Todos/Ventana] <Ventana>: "))
   (if (not opcion) (setq opcion "Ventana"))
   
-  (setq starttime (getvar "MILLISECS"))
+  (setq starttime (memo:millisecs))
   
   ; Selección según opción
   (cond
@@ -186,7 +186,7 @@
         )
       )
       
-      (setq endtime (getvar "MILLISECS"))
+      (setq endtime (memo:millisecs))
       (setq segundos (/ (- endtime starttime) 1000.0))
       
       (princ (strcat "\r? Modificados " (itoa (sslength ss)) " textos en " 

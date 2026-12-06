@@ -2,7 +2,7 @@
 setlocal
 title MemoPRO - Instalador
 echo ============================================================
-echo   MemoPRO - Instalacion (Autoloader de AutoCAD)
+echo   MemoPRO - Instalacion para AutoCAD y ZWCAD (2018 o posterior)
 echo ============================================================
 echo.
 set "ORIGEN=%~dp0MemoPRO.bundle"
@@ -25,7 +25,7 @@ if %errorlevel%==0 (
   echo Recomendado: cierre esta ventana y use clic derecho ^> Ejecutar como administrador.
 )
 echo.
-echo Cierre AutoCAD antes de continuar.
+echo Cierre AutoCAD y ZWCAD antes de continuar.
 pause
 
 echo Quitando copias anteriores (MemoPRO y MEMO_SISTEMA)...
@@ -57,12 +57,29 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Instalado en: %DESTINO%\MemoPRO.bundle
+echo Instalado para AutoCAD en: %DESTINO%\MemoPRO.bundle
+
+rem --- Copia para ZWCAD (y para AutoCAD sin bundle): no necesita administrador
+set "ZWDEST=%APPDATA%\MemoPRO"
+if exist "%ZWDEST%" rmdir /s /q "%ZWDEST%" 2>nul
+xcopy "%ORIGEN%\Contents" "%ZWDEST%\" /E /I /Q /Y >nul
+if errorlevel 1 (
+  echo ERROR al copiar a %ZWDEST%
+) else (
+  echo Copia para ZWCAD en:       %ZWDEST%
+)
 echo.
-echo Siguientes pasos:
+echo ---------------------------- AUTOCAD ----------------------------
 echo   1. Abra AutoCAD. Apareceran las fichas MemoPRO Estimaciones, MemoPRO Topografia y MemoPRO Dibujo.
 echo   2. Escriba una sola vez:  MEMO_QUITAR_ANTERIOR   (descarga los menus viejos MEMO y MEMO_SISTEMA)
 echo   3. Quite los LISP viejos de APPLOAD ^> Conjunto de inicio ^(Startup Suite^) si los tenia ahi.
 echo   4. En un dibujo nuevo escriba MEMO_VERIFICAR: debe decir "Todo correcto".
+echo.
+echo ---------------------------- ZWCAD ------------------------------
+echo   Solo la primera vez (las actualizaciones ya no lo necesitan):
+echo   1. Abra ZWCAD y escriba APPLOAD
+echo   2. Cargue el archivo:  %ZWDEST%\MemoPRO_Instalar.lsp
+echo      (o arrastrelo a la ventana del dibujo)
+echo   3. Aparece el menu MemoPRO arriba. Escriba MEMOPRO para ver todos los comandos.
 echo.
 pause

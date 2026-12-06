@@ -1,14 +1,28 @@
 ;;; =====================================================================
-;;;  MEMO_Cargador.lsp  -  MemoPRO 3.1.1
+;;;  MEMO_Cargador.lsp  -  MemoPRO 3.2.0
 ;;;  ARCHIVO GENERADO: no editar a mano; edite herramientas/catalogo.py
 ;;;
 ;;;  Un solo cargador para todos los LISP. NO carga los 45 archivos al
 ;;;  abrir cada dibujo: define cada comando como "stub" y el archivo real
 ;;;  se carga la primera vez que se usa el comando (carga bajo demanda).
 ;;;  Si existen versiones compiladas (MEMO_COMPILAR) de esta misma versión,
-;;;  carga los .fas en lugar de los .lsp.
+;;;  carga los .fas en lugar de los .lsp (sólo AutoCAD).
+;;;  Funciona en AutoCAD 2018+ y ZWCAD 2018+, en inglés o en español.
 ;;; =====================================================================
 (vl-load-com)
+
+;;; ---------------------------------------------------------------------
+;;; Programa: AutoCAD o ZWCAD
+;;; ---------------------------------------------------------------------
+(defun memo:es-zwcad (/ app nombre)
+  (setq app (vl-catch-all-apply 'vlax-get-acad-object nil)
+        nombre (if (vl-catch-all-error-p app) nil (vl-catch-all-apply 'vla-get-FullName (list app))))
+  (wcmatch (strcase (strcat (vl-princ-to-string (getvar "PRODUCT")) " "
+                            (vl-princ-to-string (getvar "PROGRAM")) " "
+                            (if (= (type nombre) 'STR) nombre "")))
+           "*ZWCAD*,*ZWSOFT*"))
+(setq memo:*zw* (memo:es-zwcad))
+(setq memo:*programa* (if memo:*zw* "ZWCAD" "AUTOCAD"))
 
 ;;; ---------------------------------------------------------------------
 ;;; Copias instaladas: si hay más de una (por ejemplo, una vieja en el
@@ -32,16 +46,26 @@
     (progn (setq v (read-line f)) (close f)))
   (if v v "0"))
 
+(defun memo:ruta-soporte (/ sp pre)
+  (setq sp (vl-catch-all-apply
+             '(lambda () (vla-get-SupportPath (vla-get-Files (vla-get-Preferences (vlax-get-acad-object))))) nil)
+        pre (getvar "ACADPREFIX"))
+  (strcat (if (= (type pre) 'STR) pre "") ";" (if (= (type sp) 'STR) sp "")))
+
 (defun memo:copias (/ dirs pos txt d res)
-  (setq dirs nil txt (getvar "ACADPREFIX"))
+  (setq dirs nil txt (memo:ruta-soporte))
   (while (and txt (/= txt ""))
     (if (setq pos (vl-string-search ";" txt))
       (setq dirs (cons (substr txt 1 pos) dirs) txt (substr txt (+ pos 2)))
       (setq dirs (cons txt dirs) txt "")))
-  (foreach e '("APPDATA" "ProgramFiles" "ProgramData")
-    (if (getenv e)
-      (foreach b '("MemoPRO.bundle" "MEMO_SISTEMA.bundle")   ; nombre actual y el anterior
-        (setq dirs (cons (strcat (getenv e) "/Autodesk/ApplicationPlugins/" b "/Contents") dirs)))))
+  (if memo:*zw*
+    ;; ZWCAD: la copia que deja INSTALAR.bat en %APPDATA%\MemoPRO
+    (if (getenv "APPDATA") (setq dirs (cons (strcat (getenv "APPDATA") "/MemoPRO") dirs)))
+    ;; AutoCAD: los bundles del Autoloader
+    (foreach e '("APPDATA" "ProgramFiles" "ProgramData")
+      (if (getenv e)
+        (foreach b '("MemoPRO.bundle" "MEMO_SISTEMA.bundle")   ; nombre actual y el anterior
+          (setq dirs (cons (strcat (getenv e) "/Autodesk/ApplicationPlugins/" b "/Contents") dirs))))))
   (foreach d dirs
     (setq d (vl-string-right-trim "/" (vl-string-translate "\\" "/" d)))
     (if (and (/= d "") (findfile (strcat d "/MEMO_Cargador.lsp")) (not (assoc (strcase d) res)))
@@ -55,10 +79,10 @@
     (setq memo:*mejor* c)))
 
 ;;; Registrar si no hay nada cargado o si lo cargado es una versión anterior
-(if (or (not memo:cargado) (< (memo:ver-num memo:version) (memo:ver-num "3.1.1")))
+(if (or (not memo:cargado) (< (memo:ver-num memo:version) (memo:ver-num "3.2.0")))
   (progn
     (setq memo:*reemplazando* (if memo:cargado memo:version))
-    (setq memo:version "3.1.1" memo:cargado nil)
+    (setq memo:version "3.2.0" memo:cargado nil)
     (setq memo:raiz (if memo:*mejor* (cadr memo:*mejor*)))
     (if (not memo:raiz)
       (progn
@@ -128,7 +152,7 @@
       (if (and (setq f (findfile (strcat memo:dir-fas "version.txt")))
                (setq f (open f "r")))
         (progn (setq v (read-line f)) (close f) (= v memo:version))))
-    (setq memo:usar-fas (memo:fas-vigente-p))
+    (setq memo:usar-fas (and (not memo:*zw*) (memo:fas-vigente-p)))   ; ZWCAD: siempre los .lsp
 
     ;; Ruta real a cargar (.fas compilado o .lsp)
     (defun memo:ruta (rel / fas)
@@ -238,9 +262,9 @@
             (foreach c (reverse memo:*ya-definidos*) (princ (strcat c " ")))
             (princ "\n      (revise APPLOAD > Conjunto de inicio y quite los LISP viejos)")))
         (setq memo:cargado T)
-        (princ (strcat "\nMemoPRO " memo:version " listo: " (itoa memo:num-comandos)
+        (princ (strcat "\nMemoPRO " memo:version " listo en " (if memo:*zw* "ZWCAD" "AutoCAD") ": " (itoa memo:num-comandos)
                        " comandos" (if memo:usar-fas " (compilados)" "")
-                       ". Escriba MEMO_AYUDA para ver la lista.")))
+                       ". Escriba MEMOPRO para elegir un comando o MEMO_AYUDA para ver la lista.")))
       (princ "\nMEMO: no se encontró MEMO_Cargador.lsp en las rutas de soporte."))))
 
 ;;; ---------------------------------------------------------------------
@@ -330,7 +354,7 @@
   (princ "\n   PERFIL           Genera secciones transversales batimétricas con retícula y área.")
   (princ "\n  -- Edición")
   (princ "\n   BPOL             Borra/recorta objetos por un objeto cerrado.")
-  (princ "\n   CLIPIT           Recorta imágenes con un rectángulo (polilínea cerrada).")
+  (princ "\n   CLIPIT           Recorta una imagen con una polilínea cerrada (rectángulo o polígono).")
   (princ "\n  -- Bloques")
   (princ "\n   IBC              Inserta bloques en los puntos de capas *-Punto detectando la escala.")
   (princ "\n   IBCZ             Inserta bloques en capa con escalas definidas.")
@@ -380,13 +404,14 @@
   (princ "\n   CFTL             Configura página de varios layouts a la vez (copiar de uno existente).")
   (princ "\n   SL               Elimina layouts seleccionados de una lista.")
   (princ "\n  -- MEMO")
+  (princ "\n   MEMOPRO          Cuadro con todos los comandos por grupo y con buscador: elige uno y se ejecuta (útil en ZWCAD, que no tiene las fichas).")
   (princ "\n   MEMO_AYUDA       Lista todos los comandos del MemoPRO por categoría.")
   (princ "\n   MEMO_CONFIG      Anchos de tablas, espesor de bacheo, uso del portapapeles, etc.")
   (princ "\n   MEMO_INFO        Muestra versión, carpeta y archivos cargados del MemoPRO.")
   (princ "\n   MEMO_VERIFICAR   Carga todos los archivos y comprueba que cada comando exista (usar en un dibujo nuevo).")
-  (princ "\n   MEMO_COMPILAR    Compila los LISP a FAS en %APPDATA%\\MEMO_SISTEMA\\FAS para cargar más rápido.")
+  (princ "\n   MEMO_COMPILAR    Sólo AutoCAD: compila los LISP a FAS en %APPDATA%\\MEMO_SISTEMA\\FAS para cargar más rápido.")
   (princ "\n   MEMO_QUITAR_ANTERIOR Descarga el menú anterior 'MEMO' (Memo.cuix) para que no se duplique.")
-  (princ "\n   MEMO_MENU        Carga el menú MEMO si no está cargado y explica cómo mostrar las fichas.")
+  (princ "\n   MEMO_MENU        Carga el menú MemoPRO si no está cargado: fichas en AutoCAD; menú y barras de herramientas en ZWCAD.")
   (princ "\n\nComandos renombrados por chocar con tu acad.pgp:")
   (princ "\n   EL    -> ELTN                   (tu alias ELIPSE)")
   (princ "\n   RV    -> BNUM                   (tu alias REVOLUCION)")
@@ -402,7 +427,8 @@
   (princ))
 
 (defun c:MEMO_INFO ()
-  (princ (strcat "\nMemoPRO " memo:version))
+  (princ (strcat "\nMemoPRO " memo:version "  en " (if memo:*zw* "ZWCAD" "AutoCAD")
+                 " (" (vl-princ-to-string (getvar "ACADVER")) ")"))
   (princ (strcat "\nCarpeta: " (if memo:raiz memo:raiz "(no encontrada)")))
   (princ "\nCopias instaladas:")
   (foreach c (memo:copias)
@@ -421,7 +447,7 @@
   (if memo:archivos-cargados
     (foreach a (reverse memo:archivos-cargados) (princ (strcat "\n  " a)))
     (princ "\n  (ninguno todavía: se cargan al usar cada comando)"))
-  (princ (strcat "\nMenú MemoPRO: " (if (menugroup "MemoPRO") "cargado" "NO cargado")))
+  (princ (strcat "\nMenú " (memo:grupo-menu) ": " (if (menugroup (memo:grupo-menu)) "cargado" "NO cargado (escriba MEMO_MENU)")))
   (princ))
 
 (defun c:MEMO_QUITAR_ANTERIOR (/ old n)
@@ -431,7 +457,7 @@
   (setq n 0)
   (foreach g '("MEMO" "MEMO_SISTEMA")      ; menús de versiones anteriores
     (if (menugroup g)
-      (progn (command "_.CUIUNLOAD" g) (setq n (1+ n))
+      (progn (command (if memo:*zw* "_.MENUUNLOAD" "_.CUIUNLOAD") g) (setq n (1+ n))
              (princ (strcat "\nMenú anterior " g " descargado.")))))
   (setvar "CMDECHO" old)
   (if (= n 0) (princ "\nNo hay menús anteriores cargados. Nada que hacer."))
@@ -439,23 +465,23 @@
 
 ;;; Menú desplegable MEMO creado con ActiveX (no necesita el CUIX)
 (setq memo:*menu-def* '(
-  ("Conceptos" ("Tabla Excel (MTABLA)" "MTABLA") ("Obras Públicas (COP)" "COP") ("Asipona (ASI)" "ASI") ("SSA (CSSA)" "CSSA") ("Limpiar conceptos (LCO)" "LCO") ("Limpiar tabla (LIMPIARTABLA)" "LIMPIARTABLA") ("Limpiar SSA (LIMPIARCSSA)" "LIMPIARCSSA"))
-  ("Bacheo" ("Flujo bacheo (MBACHEO)" "MBACHEO") ("Rectángulo (RS)" "RS") ("Renumerar (BNUM)" "BNUM") ("Cotar baches (COTB)" "COTB") ("Generador Excel (EXR)" "EXR") ("Sombrear baches (HR)" "HR") ("Borrar textos (BTR)" "BTR") ("Re-hatch (RSHATCH)" "RSHATCH") ("Cotas 2 dec. (RSC)" "RSC") ("Estilo cota (AEC)" "AEC") ("Redondear cotas (RC2)" "RC2") ("Config. RS (RS-CONFIG)" "RS-CONFIG") ("Ver lista (VERLISTA)" "VERLISTA") ("Asignar XDATA (AXD)" "AXD") ("Exportar CSV (EXRCSV)" "EXRCSV"))
-  ("Secciones" ("Elevación T.N. (ELTN)" "ELTN") ("Figuras con fórmula (CAS)" "CAS") ("Área terreno-corte (AS)" "AS") ("Números 00.00 (R00)" "R00"))
-  ("Áreas" ("Áreas (MAREA) (MAREA)" "MAREA") ("Área a texto (HA)" "HA") ("Hatches a texto (AH)" "AH") ("Áreas contorno (AC)" "AC") ("Exportar áreas (EA)" "EA") ("Sólo exportar (HAEA-EXPORT)" "HAEA-EXPORT"))
-  ("Imagen" ("CAD a JPG (IJPG)" "IJPG") ("CAD a EMF (IJPG-EMF)" "IJPG-EMF") ("Trazador JPG (IJPG-PC3)" "IJPG-PC3"))
-  ("Puntos" ("Importar puntos (ICE)" "ICE") ("Puntos a capas (PCC)" "PCC") ("Malla de puntos (MALLA-PUNTOS)" "MALLA-PUNTOS") ("Unir puntos (UPP)" "UPP") ("Unir puntos (osnap) (UPPA)" "UPPA") ("Punto en texto (PIT)" "PIT") ("Exportar puntos (EXPORTAR-PUNTOS)" "EXPORTAR-PUNTOS") ("Coord. polígono (X-Y)" "X-Y") ("Color por Z (CPEC)" "CPEC"))
-  ("Curvas de nivel" ("Color curvas (CCN)" "CCN") ("Elevar curvas (ECN)" "ECN") ("Propagar (ECN-P)" "ECN-P") ("Manual (ECN-M)" "ECN-M") ("Etiquetas auto (ECN-ETIQ)" "ECN-ETIQ") ("Etiqueta manual (ECN-ETIQM)" "ECN-ETIQM") ("Recolorear (ECN-RECOLOR)" "ECN-RECOLOR") ("Duplicados (ECN-DUPLICADOS)" "ECN-DUPLICADOS") ("Config. ECN (ECN-CONFIG)" "ECN-CONFIG") ("Deshacer ECN (ECN-DESHACER)" "ECN-DESHACER") ("Listar (ECN-LISTA)" "ECN-LISTA"))
-  ("Batimetría XYZ" ("XYZ-Tools (XYZ)" "XYZ") ("Importar XYZ (IXYZ)" "IXYZ") ("Procesar XYZ (PZ)" "PZ") ("Puntos Z (P-Z)" "P-Z") ("Unir XYZ (XYZU)" "XYZU") ("Exportar XYZ (EXYZ)" "EXYZ") ("Invertir Z (IZ)" "IZ") ("Offset Z (OZ)" "OZ") ("Z mín/máx (ZM)" "ZM") ("Lotes (XYZLOTES)" "XYZLOTES") ("Borrar lote (XYZBORRAR)" "XYZBORRAR") ("Ayuda XYZ (XYZAYUDA)" "XYZAYUDA"))
-  ("Perfiles" ("Perfil transv. (PERFIL)" "PERFIL"))
-  ("Edición" ("Borra por pol. (BPOL)" "BPOL") ("CLIPIT (CLIPIT)" "CLIPIT"))
-  ("Bloques" ("Bloques en capa (IBC)" "IBC") ("Bloques escala (IBCZ)" "IBCZ") ("Bloques múltiples (IBM)" "IBM") ("Árboles (ARBOLES)" "ARBOLES") ("RAP (RAP)" "RAP") ("Descarga (DES)" "DES") ("PV existente (IBPV)" "IBPV") ("Poste TM (IBTM)" "IBTM") ("Poste CFE (CFE)" "CFE") ("Ver bloques (VERBLOQUES)" "VERBLOQUES") ("Ver capas (VERCAPAS)" "VERCAPAS") ("Ver escalas (CONFIGESCALAS)" "CONFIGESCALAS"))
-  ("Textos" ("Copiar texto (CTB)" "CTB") ("Copia + estilo (CTE)" "CTE") ("Copia + prop. (CTP)" "CTP") ("Igualar prop. (IPT)" "IPT") ("Copia numerada (CTN)" "CTN") ("Sumar valor (STV)" "STV") ("Cambiar texto (CTX)" "CTX") ("Alinear (ALIT)" "ALIT") ("Rotar texto (RTT)" "RTT") ("May/Min (UL)" "UL") ("Prefijo/Sufijo (PS)" "PS") ("Pref/Suf indiv. (PREFSUFIND)" "PREFSUFIND") ("Config. Pref/Suf (SETPREFSUF)" "SETPREFSUF") ("Sumar textos (ST)" "ST") ("Pendiente (PTE)" "PTE") ("Alto/Ancho (CTAF)" "CTAF"))
-  ("Coordenadas" ("Coordenadas (CORM)" "CORM") ("Coord. punto (COR)" "COR") ("Coord. rápida (COR2)" "COR2"))
-  ("Hatch" ("Fusionar (FH)" "FH") ("Separar (SPH)" "SPH") ("Hatch similar (CHS)" "CHS"))
-  ("Vistas" ("Crear vistas (CV)" "CV") ("Guardar vista (GV)" "GV") ("Activar vista (AV)" "AV") ("Borrar vistas (BV)" "BV"))
-  ("Layouts" ("Clonar layout (CLO)" "CLO") ("Config. layouts (CFTL)" "CFTL") ("Suprimir layouts (SL)" "SL"))
-  ("MEMO" ("Ayuda (MEMO_AYUDA)" "MEMO_AYUDA") ("Configurar (MEMO_CONFIG)" "MEMO_CONFIG") ("Info (MEMO_INFO)" "MEMO_INFO") ("Verificar (MEMO_VERIFICAR)" "MEMO_VERIFICAR") ("Compilar (MEMO_COMPILAR)" "MEMO_COMPILAR") ("Quitar menú viejo (MEMO_QUITAR_ANTERIOR)" "MEMO_QUITAR_ANTERIOR") ("Mostrar menú (MEMO_MENU)" "MEMO_MENU"))
+  ("Conceptos" ("Tabla Excel (MTABLA)" "MTABLA" "Tabla de conceptos desde el portapapeles: detecta el formato (5 col. Obras Públicas, 7 Asipona, 4 SSA) y llama a COP/ASI/CSSA.") ("Obras Públicas (COP)" "COP" "Tabla de conceptos de 5 columnas (No. | Código | Concepto | Unidad | Precio). Lee lo copiado en Excel (portapapeles).") ("Asipona (ASI)" "ASI" "Tabla de conceptos de 7 columnas (No. | Código | Descripción | Unidad | P.U. | Cantidad | Importe) con total. Lee el portapapeles.") ("SSA (CSSA)" "CSSA" "Tabla de conceptos formato SSA (No. | Concepto | Unidad | Cantidad) con recuadros. Lee el portapapeles.") ("Limpiar conceptos (LCO)" "LCO" "Borra TEXT y MTEXT de la capa CONCEPTOS.") ("Limpiar tabla (LIMPIARTABLA)" "LIMPIARTABLA" "Borra textos de las capas CONCEPTOS y ENCABEZADOS (tablas COP/ASI).") ("Limpiar SSA (LIMPIARCSSA)" "LIMPIARCSSA" "Borra los elementos creados por CSSA."))
+  ("Bacheo" ("Flujo bacheo (MBACHEO)" "MBACHEO" "Bacheo paso a paso: Dibujar > Numerar > Cotar > Hatch > Exportar.") ("Rectángulo (RS)" "RS" "Dibuja rectángulos (baches) de cualquier medida, con cotas por fuera y hatch individual en capa Hatch_Bache.") ("Renumerar (BNUM)" "BNUM" "Renumera los rectángulos seleccionados por vecino más cercano.") ("Cotar baches (COTB)" "COTB" "Anota largo y ancho de cada rectángulo en la capa GEOMETRIA_RECTANGULOS.") ("Generador Excel (EXR)" "EXR" "Llena el formato Generador de Bacheo (Excel): No., largo y ancho en bloques de 5 columnas x 22; área, volumen y acumulados por fórmula.") ("Sombrear baches (HR)" "HR" "Sin preguntas: sombreado SÓLIDO al 70% de transparencia en todos los baches (reemplaza los anteriores).") ("Borrar textos (BTR)" "BTR" "Borra los textos que quedan dentro de los rectángulos seleccionados.") ("Re-hatch (RSHATCH)" "RSHATCH" "Vuelve a aplicar el hatch a polilíneas existentes.") ("Cotas 2 dec. (RSC)" "RSC" "Crea cotas con 2 decimales (estilo de RS).") ("Estilo cota (AEC)" "AEC" "Actualiza el estilo de cota usado por RS.") ("Redondear cotas (RC2)" "RC2" "Redondea cotas existentes a 2 decimales.") ("Config. RS (RS-CONFIG)" "RS-CONFIG" "Configura patrón, escala, ángulo, color y capa del hatch de RS.") ("Ver lista (VERLISTA)" "VERLISTA" "Muestra la lista de rectángulos en memoria.") ("Asignar XDATA (AXD)" "AXD" "Asigna XDATA (número, largo, ancho) a rectángulos existentes.") ("Exportar CSV (EXRCSV)" "EXRCSV" "Exportación anterior a CSV: número, largo, ancho, área, volumen y acumulado."))
+  ("Secciones" ("Elevación T.N. (ELTN)" "ELTN" "Coloca elevaciones de terreno natural en secciones (escala vertical 1:1000 o 1:100).") ("Figuras con fórmula (CAS)" "CAS" "Generador: triángulos, trapecios, rectángulos, círculos con su fórmula y el área total.") ("Área terreno-corte (AS)" "AS" "Área entre la línea de terreno y la de corte, con su fórmula por trapecios.") ("Números 00.00 (R00)" "R00" "Cambia números de los textos por 00.00 (conserva 'M2')."))
+  ("Áreas" ("Áreas (MAREA) (MAREA)" "MAREA" "Cuadro de diálogo de áreas: elige la herramienta y cómo escribir el área.") ("Área a texto (HA)" "HA" "Hatch o área cerrada -> su texto, uno tras otro (Enter = terminar). Formato según MAREA.") ("Hatches a texto (AH)" "AH" "Hatches seleccionados -> su texto del mismo tipo (motor de EA, por recuadro de sección).") ("Áreas contorno (AC)" "AC" "Tocar dentro de los contornos y sumar por tipo (AC=, ACA=, AB=, ASR=, AT=); respeta tus capas.") ("Exportar áreas (EA)" "EA" "Secciones: etiquetar por capa y exportar a Excel con hoja RESUMEN (cuadro de diálogo).") ("Sólo exportar (HAEA-EXPORT)" "HAEA-EXPORT" "Sólo exporta las áreas a Excel/CSV."))
+  ("Imagen" ("CAD a JPG (IJPG)" "IJPG" "Exporta el área seleccionada a imagen JPG/PNG con recorte exacto.") ("CAD a EMF (IJPG-EMF)" "IJPG-EMF" "Exporta el área seleccionada a EMF vectorial sin bordes.") ("Trazador JPG (IJPG-PC3)" "IJPG-PC3" "Configura el trazador PC3 para JPG/PNG."))
+  ("Puntos" ("Importar puntos (ICE)" "ICE" "Importa puntos desde TXT/CSV/XYZ con capas y etiquetas.") ("Puntos a capas (PCC)" "PCC" "Clasifica puntos y textos de CivilCAD en capas.") ("Malla de puntos (MALLA-PUNTOS)" "MALLA-PUNTOS" "Genera malla de puntos interpolando entre curvas de nivel, con coloreo y etiquetas.") ("Unir puntos (UPP)" "UPP" "Une puntos con una polilínea.") ("Unir puntos (osnap) (UPPA)" "UPPA" "UPP con referencia a objetos automática (nodo, punto medio, intersección).") ("Punto en texto (PIT)" "PIT" "Convierte '-18 36' en '-18.36' y crea puntos en el punto de inserción.") ("Exportar puntos (EXPORTAR-PUNTOS)" "EXPORTAR-PUNTOS" "Exporta puntos a CSV.") ("Coord. polígono (X-Y)" "X-Y" "Exporta las coordenadas X Y de una polilínea a TXT.") ("Color por Z (CPEC)" "CPEC" "Colorea puntos AutoCAD según su elevación."))
+  ("Curvas de nivel" ("Color curvas (CCN)" "CCN" "Colorea curvas de nivel existentes por intervalos (no modifica geometría).") ("Elevar curvas (ECN)" "ECN" "Asigna elevación a curvas de nivel y las etiqueta (menú principal).") ("Propagar (ECN-P)" "ECN-P" "ECN: propagación de elevación por clic.") ("Manual (ECN-M)" "ECN-M" "ECN: método manual.") ("Etiquetas auto (ECN-ETIQ)" "ECN-ETIQ" "ECN: etiquetas automáticas con intervalo.") ("Etiqueta manual (ECN-ETIQM)" "ECN-ETIQM" "ECN: etiqueta manual con intervalo.") ("Recolorear (ECN-RECOLOR)" "ECN-RECOLOR" "ECN: colorear por elevación.") ("Duplicados (ECN-DUPLICADOS)" "ECN-DUPLICADOS" "ECN: limpia etiquetas duplicadas.") ("Config. ECN (ECN-CONFIG)" "ECN-CONFIG" "ECN: configurar parámetros.") ("Deshacer ECN (ECN-DESHACER)" "ECN-DESHACER" "ECN: deshace el último coloreo.") ("Listar (ECN-LISTA)" "ECN-LISTA" "ECN: lista curvas por capa/elevación."))
+  ("Batimetría XYZ" ("XYZ-Tools (XYZ)" "XYZ" "Menú principal de XYZ-Tools (importar, procesar, unir, exportar).") ("Importar XYZ (IXYZ)" "IXYZ" "Importa archivos XYZ con simbología por profundidad.") ("Procesar XYZ (PZ)" "PZ" "Procesa archivos XYZ (5 modos de procesamiento).") ("Puntos Z (P-Z)" "P-Z" "Herramientas de puntos (Procesa_Puntos).") ("Unir XYZ (XYZU)" "XYZU" "Une varios archivos XYZ.") ("Exportar XYZ (EXYZ)" "EXYZ" "Exporta puntos seleccionados a XYZ.") ("Invertir Z (IZ)" "IZ" "Invierte el signo de Z de los puntos seleccionados.") ("Offset Z (OZ)" "OZ" "Suma una distancia a la Z de los puntos seleccionados.") ("Z mín/máx (ZM)" "ZM" "Muestra Z mínima y máxima de la selección.") ("Lotes (XYZLOTES)" "XYZLOTES" "Lista los lotes importados.") ("Borrar lote (XYZBORRAR)" "XYZBORRAR" "Borra un lote importado.") ("Ayuda XYZ (XYZAYUDA)" "XYZAYUDA" "Ayuda de XYZ-Tools."))
+  ("Perfiles" ("Perfil transv. (PERFIL)" "PERFIL" "Genera secciones transversales batimétricas con retícula y área."))
+  ("Edición" ("Borra por pol. (BPOL)" "BPOL" "Borra/recorta objetos por un objeto cerrado.") ("CLIPIT (CLIPIT)" "CLIPIT" "Recorta una imagen con una polilínea cerrada (rectángulo o polígono)."))
+  ("Bloques" ("Bloques en capa (IBC)" "IBC" "Inserta bloques en los puntos de capas *-Punto detectando la escala.") ("Bloques escala (IBCZ)" "IBCZ" "Inserta bloques en capa con escalas definidas.") ("Bloques múltiples (IBM)" "IBM" "Copia un bloque de referencia a múltiples puntos.") ("Árboles (ARBOLES)" "ARBOLES" "Inserta 'Arbol' (escala 760.32).") ("RAP (RAP)" "RAP" "Inserta 'RAP'.") ("Descarga (DES)" "DES" "Inserta 'Descarga'.") ("PV existente (IBPV)" "IBPV" "Inserta 'PV Existente'.") ("Poste TM (IBTM)" "IBTM" "Inserta 'Poste de TM'.") ("Poste CFE (CFE)" "CFE" "Inserta 'Poste de CFE'.") ("Ver bloques (VERBLOQUES)" "VERBLOQUES" "Muestra los bloques existentes en el dibujo.") ("Ver capas (VERCAPAS)" "VERCAPAS" "Muestra las capas finales requeridas.") ("Ver escalas (CONFIGESCALAS)" "CONFIGESCALAS" "Muestra las escalas configuradas."))
+  ("Textos" ("Copiar texto (CTB)" "CTB" "Caja de herramientas de texto (diálogo con 6 herramientas).") ("Copia + estilo (CTE)" "CTE" "Copia texto con opción de estilo.") ("Copia + prop. (CTP)" "CTP" "Copia texto con propiedades (texto / todo / sólo rotación).") ("Igualar prop. (IPT)" "IPT" "Iguala propiedades de texto.") ("Copia numerada (CTN)" "CTN" "Copia texto con numeración automática (V-1, V-2, V-3...).") ("Sumar valor (STV)" "STV" "Suma o resta un valor a textos numéricos.") ("Cambiar texto (CTX)" "CTX" "Cambia los textos seleccionados por un texto tecleado (Enter = usar el texto copiado).") ("Alinear (ALIT)" "ALIT" "Alinea textos (TEXT/MTEXT) en vertical u horizontal.") ("Rotar texto (RTT)" "RTT" "Rota textos sobre su punto medio.") ("May/Min (UL)" "UL" "Cambia entre mayúsculas y minúsculas.") ("Prefijo/Sufijo (PS)" "PS" "Agrega prefijo y/o sufijo a varios textos.") ("Pref/Suf indiv. (PREFSUFIND)" "PREFSUFIND" "Agrega prefijo/sufijo texto por texto.") ("Config. Pref/Suf (SETPREFSUF)" "SETPREFSUF" "Establece los valores por defecto de PS.") ("Sumar textos (ST)" "ST" "Suma los valores numéricos de los textos seleccionados.") ("Pendiente (PTE)" "PTE" "Rotula la pendiente entre dos puntos.") ("Alto/Ancho (CTAF)" "CTAF" "Cambia altura y factor de ancho de textos."))
+  ("Coordenadas" ("Coordenadas (CORM)" "CORM" "Actualiza textos E/N/Z con las coordenadas de varios puntos.") ("Coord. punto (COR)" "COR" "Actualiza textos con coordenadas (decimales y prefijo).") ("Coord. rápida (COR2)" "COR2" "Coordenadas rápido (3 decimales, con prefijo)."))
+  ("Hatch" ("Fusionar (FH)" "FH" "Fusiona varios hatches en uno solo con el patrón de referencia.") ("Separar (SPH)" "SPH" "Separa un hatch compuesto en un hatch por frontera.") ("Hatch similar (CHS)" "CHS" "Crea un hatch con las propiedades de otro."))
+  ("Vistas" ("Crear vistas (CV)" "CV" "Crea vistas en capa VISTAS a partir de puntos.") ("Guardar vista (GV)" "GV" "Guarda la vista actual con número o nombre.") ("Activar vista (AV)" "AV" "Restaura una vista guardada.") ("Borrar vistas (BV)" "BV" "Lista y borra vistas guardadas."))
+  ("Layouts" ("Clonar layout (CLO)" "CLO" "Copia el layout activo N veces con prefijo.") ("Config. layouts (CFTL)" "CFTL" "Configura página de varios layouts a la vez (copiar de uno existente).") ("Suprimir layouts (SL)" "SL" "Elimina layouts seleccionados de una lista."))
+  ("MEMO" ("Todos los comandos (MEMOPRO)" "MEMOPRO" "Cuadro con todos los comandos por grupo y con buscador: elige uno y se ejecuta (útil en ZWCAD, que no tiene las fichas).") ("Ayuda (MEMO_AYUDA)" "MEMO_AYUDA" "Lista todos los comandos del MemoPRO por categoría.") ("Configurar (MEMO_CONFIG)" "MEMO_CONFIG" "Anchos de tablas, espesor de bacheo, uso del portapapeles, etc.") ("Info (MEMO_INFO)" "MEMO_INFO" "Muestra versión, carpeta y archivos cargados del MemoPRO.") ("Verificar (MEMO_VERIFICAR)" "MEMO_VERIFICAR" "Carga todos los archivos y comprueba que cada comando exista (usar en un dibujo nuevo).") ("Compilar (MEMO_COMPILAR)" "MEMO_COMPILAR" "Sólo AutoCAD: compila los LISP a FAS en %APPDATA%\\MEMO_SISTEMA\\FAS para cargar más rápido.") ("Quitar menú viejo (MEMO_QUITAR_ANTERIOR)" "MEMO_QUITAR_ANTERIOR" "Descarga el menú anterior 'MEMO' (Memo.cuix) para que no se duplique.") ("Mostrar menú (MEMO_MENU)" "MEMO_MENU" "Carga el menú MemoPRO si no está cargado: fichas en AutoCAD; menú y barras de herramientas en ZWCAD."))
 ))
 
 (defun memo:menu-activex (/ acad menus menu sub r)
@@ -472,14 +498,69 @@
                (vla-AddMenuItem sub (vla-get-Count sub) (car it) (strcat "^C^C" (cadr it) " "))))))
        (if (= (vla-get-OnMenuBar menu) :vlax-false)
          (vla-InsertInMenuBar menu (vla-get-Count (vla-get-MenuBar acad))))
-       (setvar "MENUBAR" 1))))
+       (vl-catch-all-apply 'setvar '("MENUBAR" 1))
+       T)
+    nil))
   (if (vl-catch-all-error-p r)
     (princ (strcat "\nNo se pudo crear el menú desplegable: " (vl-catch-all-error-message r)))
     (princ "\nMenú desplegable MEMO creado en la barra de menús (arriba)."))
   (princ))
 
+;;; Grupo del menú: AutoCAD usa el CUIX (fichas), ZWCAD el menú clásico MNU
+(defun memo:grupo-menu () (if memo:*zw* "MemoPRO_ZW" "MemoPRO"))
+
+;;; Pone en la barra de menús los menús desplegables de un grupo
+(defun memo:menu-en-barra (grupo)
+  (vl-catch-all-apply
+    '(lambda (/ acad m)
+       (setq acad (vlax-get-acad-object))
+       (vlax-for m (vla-get-Menus (vla-Item (vla-get-MenuGroups acad) grupo))
+         (if (= (vla-get-OnMenuBar m) :vlax-false)
+           (vla-InsertInMenuBar m (vla-get-Count (vla-get-MenuBar acad))))))
+    nil))
+
+;;; ZWCAD: menú clásico MemoPRO_ZWCAD.mnu (menú desplegable y barras de
+;;; herramientas con iconos). Con el menú se carga MemoPRO_ZWCAD.mnl, que
+;;; carga este sistema en cada dibujo.
+(defun memo:menu-zwcad (/ mnu old)
+  (setq mnu (vl-string-translate "/" "\\" (strcat memo:raiz "/MemoPRO_ZWCAD.mnu")))
+  (princ "\n=== MEMO_MENU (ZWCAD) ===")
+  (cond
+    ((menugroup "MemoPRO_ZW")
+     (princ "\nEl menú MemoPRO_ZW ya está cargado."))
+    ((not (findfile mnu))
+     (princ (strcat "\nNo se encuentra " mnu ". Vuelva a ejecutar INSTALAR.bat.")))
+    (T
+     (princ (strcat "\nCargando " mnu " ..."))
+     (vl-catch-all-apply 'vla-Load (list (vla-get-MenuGroups (vlax-get-acad-object)) mnu))
+     (if (not (menugroup "MemoPRO_ZW"))
+       (progn
+         (setq old (getvar "FILEDIA"))
+         (setvar "FILEDIA" 0)
+         (command "_.MENULOAD" mnu)
+         (while (> (getvar "CMDACTIVE") 0) (command ""))
+         (setvar "FILEDIA" old)))
+     (if (menugroup "MemoPRO_ZW")
+       (princ "\nMenú cargado.")
+       (progn
+         (princ "\n*** ZWCAD no pudo cargar el menú. Se crea el menú desplegable MemoPRO con ActiveX. ***")
+         (memo:menu-activex)))))
+  (if (menugroup "MemoPRO_ZW")
+    (progn
+      (memo:menu-en-barra "MemoPRO_ZW")
+      (vl-catch-all-apply 'setvar '("MENUBAR" 1))
+      (princ "\nArriba, en la barra de menús, está el menú MemoPRO.")
+      (princ "\nBarras de herramientas: clic derecho sobre cualquier barra > MemoPRO_ZW >")
+      (princ "\n  MemoPRO, MemoPRO Estimaciones, MemoPRO Topografía, MemoPRO Dibujo.")
+      (princ "\nEl comando MEMOPRO abre un cuadro con todos los comandos.")))
+  (princ))
+
 ;;; Carga y muestra el menú MEMO (fichas y menú desplegable)
-(defun c:MEMO_MENU (/ cuix old)
+(defun c:MEMO_MENU ()
+  (if memo:*zw* (memo:menu-zwcad) (memo:menu-autocad))
+  (princ))
+
+(defun memo:menu-autocad (/ cuix old)
   (setq cuix (strcat memo:raiz "/MemoPRO.cuix"))
   (princ "\n=== MEMO_MENU ===")
   (if (not (menugroup "MemoPRO"))
@@ -504,7 +585,7 @@
     (progn
       (initget "Si No")
       (if (/= (getkword "\n¿Mostrar también la barra de menús clásica con el menú MEMO? [Si/No] <Si>: ") "No")
-        (setvar "MENUBAR" 1))
+        (vl-catch-all-apply 'setvar '("MENUBAR" 1)))
       (command "_.RIBBON")
       (princ "\nMenú MemoPRO cargado. Arriba, en la barra de menús, debe verse el menú MemoPRO.")
       (princ "\nSi las fichas MEMO no aparecen en la cinta:")
@@ -547,10 +628,86 @@
       (princ "\n================================================")))
   (princ))
 
+;;; ---------------------------------------------------------------------
+;;; MEMOPRO: cuadro con TODOS los comandos por grupo y con buscador.
+;;; Sirve en AutoCAD y en ZWCAD (que no tiene las fichas de la cinta).
+;;; ---------------------------------------------------------------------
+(setq memo:*lz-grupo* 0 memo:*lz-cmd* 0 memo:*lz-buscar* "" memo:*lz-vista* nil)
+
+;; Comandos a mostrar: los del grupo elegido o, si hay texto en Buscar,
+;; todos los que lo contienen (nombre, comando o descripción)
+(defun memo:lz-lista (/ txt res)
+  (setq txt (strcase memo:*lz-buscar*))
+  (if (= txt "")
+    (cdr (nth memo:*lz-grupo* memo:*menu-def*))
+    (progn
+      (foreach sec memo:*menu-def*
+        (foreach it (cdr sec)
+          (if (and (vl-string-search txt (strcase (strcat (car it) " " (caddr it))))
+                   (not (assoc (car it) res)))
+            (setq res (cons it res)))))
+      (reverse res))))
+
+(defun memo:lz-desc (/ it)
+  (setq it (nth memo:*lz-cmd* memo:*lz-vista*))
+  (set_tile "desc" (if it (caddr it) "")))
+
+(defun memo:lz-llenar ()
+  (setq memo:*lz-vista* (memo:lz-lista))
+  (start_list "cmds")
+  (foreach it memo:*lz-vista* (add_list (car it)))
+  (end_list)
+  (if (>= memo:*lz-cmd* (length memo:*lz-vista*)) (setq memo:*lz-cmd* 0))
+  (if memo:*lz-vista* (set_tile "cmds" (itoa memo:*lz-cmd*)))
+  (memo:lz-desc))
+
+(defun c:MEMOPRO (/ dcl r it)
+  (setq dcl (memo:dcl-abrir
+              (list "memopro : dialog {"
+                    (strcat "  label = \"MemoPRO " memo:version " - Todos los comandos\";")
+                    "  : row {"
+                    "    : list_box { key = \"grupos\"; label = \"Grupo\"; width = 24; height = 20; }"
+                    "    : column {"
+                    "      : edit_box { key = \"buscar\"; label = \"Buscar (Enter):\"; edit_width = 30; }"
+                    "      : list_box { key = \"cmds\"; label = \"Comando (doble clic = ejecutar)\"; width = 58; height = 18; }"
+                    "    }"
+                    "  }"
+                    "  : text { key = \"desc\"; width = 84; }"
+                    "  : row { alignment = centered; fixed_width = true;"
+                    "    : button { key = \"accept\"; label = \"Ejecutar\"; width = 12; is_default = true; }"
+                    "    : button { key = \"cancel\"; label = \"Cancelar\"; width = 12; is_cancel = true; }"
+                    "  }"
+                    "}")))
+  (cond
+    ((not dcl) (princ "\nNo se pudo crear el cuadro de MemoPRO (carpeta temporal)."))
+    ((not (new_dialog "memopro" (car dcl)))
+     (memo:dcl-cerrar dcl)
+     (princ "\nNo se pudo abrir el cuadro de MemoPRO."))
+    (T
+     (start_list "grupos")
+     (foreach sec memo:*menu-def* (add_list (car sec)))
+     (end_list)
+     (if (>= memo:*lz-grupo* (length memo:*menu-def*)) (setq memo:*lz-grupo* 0))
+     (set_tile "grupos" (itoa memo:*lz-grupo*))
+     (set_tile "buscar" memo:*lz-buscar*)
+     (memo:lz-llenar)
+     (action_tile "grupos" "(setq memo:*lz-grupo* (atoi $value) memo:*lz-cmd* 0 memo:*lz-buscar* \"\") (set_tile \"buscar\" \"\") (memo:lz-llenar)")
+     (action_tile "buscar" "(setq memo:*lz-buscar* $value memo:*lz-cmd* 0) (memo:lz-llenar)")
+     (action_tile "cmds" "(setq memo:*lz-cmd* (atoi $value)) (memo:lz-desc) (if (= $reason 4) (done_dialog 1))")
+     (action_tile "accept" "(done_dialog 1)")
+     (setq r (start_dialog))
+     (memo:dcl-cerrar dcl)
+     (if (and (= r 1) (setq it (nth memo:*lz-cmd* memo:*lz-vista*)))
+       (progn
+         (princ (strcat "\nMemoPRO: " (cadr it)))
+         (memo:llamar (cadr it))))))
+  (princ))
+
 ;;; Compila todos los LISP a FAS (carga más rápida, código protegido).
 (defun c:MEMO_COMPILAR (/ base ok mal res f lista)
-  (if (not vlisp-compile)
-    (princ "\nEsta versión de AutoCAD no tiene vlisp-compile; se siguen usando los .lsp.")
+  (if (or memo:*zw* (not vlisp-compile))
+    (princ (strcat "\n" (if memo:*zw* "ZWCAD" "Esta versión de AutoCAD")
+                   " no tiene vlisp-compile: se siguen usando los .lsp (funcionan igual)."))
     (progn
       (setq base (vl-string-right-trim "/" (vl-filename-directory (vl-string-right-trim "/" memo:dir-fas))))
       (vl-mkdir base)

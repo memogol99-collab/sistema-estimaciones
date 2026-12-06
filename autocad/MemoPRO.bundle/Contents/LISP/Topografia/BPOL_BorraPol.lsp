@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Borra_pol ( BPOL ).lsp
 ;;; Parches aplicados: bpol-error
 
@@ -180,8 +180,8 @@
     (princ (strcat "\n? Error: " msg))
     (princ "\n??  Operación cancelada por el usuario.")
   )
-  (command "_ucs" "_prev")
-  (command "_undo" "_end")
+  (if command-s (command-s "_ucs" "_prev") (command "_ucs" "_prev"))
+  (if command-s (command-s "_undo" "_end") (command "_undo" "_end"))
   (setvar "ucsfollow" old_ucsfollow)
   (setvar "highlight" old_highlight)
   (setvar "cmdecho" old_cmdecho)

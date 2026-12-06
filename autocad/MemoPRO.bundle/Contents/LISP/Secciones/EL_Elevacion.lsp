@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Secciones/Elevacion ( EL ).lsp
 ;;; Parches aplicados: renombrar:EL=ELTN
 
@@ -9,7 +9,7 @@
     (defun *error* (msg)
         (if old_osmode (setvar "OSMODE" old_osmode))
         (if old_cmdecho (setvar "CMDECHO" old_cmdecho))
-        (if (not (member msg '("Function cancelled" "quit / exit abort" "Function ended")))
+        (if (not (memo:cancelado-p msg))
             (princ (strcat "\nError: " msg))
         )
         (princ)

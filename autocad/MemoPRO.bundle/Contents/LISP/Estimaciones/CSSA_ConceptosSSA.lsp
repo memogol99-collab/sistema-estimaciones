@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Estimaciones/Conceptos SSA ( CSSA ).lsp
 ;;; Parches aplicados: prefijo:cssa, portapapeles:4, cfg-cssa
 
@@ -18,7 +18,7 @@
       (foreach font '("monotxt.shx" "simplex.shx" "txt.shx" "romans.shx")
         (if (and (not found) (findfile font))
           (progn
-            (vl-cmdf "_.-STYLE" "MONOTXT4" font "0" "1.0" "0" "_N" "_N" "_N")
+            (memo:estilo-texto "MONOTXT4" font "0" "1.0")
             (princ (strcat " [con " font "]"))
             (setq found T)
           )
@@ -30,7 +30,7 @@
           (foreach ttf '("Arial" "Verdana" "Tahoma")
             (if (and (not found) (findfile (strcat ttf ".ttf")))
               (progn
-                (vl-cmdf "_.-STYLE" "MONOTXT4" ttf "0" "0.8" "0" "_N" "_N" "_N")
+                (memo:estilo-texto "MONOTXT4" ttf "0" "0.8")
                 (princ (strcat " [con " ttf ".ttf]"))
                 (setq found T)
               )
@@ -46,12 +46,12 @@
       (princ "\nCreando estilo ARIAL...")
       (cond
         ((findfile "arial.ttf")
-          (vl-cmdf "_.-STYLE" "ARIAL" "Arial" "0" "0.8" "0" "_N" "_N" "_N"))
+          (memo:estilo-texto "ARIAL" "Arial" "0" "0.8"))
         ((findfile "verdana.ttf")
-          (vl-cmdf "_.-STYLE" "ARIAL" "Verdana" "0" "0.8" "0" "_N" "_N" "_N")
+          (memo:estilo-texto "ARIAL" "Verdana" "0" "0.8")
           (princ " [usando Verdana]"))
         (t
-          (vl-cmdf "_.-STYLE" "ARIAL" "simplex.shx" "0" "1.0" "0" "_N" "_N" "_N")
+          (memo:estilo-texto "ARIAL" "simplex.shx" "0" "1.0")
           (princ " [usando simplex.shx]"))
       )
     )
@@ -278,17 +278,17 @@
   (setq vista_creada nil)
   
   (if (= (getvar "TILEMODE") 0)
-    (vl-cmdf "_.TILEMODE" "1")
+    (setvar "TILEMODE" 1)
   )
   
   (if (not (tblsearch "VIEW" nombre_vista))
     (progn
-      (vl-cmdf "_.-VIEW" "_W" nombre_vista p1 p2)
+      (progn (memo:borrar-vista nombre_vista) (vl-cmdf "_.-VIEW" "_W" nombre_vista "_non" p1 "_non" p2))
       (setq vista_creada T)
     )
     (progn
       (vl-cmdf "_.-VIEW" "_D" nombre_vista)
-      (vl-cmdf "_.-VIEW" "_W" nombre_vista p1 p2)
+      (progn (memo:borrar-vista nombre_vista) (vl-cmdf "_.-VIEW" "_W" nombre_vista "_non" p1 "_non" p2))
       (setq vista_creada T)
     )
   )
@@ -338,7 +338,7 @@
     (if (and old_vars (listp old_vars))
       (mapcar 'setvar '("CMDECHO" "OSMODE" "CLAYER" "TEXTSTYLE") old_vars)
     )
-    (if (not (member msg '("Function cancelled" "quit / exit abort")))
+    (if (not (memo:cancelado-p msg))
       (princ (strcat "\nError: " msg))
     )
     (princ)

@@ -1,8 +1,16 @@
-﻿MemoPRO 3.1.1
+﻿MemoPRO 3.2.0
 ========================================
 
-Escriba MEMO_AYUDA en AutoCAD para ver todos los comandos.
-Escriba MEMO_INFO para ver la carpeta y los archivos cargados.
+AutoCAD 2018 o posterior y ZWCAD 2018 o posterior, en inglés o en español.
+
+Escriba MEMOPRO para elegir cualquier comando en un cuadro con buscador.
+Escriba MEMO_AYUDA para ver todos los comandos en la línea de comandos.
+Escriba MEMO_INFO para ver el programa, la carpeta y los archivos cargados.
+
+AutoCAD: INSTALAR.bat copia esta carpeta como bundle y se carga sola.
+ZWCAD (sólo la primera vez): APPLOAD > cargue %APPDATA%\MemoPRO\MemoPRO_Instalar.lsp
+  (INSTALAR.bat copia ahí esta carpeta). Agrega las rutas de soporte, carga el
+  menú MemoPRO y las barras de herramientas; después se carga solo en cada dibujo.
 
 Archivos LISP incluidos y sus comandos:
 

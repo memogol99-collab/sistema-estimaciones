@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Importar PUNTOS ( ICE ).lsp
 
 ;; Modificado por Bier@es para este formato
@@ -139,8 +139,8 @@
 
 (defun Seleccionar-Archivo()
     (if (or (EQ (SUBSTR (GETVAR "acadver") 1 4) "15.0")(EQ (SUBSTR (GETVAR "acadver") 1 4) "16.0")(EQ (SUBSTR (GETVAR "acadver") 1 4) "16.1"))
-        (setq RutaArchivoImportar (acet-ui-getfile "Elija el archivo de puntos a importar" RutaArchivoImportarDef "xls;xlsx;csv;txt;xyz" 1664))
-        (setq RutaArchivoImportar (acet-ui-getfile "Elija el archivo de puntos a importar" RutaArchivoImportarDef "xls;xlsx;csv;txt;xyz" "xls;xlsx;csv;txt;xyz" 1664))
+        (setq RutaArchivoImportar (memo:ui-getfile "Elija el archivo de puntos a importar" RutaArchivoImportarDef "xls;xlsx;csv;txt;xyz"))
+        (setq RutaArchivoImportar (memo:ui-getfile "Elija el archivo de puntos a importar" RutaArchivoImportarDef "xls;xlsx;csv;txt;xyz"))
     )
     (if (not (null RutaArchivoImportar))
         (progn
@@ -291,13 +291,13 @@
                     )
                 )
                 (setq Fila (+ Fila 1))
-                (setvar "modemacro" (strcat "Importando: " (itoa contPuntos) " punto(s)"))
+                (vl-catch-all-apply 'setvar (list "modemacro" (strcat "Importando: " (itoa contPuntos) " punto(s)")))
             )
             (close fp)
             (vla-put-ActiveLayer AcadDocument (vla-Item (vla-get-Layers AcadDocument) NombreCapaActual))
             (setq msg (strcat "\nListo, se importaron " (itoa contPuntos) " puntos desde " (strcase (vl-filename-base RutaArchivoImportarDef)) "."))
             (Alert msg) 
-            (setvar "modemacro" mm)
+            (vl-catch-all-apply 'setvar (list "modemacro" mm))
         )
         (alert "No se pudo abrir el archivo.")
     )
@@ -459,13 +459,13 @@
             )
         )
         (setq Fila (+ Fila 1))
-        (setvar "modemacro" (strcat "Importando: " (itoa (- Fila 2)) " punto(s)"))
+        (vl-catch-all-apply 'setvar (list "modemacro" (strcat "Importando: " (itoa (- Fila 2)) " punto(s)")))
     )
     
     (vla-put-ActiveLayer AcadDocument (vla-Item (vla-get-Layers AcadDocument) NombreCapaActual))
     (setq msg (strcat "\nListo, se importaron " (itoa (- Fila 2)) " puntos."))
     (Alert msg)
-    (setvar "modemacro" mm)
+    (vl-catch-all-apply 'setvar (list "modemacro" mm))
 )
 
 (defun desconectar-excel() 
@@ -516,7 +516,7 @@
 )
 
 (defun Importar-Bloque()
-    (setq RutaArchivoBloque (acet-ui-getfile "Elija el bloque a insertar en el dibujo" RutaArchivoBloqueDef "dwg" "dwg" 1664))
+    (setq RutaArchivoBloque (memo:ui-getfile "Elija el bloque a insertar en el dibujo" RutaArchivoBloqueDef "dwg"))
     (if (not (null RutaArchivoBloque))
         (progn
             (SET_TILE "lblRutaB" RutaArchivoBloque)
@@ -526,7 +526,7 @@
 )
 
 (defun GuardarNombreConfiguracion()
-    (setq NombreConfiguracionAGuardar (acet-ui-txted "" ta "Guardar configuración actual de estilos de punto y etiqueta como:"))
+    (setq NombreConfiguracionAGuardar (memo:ui-txted "" ta "Guardar configuración actual de estilos de punto y etiqueta como:"))
     (if (not (null NombreConfiguracionAGuardar))
         (progn
             (setq NombreConfiguracionxDefectoDef NombreConfiguracionAGuardar)
@@ -541,7 +541,7 @@
 (defun EliminarConfiguracion()
     (setq IndiceActualEliminar (atoi (GET_TILE "dspNConfiguracion")))
     (setq NombreConfiguracionAEliminar (nth IndiceActualEliminar ListaConfiguracion))
-    (setq Respuesta (acet-ui-message  (strcat "¿Estás seguro que deseas eliminar la configuración: " NombreConfiguracionAEliminar "?" "\nEsta acción no se puede deshacer.") ta (+ (+ 4 32) 256)))
+    (setq Respuesta (memo:ui-message  (strcat "¿Estás seguro que deseas eliminar la configuración: " NombreConfiguracionAEliminar "?" "\nEsta acción no se puede deshacer.") ta (+ (+ 4 32) 256)))
     (if (= Respuesta 6)
         (progn
             (vl-registry-delete (strcat Clave_Ice "\\" NombreConfiguracionAEliminar))
@@ -559,45 +559,45 @@
 (defun GuardarConfiguracion()
     (setq grexi nil)
     (cond
-        ((= (GET_TILE "lblRuta") "*")(acet-ui-message "Debe de seleccionar un archivo con coordenadas de puntos a importar antes de continuar." ta (+ (+ 0 48) 0)))
+        ((= (GET_TILE "lblRuta") "*")(memo:ui-message "Debe de seleccionar un archivo con coordenadas de puntos a importar antes de continuar." ta (+ (+ 0 48) 0)))
         ((And (Or (= (GET_TILE "rbSeleccionarBloque") "1") (= (GET_TILE "rbImporBq") "1") ) (= (GET_TILE "txtEscBlk") ""))
-            (MODE_TILE "txtEscBlk" 2)(acet-ui-message "Debe de ingresar la escala para el bloque." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtEscBlk" 2)(memo:ui-message "Debe de ingresar la escala para el bloque." ta (+ (+ 0 48) 0))
         )
         ((And (Or (= (GET_TILE "rbSeleccionarBloque") "1") (= (GET_TILE "rbImporBq") "1") ) (= (GET_TILE "txtAngBlk") ""))
-            (MODE_TILE "txtAngBlk" 2)(acet-ui-message "Debe de ingresar un ángulo de inserción del bloque." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtAngBlk" 2)(memo:ui-message "Debe de ingresar un ángulo de inserción del bloque." ta (+ (+ 0 48) 0))
         )
         ((And (Or (= (GET_TILE "rbSeleccionarBloque") "1") (= (GET_TILE "rbImporBq") "1") ) (<= (Atof (GET_TILE "txtEscBlk")) 0))
-            (MODE_TILE "txtEscBlk" 2)(acet-ui-message "Debe de ingresar una escala válida para el bloque." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtEscBlk" 2)(memo:ui-message "Debe de ingresar una escala válida para el bloque." ta (+ (+ 0 48) 0))
         )
         ((And (Or (= (GET_TILE "rbSeleccionarBloque") "1") (= (GET_TILE "rbImporBq") "1") )(< (Atof (GET_TILE "txtAngBlk")) 0))
-            (MODE_TILE "txtAngBlk" 2)(acet-ui-message "Debe de ingresar un ángulo válido para la inserción del bloque." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtAngBlk" 2)(memo:ui-message "Debe de ingresar un ángulo válido para la inserción del bloque." ta (+ (+ 0 48) 0))
         )
         ((And (= (GET_TILE "rbImporBq") "1") (= (GET_TILE "lblRutaB") "*"))
-            (MODE_TILE "cmdBlk" 2)(acet-ui-message "Debe de indicar una ruta para el bloque a importar." ta (+ (+ 0 48) 0))
+            (MODE_TILE "cmdBlk" 2)(memo:ui-message "Debe de indicar una ruta para el bloque a importar." ta (+ (+ 0 48) 0))
         )
         ((And (Or (= (GET_TILE "chkInsPunto") "1") (= (GET_TILE "chkInsCota") "1") (= (GET_TILE "chkInsDes") "1")) (= (GET_TILE "txtEscEtiq") ""))
-            (MODE_TILE "txtEscEtiq" 2)(acet-ui-message "Debe de ingresar la escala para la etiqueta del punto." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtEscEtiq" 2)(memo:ui-message "Debe de ingresar la escala para la etiqueta del punto." ta (+ (+ 0 48) 0))
         )
         ((And (Or (= (GET_TILE "chkInsPunto") "1") (= (GET_TILE "chkInsCota") "1") (= (GET_TILE "chkInsDes") "1")) (= (GET_TILE "txtNumDec") ""))
-            (MODE_TILE "txtNumDec" 2)(acet-ui-message "Debe de ingresar el número de decimales para cota de la etiqueta del punto." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtNumDec" 2)(memo:ui-message "Debe de ingresar el número de decimales para cota de la etiqueta del punto." ta (+ (+ 0 48) 0))
         )
         ((And (Or (= (GET_TILE "chkInsPunto") "1") (= (GET_TILE "chkInsCota") "1") (= (GET_TILE "chkInsDes") "1")) (= (GET_TILE "txtRotEtiq") ""))
-            (MODE_TILE "txtRotEtiq" 2)(acet-ui-message "Debe de ingresar el ángulo de rotación para la etiqueta del punto." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtRotEtiq" 2)(memo:ui-message "Debe de ingresar el ángulo de rotación para la etiqueta del punto." ta (+ (+ 0 48) 0))
         )
         ((And (Or (= (GET_TILE "chkInsPunto") "1") (= (GET_TILE "chkInsCota") "1") (= (GET_TILE "chkInsDes") "1")) (= (GET_TILE "txtDesX") ""))
-            (MODE_TILE "txtDesX" 2)(acet-ui-message "Debe de ingresar la separación entre el punto y los textos de etiqueta del punto." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtDesX" 2)(memo:ui-message "Debe de ingresar la separación entre el punto y los textos de etiqueta del punto." ta (+ (+ 0 48) 0))
         )
         ((And (Or (= (GET_TILE "chkInsPunto") "1") (= (GET_TILE "chkInsCota") "1") (= (GET_TILE "chkInsDes") "1")) (<= (Atof (GET_TILE "txtEscEtiq")) 0))
-            (MODE_TILE "txtEscEtiq" 2)(acet-ui-message "Debe de ingresar una altura válida para la etiqueta del punto." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtEscEtiq" 2)(memo:ui-message "Debe de ingresar una altura válida para la etiqueta del punto." ta (+ (+ 0 48) 0))
         )
         ((And (Or (= (GET_TILE "chkInsPunto") "1") (= (GET_TILE "chkInsCota") "1") (= (GET_TILE "chkInsDes") "1")) (<= (Atoi (GET_TILE "txtNumDec")) 0))
-            (MODE_TILE "txtNumDec" 2)(acet-ui-message "Debe de ingresar un número válido de decimales para cota de la etiqueta del punto." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtNumDec" 2)(memo:ui-message "Debe de ingresar un número válido de decimales para cota de la etiqueta del punto." ta (+ (+ 0 48) 0))
         )
         ((And (Or (= (GET_TILE "chkInsPunto") "1") (= (GET_TILE "chkInsCota") "1") (= (GET_TILE "chkInsDes") "1")) (< (Atof (GET_TILE "txtRotEtiq")) 0))
-            (MODE_TILE "txtRotEtiq" 2)(acet-ui-message "Debe de ingresar un valor de rotación válido para la etiqueta del punto." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtRotEtiq" 2)(memo:ui-message "Debe de ingresar un valor de rotación válido para la etiqueta del punto." ta (+ (+ 0 48) 0))
         )
         ((And (Or (= (GET_TILE "chkInsPunto") "1") (= (GET_TILE "chkInsCota") "1") (= (GET_TILE "chkInsDes") "1")) (< (Atof (GET_TILE "txtDesX")) 0))
-            (MODE_TILE "txtDesX" 2)(acet-ui-message "Debe de ingresar un valor de desplazamiento entre el punto y su etiqueta válido." ta (+ (+ 0 48) 0))
+            (MODE_TILE "txtDesX" 2)(memo:ui-message "Debe de ingresar un valor de desplazamiento entre el punto y su etiqueta válido." ta (+ (+ 0 48) 0))
         )
         (T 
             (if (/= NombreConfiguracionxDefectoDef "Sin nombre")(VL-REGISTRY-WRITE Clave_Ice "Configuracion por defecto" NombreConfiguracionxDefectoDef))
@@ -629,7 +629,7 @@
 )
 
 (defun acercade()
-(acet-ui-message (strcat "Programa: Importar Coordenadas desde Excel, Comando: iCe"
+(memo:ui-message (strcat "Programa: Importar Coordenadas desde Excel, Comando: iCe"
      "\nLisp Desarrollado por Mario Torres Pejerrey."
      "\nImporta puntos de coordenadas a partir de archivos Excel, CSV, TXT o XYZ."
      "\nhttp://www.construcgeek.com/"
@@ -637,7 +637,7 @@
 )
  
 (defun tberror (S)
-    (if (= S "Function cancelled")(princ (strcat "\nSe ha producido el error: " S))(princ S))
+    (if (memo:cancelado-p S)(princ (strcat "\nSe ha producido el error: " S))(princ S))
     (setvar "CMDECHO" TEMPCMD)
     (if (not (null apl-excel))(desconectar-excel))
     (if (not (null fnameiCe))
@@ -712,4 +712,4 @@
 (write-line Form-parte-c fnIPC)
 (close fnIPC)
 )
-(setvar "modemacro" "http://www.construcgeek.com/")
+(vl-catch-all-apply 'setvar (list "modemacro" "http://www.construcgeek.com/"))

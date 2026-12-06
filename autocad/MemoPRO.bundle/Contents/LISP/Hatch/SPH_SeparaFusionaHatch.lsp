@@ -1,5 +1,6 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Hatch/SeparaHatch ( SPH ).lsp
+;;; Parches aplicados: compat-sph
 
 ;===========================================================================
 ;  Comando: SEPARAHATCH o SH
@@ -133,7 +134,7 @@
 
   (setq hatchData  (entget ent)
         hatchObj   (vlax-ename->vla-object ent)
-        bgCol      (vla-get-backgroundcolor hatchObj)
+        bgCol      (vl-catch-all-apply 'vla-get-backgroundcolor (list hatchObj))
   )
 
   ;; ---------------------------------------------------------------
@@ -238,7 +239,7 @@
 
     ;; --- Restaurar el color de fondo ---
     (vl-catch-all-apply
-      '(lambda () (vla-put-backgroundcolor (vlax-ename->vla-object newEnt) bgCol))
+      '(lambda () (vla-put-backgroundcolor (vlax-ename->vla-object newEnt) bgCol)) nil
     )
 
     (setq i (1+ i))
@@ -285,7 +286,7 @@
   (while (/= (cdr (assoc 0 hentinfo)) "HATCH")
     (setq hentinfo (car (entsel "\nSelect Hatch Pattern to MATCH: ")))
     (If hentinfo
-      (setq BGColor (vla-get-backgroundcolor (vlax-ename->vla-object hentinfo))
+      (setq BGColor (vl-catch-all-apply 'vla-get-backgroundcolor (list (vlax-ename->vla-object hentinfo)))
             hentinfo (entget hentinfo))
       (princ "\nMissed. Try again.")
     )
@@ -357,7 +358,7 @@
     )
     (princ "\nAll Hatch Associativity has been removed.")
   )
-  (vla-put-backgroundcolor (vlax-ename->vla-object ent) BGColor)
+  (vl-catch-all-apply 'vla-put-backgroundcolor (list (vlax-ename->vla-object ent) BGColor))
   (princ)
 )
 

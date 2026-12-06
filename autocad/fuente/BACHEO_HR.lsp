@@ -18,20 +18,34 @@
     (vla-get-ModelSpace (vla-get-ActiveDocument (vlax-get-acad-object)))
     r))
 
+;; Transparencia por ActiveX; si el programa no tiene esa propiedad
+;; (algunas versiones de ZWCAD), con el código DXF 440. Si tampoco se
+;; puede, el sombreado se queda (opaco): no se borra.
+(defun hr:transparencia (h / r e)
+  (setq r (vl-catch-all-apply 'vla-put-EntityTransparency (list h (itoa hr:*transparencia*))))
+  (if (vl-catch-all-error-p r)
+    (progn
+      (setq e (entget (vlax-vla-object->ename h)))
+      (vl-catch-all-apply 'entmod
+        (list (append (vl-remove (assoc 440 e) e)
+                      (list (cons 440 (+ 33554432 (fix (* 2.55 (- 100 hr:*transparencia*)))))))))))
+  T)
+
 (defun hr:sombrear (ent / obj h arr r)
   (setq obj (vlax-ename->vla-object ent))
   (setq r (vl-catch-all-apply
     '(lambda ()
-       (setq h (vla-AddHatch (hr:espacio obj) acHatchPatternTypePreDefined "SOLID" :vlax-true))
+       ;; 1 = patrón predefinido (sin depender de la constante de ActiveX)
+       (setq h (vla-AddHatch (hr:espacio obj) 1 "SOLID" :vlax-true))
        (setq arr (vlax-make-safearray vlax-vbObject '(0 . 0)))
        (vlax-safearray-put-element arr 0 obj)
        (vla-AppendOuterLoop h arr)
        (vla-put-Layer h hr:*capa*)
        (vla-Evaluate h)
-       (vl-catch-all-apply 'vla-put-EntityTransparency (list h (itoa hr:*transparencia*))))))
-  (if (vl-catch-all-error-p r)
+       T) nil))
+  (if (or (vl-catch-all-error-p r) (not h))
     (progn (if h (vl-catch-all-apply 'vla-Delete (list h))) nil)
-    T))
+    (hr:transparencia h)))
 
 (defun c:HR (/ ss previos i ent n mal)
   ;; capa del sombreado

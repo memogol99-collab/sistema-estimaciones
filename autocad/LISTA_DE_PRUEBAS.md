@@ -1,16 +1,55 @@
-# Lista de pruebas - MemoPRO 3.1.1
+# Lista de pruebas - MemoPRO 3.2.0
 
 > Archivo generado por `herramientas/construir_bundle.py`, a partir de `catalogo.py`.
 > Imprime esta lista o cópiala a Excel y marca cada prueba.
 
-## 0. Prueba automática (2 minutos)
+## 0. Prueba automática (2 minutos, en cada programa)
 
-1. Abre un **dibujo nuevo** (con plantilla vacía).
-2. Escribe `MEMO_INFO`: debe mostrar la carpeta del bundle, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado*.
+1. Abre un **dibujo nuevo** (con plantilla vacía) en AutoCAD o en ZWCAD.
+2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.0 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.0: MemoPRO y herramientas de áreas (probar primero)
+## 1. Lo nuevo en 3.2: AutoCAD y ZWCAD, en inglés y en español (probar primero)
+
+Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en español**, **AutoCAD en inglés**, **ZWCAD en español** y **ZWCAD en inglés**. En la columna OK anota cuál probaste (por ejemplo *ACAD-ES, ZW-EN*).
+
+### Instalación y menú
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| Z1 | `INSTALAR.bat` como administrador | Dice *Instalado para AutoCAD en ...* y *Copia para ZWCAD en: ...\AppData\Roaming\MemoPRO* | |
+| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.0 listo en AutoCAD* y las fichas MemoPRO, como antes | |
+| Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **MemoPRO** arriba y la barra de herramientas **MemoPRO**, y dice *listo en ZWCAD* | |
+| Z4 | ZWCAD: ciérralo, ábrelo y abre otro dibujo | El menú sigue y los comandos funcionan sin volver a usar APPLOAD | |
+| Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *MemoPRO_ZW* | Se pueden mostrar las barras *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*, con sus iconos | |
+| Z6 | ZWCAD: menú *MemoPRO* → una ficha → un panel → un comando | Ejecuta el comando | |
+| Z7 | `MEMOPRO` | Cuadro con los grupos a la izquierda y sus comandos a la derecha; *Buscar* (Enter) filtra por nombre o descripción; doble clic o *Ejecutar* corre el comando | |
+| Z8 | ZWCAD: `MEMO_COMPILAR` | Avisa que sólo aplica en AutoCAD (sin error) | |
+
+### Comandos que dependían del idioma o de AutoCAD
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| Z9 | Varios comandos (RS, COP, AC, PERFIL...) cancelados con **ESC** a la mitad | No aparece *Function cancelled* / *Función cancelada* como error, y OSMODE, la capa y demás quedan como estaban | |
+| Z10 | `CV` dos veces con el mismo nombre de vista, con OSNAP (Punto final) activado | No pregunta si reemplaza la vista y la vista queda en las esquinas exactas (no salta a un punto cercano) | |
+| Z11 | `COP`, `ASI` y `CSSA` con vistas por concepto | Igual que Z10; textos con su estilo (MONOTXT4/ARIAL) sin preguntas del comando STYLE | |
+| Z12 | `AV`: guardar una vista que ya existe; restaurar una que no existe | Guarda sin preguntar; con la que no existe dice *No existe la vista* (antes decía *restaurada*) | |
+| Z13 | `RS` y luego `HR` | Rectángulo, cotas, número y sombreado sólido. En ZWCAD, si no admite transparencia, el sombreado queda opaco pero **se crea** | |
+| Z14 | `PTE` | Texto de la pendiente centrado y girado como la línea | |
+| Z15 | `CHS`: toca un hatch y luego puntos internos | Hatch nuevo con el patrón, la escala, el ángulo y la capa del de referencia | |
+| Z16 | `SPH` y `FH` | Separa y fusiona; en ZWCAD sin error de *BackgroundColor* | |
+| Z17 | `UPP` | Une los puntos en una polilínea cerrada y el comando termina (no queda otra PLINE abierta) | |
+| Z18 | `IBC` / `IBCZ` | Inserta los bloques con su escala y giro, sin preguntas de atributos | |
+| Z19 | `CLIPIT`: polilínea cerrada (rectángulo o polígono) y luego la imagen | La imagen queda recortada al contorno; si ya tenía recorte, se reemplaza | |
+| Z20 | `IJPG-EMF` con un SCP girado | Sale el área marcada. En ZWCAD, si no puede exportar EMF, genera un **WMF** con el mismo nombre | |
+| Z21 | `ICE` (importar puntos) | Cuadros de mensaje y de abrir archivo sin Express Tools (también en ZWCAD) | |
+| Z22 | `CCN`, `PCC`, `IXYZ`, `CTAF` | Terminan y dicen el tiempo que tardaron (en ZWCAD también) | |
+| Z23 | `CFTL` y `SL` en AutoCAD en inglés y en español | No toman la ficha *Model* / *Modelo* como layout | |
+| Z24 | `PERFIL`: Cancelar en el cuadro, o Enter sin elegir líneas | Sale sin mensajes de error (en ZWCAD también) | |
+| Z25 | `EXR` y `EA` en ZWCAD con Excel instalado | Llenan Excel igual que en AutoCAD | |
+
+## 1a. Versión 3.0 y 3.1: MemoPRO, bacheo y áreas
 
 ### Instalación con el nombre nuevo
 
@@ -62,7 +101,7 @@
 | 19 | `CAS` sobre un círculo | "CIRCULO =PI*r²" (antes salía como RECTANGULO) | |
 | 20 | `HA2`, `AM2`, `QA`, `HAPREF`, `AHINFO` | Ya no existen (todo está en MAREA) | |
 
-## 1a. Lo nuevo en 2.5
+## 1b. Lo nuevo en 2.5
 
 ### Menú
 
@@ -86,7 +125,7 @@
 | 11 | `MEMO_CONFIG` → *patrón del tipo BASE* = `*BASE*,*BAS-*` | Las capas "BAS-..." se reconocen como BASE | |
 | 12 | `MEMO_CONFIG` → *tipos que son RELLENO* agrega SUBBASE | En RESUMEN, SUBBASE suma al relleno | |
 
-## 1b. Versión 2.4: EA
+## 1c. Versión 2.4: EA
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -100,7 +139,7 @@
 | 8 | Un texto "AREA..." en el membrete o en la capa NOTAS | Se ignora | |
 | 9 | `MEMO_CONFIG` → *EA: decimales* = 3 → `EA-HA` | El área se escribe con 3 decimales (12.500) aunque DIMZIN suprima ceros | |
 
-## 1c. Versión 2.3: malla de puntos
+## 1d. Versión 2.3: malla de puntos
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -113,7 +152,7 @@
 | 7 | Batimetría con curva de nivel 0: `MEMO_CONFIG` → *usar curvas con elevación 0* = `SI` | La curva 0 se toma en cuenta (antes se ignoraba siempre) | |
 | 8 | Compara el tiempo con la versión anterior en el mismo dibujo | Igual o más rápido (en las pruebas fue unas 9 veces más rápido) | |
 
-## 1d. Versión 2.2
+## 1e. Versión 2.2
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -131,7 +170,7 @@
 | 12 | `MEMO_CONFIG` → *Tablas: tomar datos del portapapeles* = `PREGUNTAR` → `COP` | Vuelve a preguntar antes de usar lo copiado | |
 | 13 | `MEMO_CONFIG` → *Un solo Deshacer...* = `NO` → abre otro dibujo → `COP` → `U` | Deshace paso por paso, como antes (sirve si algún comando se comportara raro) | |
 
-## 1e. Versión 2.1
+## 1f. Versión 2.1
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -226,7 +265,7 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | Batimetría XYZ | `XYZAYUDA` | Ayuda de XYZ-Tools. | |
 | Perfiles | `PERFIL` | Genera secciones transversales batimétricas con retícula y área. | |
 | Edición | `BPOL` | Borra/recorta objetos por un objeto cerrado. | |
-| Edición | `CLIPIT` | Recorta imágenes con un rectángulo (polilínea cerrada). | |
+| Edición | `CLIPIT` | Recorta una imagen con una polilínea cerrada (rectángulo o polígono). | |
 | Bloques | `IBC` | Inserta bloques en los puntos de capas *-Punto detectando la escala. | |
 | Bloques | `IBCZ` | Inserta bloques en capa con escalas definidas. | |
 | Bloques | `IBM` | Copia un bloque de referencia a múltiples puntos. | |
@@ -273,10 +312,11 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | Layouts | `CLO` | Copia el layout activo N veces con prefijo. | |
 | Layouts | `CFTL` | Configura página de varios layouts a la vez (copiar de uno existente). | |
 | Layouts | `SL` | Elimina layouts seleccionados de una lista. | |
+| MEMO | `MEMOPRO` | Cuadro con todos los comandos por grupo y con buscador: elige uno y se ejecuta (útil en ZWCAD, que no tiene las fichas). | |
 | MEMO | `MEMO_AYUDA` | Lista todos los comandos del MemoPRO por categoría. | |
 | MEMO | `MEMO_CONFIG` | Anchos de tablas, espesor de bacheo, uso del portapapeles, etc. | |
 | MEMO | `MEMO_INFO` | Muestra versión, carpeta y archivos cargados del MemoPRO. | |
 | MEMO | `MEMO_VERIFICAR` | Carga todos los archivos y comprueba que cada comando exista (usar en un dibujo nuevo). | |
-| MEMO | `MEMO_COMPILAR` | Compila los LISP a FAS en %APPDATA%\MEMO_SISTEMA\FAS para cargar más rápido. | |
+| MEMO | `MEMO_COMPILAR` | Sólo AutoCAD: compila los LISP a FAS en %APPDATA%\MEMO_SISTEMA\FAS para cargar más rápido. | |
 | MEMO | `MEMO_QUITAR_ANTERIOR` | Descarga el menú anterior 'MEMO' (Memo.cuix) para que no se duplique. | |
-| MEMO | `MEMO_MENU` | Carga el menú MEMO si no está cargado y explica cómo mostrar las fichas. | |
+| MEMO | `MEMO_MENU` | Carga el menú MemoPRO si no está cargado: fichas en AutoCAD; menú y barras de herramientas en ZWCAD. | |

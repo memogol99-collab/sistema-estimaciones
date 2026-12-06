@@ -1,5 +1,6 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_VistasLayout/Restaurar Vistas ( AV ).lsp
+;;; Parches aplicados: compat-av
 
         ; PARA GUARDAR VISTAS RAPIDAS
 ;	Solo números: AG ? "5" ? Guarda como 5
@@ -17,8 +18,9 @@
   (setq num (getstring "\nNúmero o nombre de vista a restaurar: "))
   (if (/= num "")
     (progn
-      (command "_.-view" "_restore" num)
-      (princ (strcat "\nVista '" num "' restaurada"))
+      (if (tblsearch "VIEW" num)
+        (progn (command "_.-view" "_restore" num) (princ (strcat "\nVista '" num "' restaurada")))
+        (princ (strcat "\nNo existe la vista '" num "'")))
     )
     (princ "\nNombre inválido")
   )
@@ -30,7 +32,7 @@
   (setq num (getstring "\nNúmero o nombre de vista para guardar: "))
   (if (/= num "")
     (progn
-      (command "_.-view" "_save" num)
+      (progn (memo:borrar-vista num) (command "_.-view" "_save" num))
       (princ (strcat "\nVista guardada como: '" num "'"))
     )
     (princ "\nNombre inválido")

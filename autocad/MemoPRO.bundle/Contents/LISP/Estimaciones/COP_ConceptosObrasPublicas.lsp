@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Estimaciones/Conceptos Obras Publicas ( COP ).lsp
 ;;; Parches aplicados: prefijo:cop, portapapeles:5, cfg-cop
 
@@ -19,8 +19,8 @@
     (progn
       (princ "\nCreando estilo MONOTXT4...")
       (if (findfile "monotxt.shx")
-        (command "_.-STYLE" "MONOTXT4" "monotxt.shx" "0" "1.0" "0" "_N" "_N" "_N")
-        (command "_.-STYLE" "MONOTXT4" "simplex.shx" "0" "0.8" "0" "_N" "_N" "_N")
+        (memo:estilo-texto "MONOTXT4" "monotxt.shx" "0" "1.0")
+        (memo:estilo-texto "MONOTXT4" "simplex.shx" "0" "0.8")
       )
     )
   )
@@ -28,7 +28,7 @@
   (if (not (tblsearch "STYLE" "ARIAL"))
     (progn
       (princ "\nCreando estilo ARIAL...")
-      (command "_.-STYLE" "ARIAL" "Arial" "0" "0.8" "0" "_N" "_N" "_N")
+      (memo:estilo-texto "ARIAL" "Arial" "0" "0.8")
     )
   )
   
@@ -61,7 +61,7 @@
         (setvar "TEXTSTYLE" "ARIAL")
         (progn
           (princ "\nAdvertencia: ARIAL no encontrado, creando...")
-          (command "_.-STYLE" "ARIAL" "Arial" "0" "0.8" "0" "_N" "_N" "_N")
+          (memo:estilo-texto "ARIAL" "Arial" "0" "0.8")
           (setvar "TEXTSTYLE" "ARIAL")
         )
       )
@@ -170,8 +170,8 @@
               
               (if (not (tblsearch "LAYER" "VISTAS"))
                 (progn
-                  (command "_.LAYER" "_N" "VISTAS" "")
-                  (command "_.LAYER" "_C" "24" "VISTAS" "")
+                  (command "_.-LAYER" "_N" "VISTAS" "")
+                  (command "_.-LAYER" "_C" "24" "VISTAS" "")
                 )
               )
               
@@ -185,7 +185,7 @@
                 (setq p1 (list base_x (- base_y y_offset) 0.0))
                 (setq p2 (list (+ base_x ancho_vistas) (- base_y y_offset alto) 0.0))
                 (setq nombre_vista (strcat (if (< (1+ i) 10) "0" "") (itoa (1+ i))))
-                (command "_.-VIEW" "_W" nombre_vista "_non" p1 "_non" p2)
+                (progn (memo:borrar-vista nombre_vista) (command "_.-VIEW" "_W" nombre_vista "_non" p1 "_non" p2))
                 (command "_.RECTANG" "_non" p1 "_non" p2)
                 (setq i (1+ i))
               )

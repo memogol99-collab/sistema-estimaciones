@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Ptos Civil a Capas ( PCC ).lsp
 
 ;;; ============================================================
@@ -50,9 +50,9 @@
                  lay desc ed txtItem tPt elapsedTime)
 
   (defun *error* (msg)
-    (if (not (member msg '("Function cancelled" "quit / exit abort" "" nil)))
+    (if (not (memo:cancelado-p msg))
       (princ (strcat "\n[ERROR] " msg)))
-    (if undoStarted (command "_UNDO" "_E"))
+    (if undoStarted (if command-s (command-s "_UNDO" "_E") (command "_UNDO" "_E")))
     (if oldCmd       (setvar "CMDECHO"   oldCmd))
     (if oldOsnap     (setvar "OSMODE"    oldOsnap))
     (if oldHighlight (setvar "HIGHLIGHT" oldHighlight))
@@ -64,7 +64,7 @@
         oldOsnap     (getvar "OSMODE")
         oldHighlight (getvar "HIGHLIGHT")
         oldClayer    (getvar "CLAYER")
-        startTime    (getvar "MILLISECS")
+        startTime    (memo:millisecs)
         undoStarted  nil)
 
   (setvar "CMDECHO"   0)
@@ -240,7 +240,7 @@
               (setq processedCount (1+ processedCount))))))
 
       ;; Reporte final
-      (setq elapsedTime (/ (- (getvar "MILLISECS") startTime) 1000.0))
+      (setq elapsedTime (/ (- (memo:millisecs) startTime) 1000.0))
       (princ (strcat "\n\n[OK] Proceso completado en " (rtos elapsedTime 2 2) " segundos"))
       (princ (strcat "\n     " (itoa processedCount) " de " (itoa numPts) " puntos procesados"))
       (princ (strcat "\n     " (itoa textosProcesados) " textos copiados"))

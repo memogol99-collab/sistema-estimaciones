@@ -1,4 +1,4 @@
-# MemoPRO para AutoCAD
+# MemoPRO para AutoCAD y ZWCAD
 
 Rutinas LISP para estimaciones, secciones, topografía y batimetría, con **instalación en un paso** y un **menú de fichas con iconos**.
 
@@ -6,16 +6,48 @@ Rutinas LISP para estimaciones, secciones, topografía y batimetría, con **inst
 
 ## Instalar
 
+Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCAD 2018 o posterior**, en **inglés o en español**.
+
 1. Descarga [`MemoPRO_bundle.zip`](MemoPRO_bundle.zip) y descomprímelo.
-2. Cierra AutoCAD.
-3. Clic derecho en **`INSTALAR.bat`** → *Ejecutar como administrador*.
+2. Cierra AutoCAD y ZWCAD.
+3. Clic derecho en **`INSTALAR.bat`** → *Ejecutar como administrador*. Instala el bundle de AutoCAD y deja una copia para ZWCAD en `%APPDATA%\MemoPRO`.
+
+**AutoCAD**
+
 4. Abre AutoCAD: aparecen las fichas **MemoPRO Estimaciones**, **MemoPRO Topografía** y **MemoPRO Dibujo**.
 5. **Sólo la primera vez**, si tenías el `Memo.cuix` anterior:
    - Escribe `MEMO_QUITAR_ANTERIOR`.
    - Quita los LISP viejos del *Conjunto de inicio* de `APPLOAD`.
-6. En un dibujo nuevo, ejecuta `MEMO_VERIFICAR`: debe decir *Todo correcto*.
 
-Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva. Funciona con AutoCAD 2015–2026, Civil 3D y Map.
+**ZWCAD** (sólo la primera vez)
+
+4. Escribe `APPLOAD` y carga `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` (o arrástralo a la ventana del dibujo).
+5. Aparecen el menú **MemoPRO** y la barra de herramientas **MemoPRO**. Las barras de cada ficha se muestran con clic derecho sobre cualquier barra → *MemoPRO_ZW*. ZWCAD no tiene las fichas de la cinta del MemoPRO: usa el menú, las barras o el comando **`MEMOPRO`**.
+
+**En ambos:** en un dibujo nuevo ejecuta `MEMO_VERIFICAR`: debe decir *Todo correcto*.
+
+Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
+
+## Novedades 3.2
+
+* **AutoCAD y ZWCAD, en inglés y en español (2018 o posterior).** Se revisaron todas las rutinas; el detalle por archivo está en [COMPATIBILIDAD.md](COMPATIBILIDAD.md).
+  * Comandos y opciones con nombre internacional (`"_.LINE"`, `"_C"`), que funcionan en cualquier idioma.
+  * Sin Express Tools: los cuadros de `ICE` y otros usan funciones propias.
+  * `command-s` con respaldo (ZWCAD no lo tiene).
+  * Texto, estilos, sombreados y bloques se crean directamente, sin las preguntas de STYLE, TEXT, -HATCH o -INSERT, que cambian entre programas y versiones.
+  * ESC se reconoce en cualquier idioma y la ficha *Model* / *Modelo* por su tipo.
+  * Variables de sistema que no existen en todos los programas (MILLISECS, MODEMACRO...) quedan protegidas.
+* **Errores corregidos:**
+  * `CV`, `ASI` y `CSSA`: el OSNAP podía mover las esquinas de las vistas. En esos y en `COP`, si la vista ya existía, la pregunta de reemplazarla desfasaba el comando.
+  * `AV` decía *restaurada* aunque la vista no existiera.
+  * `UPP` mandaba un Enter de más al cerrar la polilínea (podía volver a iniciar PLINE).
+  * `IJPG-EMF` no respetaba el SCP.
+  * `CLIPIT` no recortaba (mandaba la polilínea donde el comando espera un punto).
+  * `HR` borraba el sombreado si no se podía poner la transparencia.
+* **ZWCAD:** menú clásico (`MemoPRO_ZWCAD.mnu`) con menú desplegable y barras de herramientas con iconos; se carga con `MemoPRO_Instalar.lsp` y, desde ahí, el sistema se carga solo en cada dibujo.
+* **`MEMOPRO`:** cuadro con todos los comandos por grupo y un buscador (útil sobre todo en ZWCAD).
+* El bundle de AutoCAD pide AutoCAD 2018 o posterior.
+* `herramientas/compat.py` revisa cada LISP al generar el sistema y corrige lo que puede. El generador se detiene si queda algo que fallaría en ZWCAD o en otro idioma. `herramientas/probar_compat.py` lo prueba.
 
 ## Novedades 3.1
 
@@ -102,7 +134,8 @@ Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva
 ## Documentos
 
 * [ANALISIS_Y_PROPUESTAS.md](ANALISIS_Y_PROPUESTAS.md): errores encontrados en los LISP originales y cómo se resolvió cada propuesta.
-* [LISTA_DE_PRUEBAS.md](LISTA_DE_PRUEBAS.md): qué probar y qué resultado esperar.
+* [LISTA_DE_PRUEBAS.md](LISTA_DE_PRUEBAS.md): qué probar y qué resultado esperar (sección 1: AutoCAD y ZWCAD, inglés y español).
+* [COMPATIBILIDAD.md](COMPATIBILIDAD.md): qué se adaptó en cada LISP para AutoCAD y ZWCAD en inglés y en español.
 
 ## Estructura
 
@@ -111,9 +144,11 @@ Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva
 | `originales/` | Los LISP tal como estaban (no se editan) |
 | `fuente/` | Código nuevo: `MEMO_Lib.lsp` (biblioteca) y `MEMO_Unificados.lsp` |
 | `herramientas/catalogo.py` | **Fuente de verdad**: archivos, parches, comandos, iconos, fichas y configuración |
-| `herramientas/construir_bundle.py` | Genera el bundle, el CUIX, el cargador, los iconos, la lista de pruebas y el ZIP |
+| `herramientas/construir_bundle.py` | Genera el bundle, el CUIX, el menú de ZWCAD, el cargador, el instalador de ZWCAD, los iconos, la lista de pruebas y el ZIP |
+| `herramientas/compat.py` | Adapta y revisa cada LISP para AutoCAD y ZWCAD en inglés y en español |
+| `herramientas/probar_*.py` | Pruebas sin AutoCAD (ejecutan el código AutoLISP real con un intérprete mínimo) |
 | `instaladores/` | `INSTALAR.bat`, `DESINSTALAR.bat` |
-| `MemoPRO.bundle/` | Resultado listo para AutoCAD (generado) |
+| `MemoPRO.bundle/` | Resultado listo para AutoCAD y ZWCAD (generado) |
 
 ## Modificar o agregar un LISP
 
@@ -122,7 +157,8 @@ pip install pillow
 # 1. copia el .lsp a originales/MEMO_SISTEMA/<carpeta>/ (o escribe uno nuevo en fuente/)
 # 2. edita herramientas/catalogo.py (ARCHIVOS, COMANDOS, FICHAS)
 python herramientas/construir_bundle.py
+python herramientas/probar_compat.py
 python herramientas/vista_previa.py docs/vista_previa_fichas.png
 ```
 
-El script se detiene si hay comandos duplicados, botones que apuntan a comandos inexistentes, comandos sin describir, paréntesis desbalanceados o XML inválido.
+El script se detiene si hay comandos duplicados, botones que apuntan a comandos inexistentes, comandos sin describir, paréntesis desbalanceados, XML inválido o llamadas que fallarían en ZWCAD o en otro idioma (por ejemplo, un comando sin `_`).

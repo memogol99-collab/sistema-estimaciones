@@ -1,12 +1,13 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/UnirPuntosPol ( UPP ).lsp
+;;; Parches aplicados: compat-upp
 
 (defun c:UPP (/ *error* ssPts ptsList colorMA oldOsnap oldOsmode numPts i pEnt pEd pPt 
                 cerrarPoligono ptsListOrdenada puntoInicio ssInicio pEntInicio pEdInicio)
   
   ;; Función de manejo de errores
   (defun *error* (msg)
-    (if (not (member msg '("Function cancelled" "quit / exit abort")))
+    (if (not (memo:cancelado-p msg))
       (princ (strcat "\n? Error: " msg))
     )
     (setvar "CMDECHO" 1)
@@ -94,7 +95,7 @@
         )
         
         (if cerrar 
-          (command "_C" "") 
+          (command "_C") 
           (command "")
         )
         

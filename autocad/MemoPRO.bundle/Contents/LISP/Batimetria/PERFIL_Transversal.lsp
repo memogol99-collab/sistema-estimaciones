@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_NubePuntos/perfil_transversal.lsp
 ;;; Parches aplicados: getfiled-c
 
@@ -548,7 +548,7 @@
   (if (not fp)
     (progn
       (alert "Error: no se pudo crear archivo temporal para el dialogo.")
-      (vl-exit-with-error "")
+      (exit)
     )
   )
   (write-line *perfil_dcl_str* fp)
@@ -558,14 +558,14 @@
   (if (< dcl_id 0)
     (progn
       (alert "Error al cargar el dialogo DCL.")
-      (vl-exit-with-error "")
+      (exit)
     )
   )
   (if (not (new_dialog "perfil_dlg" dcl_id))
     (progn
       (alert "Error al inicializar el dialogo.")
       (unload_dialog dcl_id)
-      (vl-exit-with-error "")
+      (exit)
     )
   )
   ;; Accion: Aceptar - capturar valores antes de cerrar
@@ -588,7 +588,7 @@
   (vl-file-delete dcl_tmp)
 
   (if (= dlg_stat 0)
-    (vl-exit-with-error "")
+    (exit)
   )
 
   ;; Leer valores capturados del dialogo
@@ -616,12 +616,12 @@
   (prompt "\nSeleccione las LINEAS de seccion transversal: ")
   (setq ss_lineas (ssget '((0 . "LINE"))))
   (if (not ss_lineas)
-    (vl-exit-with-error ""))
+    (exit))
   
   (prompt "\nSeleccione los PUNTOS de sondeo: ")
   (setq ss_puntos (ssget '((0 . "POINT"))))
   (if (not ss_puntos)
-    (vl-exit-with-error ""))
+    (exit))
   
   ;; Recopilar TEXT y MTEXT del dibujo
   (setq ss_textos (ssget "X" '((0 . "TEXT"))))
@@ -711,7 +711,7 @@
   ;; ========================================================
   (setq base_pt (getpoint "\nPunto base para la primera seccion: "))
   (if (not base_pt)
-    (vl-exit-with-error ""))
+    (exit))
   
   (setq offset_x 0.0)
   (setq offset_y 0.0)

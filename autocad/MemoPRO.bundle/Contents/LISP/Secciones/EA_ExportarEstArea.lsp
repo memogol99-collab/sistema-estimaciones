@@ -1,4 +1,4 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: @fuente/EA_ExportarEstArea.lsp
 
 ;===============================================================
@@ -236,7 +236,7 @@
     '(lambda ()
        (vlax-put-property (vlax-get-property ws 'Range (strcat "B5:F" (itoa f))) 'NumberFormat "0.00")
        (vlax-put-property (vlax-get-property ws 'Range (strcat "B" (itoa (- fila_t (length tipos))) ":B" (itoa fila_t))) 'NumberFormat "0.00")
-       (vlax-put-property (vlax-get-property ws 'Range "D2") 'NumberFormat "0.00")))
+       (vlax-put-property (vlax-get-property ws 'Range "D2") 'NumberFormat "0.00")) nil)
   (excel-ancho-col ws 1 14)
   (foreach c '(2 3 4 5) (excel-ancho-col ws c 15))
   (excel-ancho-col ws 6 22)
@@ -644,7 +644,7 @@
   (vl-catch-all-apply
     '(lambda ()
        (command "_.AREA" "_O" ent)
-       (setq area_val (getvar "AREA"))))
+       (setq area_val (getvar "AREA"))) nil)
   (setvar "CMDECHO" old_cmdecho)
   (setvar "OSMODE" old_osmode)
   (if (and area_val (> area_val 0)) area_val nil))
@@ -656,7 +656,7 @@
   (setq coords (vl-catch-all-apply
                  '(lambda ()
                     (vlax-safearray->list
-                      (vlax-variant-value (vla-get-coordinates obj))))))
+                      (vlax-variant-value (vla-get-coordinates obj)))) nil))
   (if (not (vl-catch-all-error-p coords))
     (if coords
       (progn
@@ -1119,7 +1119,7 @@
        (vlax-put-property
          (vlax-get-property excel_ws 'Range
            (strcat "B6:" (numero-a-letra col_total) (itoa fila)))
-         'NumberFormat "0.00")))
+         'NumberFormat "0.00")) nil)
   (excel-ancho-col excel_ws 1 12)
   (excel-ancho-col excel_ws 2 10)
   

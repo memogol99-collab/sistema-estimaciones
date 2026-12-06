@@ -1,5 +1,6 @@
-;;; MemoPRO 3.1.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Bloques/Insertar Bloques en Capa ( IBC ).lsp
+;;; Parches aplicados: compat-ibc
 
 ;;; ============================================================================
 ;;; RUTINA: IBC - Insertar Bloques con detección automática de escala
@@ -38,7 +39,7 @@
     (if old_cmd (setvar "CMDECHO" old_cmd))         ; Restaurar eco de comandos
     (if old_osmode (setvar "OSMODE" old_osmode))    ; Restaurar referencias a objetos
     (if old_insunits (setvar "INSUNITS" old_insunits)) ; Restaurar unidades del dibujo
-    (if (not (member msg '("Function cancelled" "quit / exit abort")))
+    (if (not (memo:cancelado-p msg))
       (princ (strcat "\nError: " msg))              ; Mostrar error (si no es cancelación)
     )
     (princ)
@@ -208,7 +209,7 @@
               ;; El guion bajo "_" fuerza el uso de la versión en inglés
               ;; del comando, para que funcione en cualquier idioma de AutoCAD
               ;; ----------------------------------------------------------
-              (command "_-INSERT" blk_name pt escala_x escala_y angulo)
+              (memo:insertar-bloque blk_name pt escala_x escala_y angulo nil)
               
               ;; Restaurar la capa original
               (setvar "CLAYER" current_layer)

@@ -23,11 +23,11 @@ ARCHIVOS = [
     ("LISP_Estimaciones/Conceptos Asipona ( ASI ).lsp",        "Estimaciones/ASI_ConceptosAsipona.lsp",      ["prefijo:asi", "portapapeles:7", "cfg-asi"]),
     ("LISP_Estimaciones/Conceptos SSA ( CSSA ).lsp",           "Estimaciones/CSSA_ConceptosSSA.lsp",         ["prefijo:cssa", "portapapeles:4", "cfg-cssa"]),
     ("LISP_Estimaciones/Limpiar Conceptos ( LC ).lsp",         "Estimaciones/LC_LimpiarConceptos.lsp",       ["renombrar:LC=LCO"]),
-    ("LISP_Estimaciones/CAD a JPG  ( IJPG ).LSP",              "Estimaciones/IJPG_CadAJpg.lsp",              []),
+    ("LISP_Estimaciones/CAD a JPG  ( IJPG ).LSP",              "Estimaciones/IJPG_CadAJpg.lsp",              ["compat-ijpg"]),
     # --- Bacheo ------------------------------------------------------------
     # --- Bacheo: TODO en un solo LISP -----------------------------------
     ("@combinar", "Bacheo/MEMO_Bacheo.lsp", [
-        ("LISP_Estimaciones/RectanguloSnap ( RS ).lsp",       "Bacheo/RS_RectanguloSnap.lsp",       ["renombrar:CC=RSC", "rs-libre"]),
+        ("LISP_Estimaciones/RectanguloSnap ( RS ).lsp",       "Bacheo/RS_RectanguloSnap.lsp",       ["renombrar:CC=RSC", "rs-libre", "compat-rs"]),
         ("LISP_Estimaciones/RenumerarRectangulos ( RV ).lsp", "Bacheo/RV_RenumerarRectangulos.lsp", ["renombrar:RV=BNUM"]),
         ("LISP_Estimaciones/COTAR_BACHES  (COTB ).lsp",       "Bacheo/COTB_CotarBaches.lsp",        []),
         ("LISP_Estimaciones/ExportaRectangulos ( EXR ).lsp",  "Bacheo/EXR_ExportaRectangulos.lsp",  ["cfg-espesor", "renombrar:EXR=EXRCSV"]),
@@ -44,7 +44,7 @@ ARCHIVOS = [
     ("LISP_Textos/CT-Toolbox.lsp",                             "Textos/CT_Toolbox.lsp",                      ["renombrar:CT=CTB"]),
     ("LISP_Textos/Cambia Texto ( CTT ).lsp",                   "Textos/CTT_CambiaTexto.lsp",                 ["renombrar:CTT=CTX", "ctx-portapapeles"]),
     ("LISP_Textos/Alinear Texto ( ALIT ).lsp",                 "Textos/ALIT_AlinearTexto.lsp",               []),
-    ("LISP_Textos/Pendiente ( PTE ).lsp",                      "Textos/PTE_Pendiente.lsp",                   []),
+    ("LISP_Textos/Pendiente ( PTE ).lsp",                      "Textos/PTE_Pendiente.lsp",                   ["compat-pte"]),
     ("LISP_Textos/MayMin ( UL ).lsp",                          "Textos/UL_MayMin.lsp",                       []),
     ("LISP_Textos/PrefijoSufijo ( PS ).lsp",                   "Textos/PS_PrefijoSufijo.lsp",                []),
     ("LISP_Textos/Rot-Text ( RTT ).lsp",                       "Textos/RTT_RotarTexto.lsp",                  []),
@@ -52,11 +52,11 @@ ARCHIVOS = [
     ("LISP_Textos/Texto_Alto_Ancho.lsp",                       "Textos/CTAF_TextoAltoAncho.lsp",             []),
     ("LISP_Textos/Coordenadas_a_texto ( CORM ).lsp",           "Textos/CORM_CoordenadasATexto.lsp",          ["corm-princ"]),
     # --- Hatch -------------------------------------------------------------
-    ("LISP_Hatch/SeparaHatch ( SPH ).lsp",                     "Hatch/SPH_SeparaFusionaHatch.lsp",           []),
-    ("LISP_Hatch/Crear Hatch Similar ( CHS ).lsp",             "Hatch/CHS_HatchSimilar.lsp",                 []),
+    ("LISP_Hatch/SeparaHatch ( SPH ).lsp",                     "Hatch/SPH_SeparaFusionaHatch.lsp",           ["compat-sph"]),
+    ("LISP_Hatch/Crear Hatch Similar ( CHS ).lsp",             "Hatch/CHS_HatchSimilar.lsp",                 ["compat-chs"]),
     # --- Vistas / Layouts --------------------------------------------------
     ("LISP_VistasLayout/Crear Vistas ( CV ).lsp",              "VistasLayout/CV_CrearVistas.lsp",            []),
-    ("LISP_VistasLayout/Restaurar Vistas ( AV ).lsp",          "VistasLayout/AV_GuardarRestaurarVistas.lsp", []),
+    ("LISP_VistasLayout/Restaurar Vistas ( AV ).lsp",          "VistasLayout/AV_GuardarRestaurarVistas.lsp", ["compat-av"]),
     ("LISP_VistasLayout/Borrar Vistas ( BV ).lsp",             "VistasLayout/BV_BorrarVistas.lsp",           ["prefijo:bv"]),
     ("LISP_VistasLayout/ClonLayout ( CL ).lsp",                "VistasLayout/CL_ClonarLayout.lsp",           ["renombrar:CL=CLO"]),
     ("LISP_VistasLayout/Configurar Layouts  ( CFTL ).lsp",     "VistasLayout/CFTL_ConfigurarLayouts.lsp",    []),
@@ -64,21 +64,21 @@ ARCHIVOS = [
     # --- Topografía --------------------------------------------------------
     ("LISP_Topografia/Importar PUNTOS ( ICE ).lsp",            "Topografia/ICE_ImportarPuntos.lsp",          []),
     ("LISP_Topografia/Ptos Civil a Capas ( PCC ).lsp",         "Topografia/PCC_PuntosCivilACapas.lsp",       []),
-    ("LISP_Topografia/UnirPuntosPol ( UPP ).lsp",              "Topografia/UPP_UnirPuntosPol.lsp",           []),
+    ("LISP_Topografia/UnirPuntosPol ( UPP ).lsp",              "Topografia/UPP_UnirPuntosPol.lsp",           ["compat-upp"]),
     ("LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp",            "Topografia/MP_MallaPuntos.lsp",              ["quitar-mp", "malla-entrecurvas"]),
     ("LISP_Topografia/Exportar_Coord_POL ( X-Y ).lsp",         "Topografia/XY_ExportarCoordPol.lsp",         ["getfiled-c"]),
     ("LISP_Topografia/ColorearPorElevacion.lsp",               "Topografia/CPEC_ColorearPorElevacion.lsp",   []),
     ("LISP_Topografia/Curvas_Nivel ( CCN ).lsp",               "Topografia/CCN_CurvasNivel.lsp",             []),
     ("LISP_Topografia/Elevación_Curvas_Nivel  ( ECN ).lsp",    "Topografia/ECN_ElevacionCurvas.lsp",         []),
     ("LISP_Topografia/Borra_pol ( BPOL ).lsp",                 "Topografia/BPOL_BorraPol.lsp",               ["bpol-error"]),
-    ("LISP_Topografia/CLIPIT.LSP",                             "Topografia/CLIPIT.lsp",                      []),
+    ("@fuente/TOPO_CLIPIT.lsp",                               "Topografia/CLIPIT.lsp",                      []),   # corregido (original en originales/)
     # --- Batimetría / Nube de puntos --------------------------------------
     ("LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp",                "Batimetria/XYZ_Tools.lsp",                   []),
     ("LISP_NubePuntos/PTO-INS-TEXTO  ( PIT ).lsp",             "Batimetria/PIT_PuntoInsTexto.lsp",           []),
     ("LISP_NubePuntos/perfil_transversal.lsp",                 "Batimetria/PERFIL_Transversal.lsp",          ["getfiled-c"]),
     # --- Bloques -----------------------------------------------------------
-    ("LISP_Bloques/Insertar Bloques en Capa ( IBC ).lsp",      "Bloques/IBC_BloquesEnCapa.lsp",              []),
-    ("LISP_Bloques/Insertar Bloques en Capa ( IBCZ ).lsp",     "Bloques/IBCZ_BloquesEnCapaEscala.lsp",       ["renombrar:PV=IBPV", "renombrar:TM=IBTM"]),
+    ("LISP_Bloques/Insertar Bloques en Capa ( IBC ).lsp",      "Bloques/IBC_BloquesEnCapa.lsp",              ["compat-ibc"]),
+    ("LISP_Bloques/Insertar Bloques en Capa ( IBCZ ).lsp",     "Bloques/IBCZ_BloquesEnCapaEscala.lsp",       ["renombrar:PV=IBPV", "renombrar:TM=IBTM", "compat-ibcz"]),
     ("LISP_Bloques/Insetar Bloques Multiples ( IBM ).lsp",     "Bloques/IBM_BloquesMultiples.lsp",           []),
     # --- Comandos unificados (código nuevo, en autocad/fuente) -----------
     ("@fuente/MEMO_Unificados.lsp",                            "Sistema/MEMO_Unificados.lsp",                []),
@@ -159,10 +159,19 @@ MENSAJES = {
     "VistasLayout/CL_ClonarLayout.lsp": [("Comando ClonLayout cargado. Ejecute ClonLayout para", "Comando CLO cargado. Ejecute CLO para")],
     "VistasLayout/AV_GuardarRestaurarVistas.lsp": [('"\\nAG - Guardar vista', '"\\nGV - Guardar vista')],
     "VistasLayout/SL_SuprimirLayouts.lsp": [("EliminarLayouts - Escribe ELIMINARLAYOUTS o EL para", "SL - Escribe SL para")],
-    "Topografia/CLIPIT.lsp": [("Comando CLIPIMAGE_RECT cargado. Escribe CLIPIMAGE_RECT para", "Comando CLIPIT cargado. Escribe CLIPIT para")],
     "Textos/CTT_CambiaTexto.lsp": [("Comandos cargados: CTE", "Comando CTX cargado (Enter = usar el texto copiado)")],
     "Topografia/MP_MallaPuntos.lsp": [("- MP / MLL         : Alias", "- MLL              : Alias"),
                                      ("Use MALLA-PUNTOS, MP o MLL", "Use MALLA-PUNTOS o MLL")],
+}
+
+# ---------------------------------------------------------------------------
+# Compatibilidad AutoCAD/ZWCAD en inglés y español (herramientas/compat.py)
+# Llamadas que el verificador marca como AVISO pero que ya se revisaron a
+# mano y son correctas en todos los idiomas.  destino: (fragmentos,)
+# Cada fragmento es un trozo del texto de la llamada (sin distinguir
+# mayúsculas) que basta para identificarla.
+# ---------------------------------------------------------------------------
+COMPAT_REVISADO = {
 }
 
 # ---------------------------------------------------------------------------
@@ -402,7 +411,7 @@ COMANDOS = {
     "PERFIL":       ("Perfil transv.",   "Genera secciones transversales batimétricas con retícula y área.", "perfil", "perfil"),
     # Edición
     "BPOL":         ("Borra por pol.",   "Borra/recorta objetos por un objeto cerrado.", "clip", "edicion"),
-    "CLIPIT":       ("CLIPIT",           "Recorta imágenes con un rectángulo (polilínea cerrada).", "clip", "edicion"),
+    "CLIPIT":       ("CLIPIT",           "Recorta una imagen con una polilínea cerrada (rectángulo o polígono).", "clip", "edicion"),
     # Bloques
     "IBC":          ("Bloques en capa",  "Inserta bloques en los puntos de capas *-Punto detectando la escala.", "bloque", "bloques"),
     "IBCZ":         ("Bloques escala",   "Inserta bloques en capa con escalas definidas.", "bloque", "bloques"),
@@ -421,19 +430,20 @@ COMANDOS = {
     "MAREA": ('Áreas (MAREA)', 'Cuadro de diálogo de áreas: elige la herramienta y cómo escribir el área.', 'area', 'areas'),
     "MBACHEO":      ("Flujo bacheo",     "Bacheo paso a paso: Dibujar > Numerar > Cotar > Hatch > Exportar.", "rect", "bacheo"),
     # MEMO (definidos en el cargador)
+    "MEMOPRO":      ("Todos los comandos", "Cuadro con todos los comandos por grupo y con buscador: elige uno y se ejecuta (útil en ZWCAD, que no tiene las fichas).", "lista", "memo"),
     "MEMO_AYUDA":   ("Ayuda",            "Lista todos los comandos del MemoPRO por categoría.", "ayuda", "memo"),
-    "MEMO_MENU":    ("Mostrar menú",     "Carga el menú MEMO si no está cargado y explica cómo mostrar las fichas.", "ayuda", "memo"),
+    "MEMO_MENU":    ("Mostrar menú",     "Carga el menú MemoPRO si no está cargado: fichas en AutoCAD; menú y barras de herramientas en ZWCAD.", "ayuda", "memo"),
     "MEMO_INFO":    ("Info",             "Muestra versión, carpeta y archivos cargados del MemoPRO.", "info", "memo"),
     "MEMO_QUITAR_ANTERIOR": ("Quitar menú viejo", "Descarga el menú anterior 'MEMO' (Memo.cuix) para que no se duplique.", "limpiar", "memo"),
     "MEMO_CONFIG":  ("Configurar",       "Anchos de tablas, espesor de bacheo, uso del portapapeles, etc.", "engrane", "memo"),
     "MEMO_VERIFICAR": ("Verificar",      "Carga todos los archivos y comprueba que cada comando exista (usar en un dibujo nuevo).", "lista", "memo"),
-    "MEMO_COMPILAR": ("Compilar",        "Compila los LISP a FAS en %APPDATA%\\MEMO_SISTEMA\\FAS para cargar más rápido.", "engrane", "memo"),
+    "MEMO_COMPILAR": ("Compilar",        "Sólo AutoCAD: compila los LISP a FAS en %APPDATA%\\MEMO_SISTEMA\\FAS para cargar más rápido.", "engrane", "memo"),
     "ST-TEST":      ("Prueba ST",        "Prueba interna de ST.", "info", "textos"),
     "CCNTEST":      ("Prueba CCN",       "Prueba interna de CCN.", "info", "curvas"),
 }
 
 # Comandos que define el propio cargador (no vienen de un archivo).
-COMANDOS_CARGADOR = ["MEMO_AYUDA", "MEMO_MENU", "MEMO_INFO", "MEMO_QUITAR_ANTERIOR", "MEMO_VERIFICAR", "MEMO_COMPILAR"]
+COMANDOS_CARGADOR = ["MEMOPRO", "MEMO_AYUDA", "MEMO_MENU", "MEMO_INFO", "MEMO_QUITAR_ANTERIOR", "MEMO_VERIFICAR", "MEMO_COMPILAR"]
 
 # ---------------------------------------------------------------------------
 # Fichas (Ribbon).  Cada panel es una lista de elementos:
@@ -467,6 +477,6 @@ FICHAS = [
         ("Hatch", ["FH", "SPH", "CHS"]),
         ("Vistas", ["CV", "GV", "AV", "BV"]),
         ("Layouts", ["CLO", "CFTL", "SL"]),
-        ("MEMO", ["MEMO_AYUDA", "MEMO_CONFIG", ["MEMO_INFO", "MEMO_VERIFICAR", "MEMO_COMPILAR"], ["MEMO_QUITAR_ANTERIOR", "MEMO_MENU"]]),
+        ("MEMO", ["MEMOPRO", "MEMO_AYUDA", "MEMO_CONFIG", ["MEMO_INFO", "MEMO_VERIFICAR", "MEMO_COMPILAR"], ["MEMO_QUITAR_ANTERIOR", "MEMO_MENU"]]),
     ]),
 ]
