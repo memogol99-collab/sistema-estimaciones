@@ -1,0 +1,202 @@
+# MemoPRO para AutoCAD y ZWCAD
+
+Rutinas LISP para estimaciones, secciones, topografía y batimetría, con **instalación en un paso** y un **menú de fichas con iconos**.
+
+![Ficha MemoPRO](docs/vista_previa_fichas.png)
+
+## Instalar
+
+Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCAD 2018 o posterior**, en **inglés o en español**.
+
+1. Descarga [`MemoPRO_bundle.zip`](MemoPRO_bundle.zip) y descomprímelo.
+2. Cierra AutoCAD y ZWCAD.
+3. Doble clic en **`INSTALAR.bat`** y responde **Sí** cuando Windows pida permiso de administrador. Instala el bundle de AutoCAD en Program Files (ubicación de confianza: AutoCAD carga los LISP sin preguntar) y deja una copia para ZWCAD en `%APPDATA%\MemoPRO`. Si AutoCAD o ZWCAD están abiertos, espera a que los cierres.
+
+**AutoCAD**
+
+4. Abre AutoCAD: aparece la ficha **MemoPRO**, con los grupos del menú *Memo* de antes y en el mismo orden. Si no aparece: escribe `_CUI` → a la izquierda, *Espacios de trabajo* → tu espacio actual → *Personalizar espacio de trabajo* → en *Archivos de personalización parcial*: MEMOPRO → *Cinta de opciones* → *Fichas* → marca **MemoPRO** → *Hecho* → *Aceptar*.
+5. **Sólo la primera vez**, si tenías el `Memo.cuix` anterior:
+   - Escribe `MEMO_QUITAR_ANTERIOR`.
+   - Quita los LISP viejos del *Conjunto de inicio* de `APPLOAD`.
+6. **Si los comandos o el menú no cargan:** escribe `APPLOAD` y carga `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp`. Revisa la instalación, la repara y muestra un diagnóstico; si aun así no funciona, presiona F2 y envía una captura de ese texto.
+7. **Si al abrir dice *ATENCIÓN, hay copias anteriores de MemoPRO instaladas*** (o vuelve a salir *MEMO SISTEMA 2.5.2*): cierra AutoCAD y borra las carpetas que indica. La de tu perfil se abre con **Win + R** → `%APPDATA%\Autodesk\ApplicationPlugins`.
+8. **Si AutoCAD se queda en el logo al abrir:** suele ser una copia vieja puesta a mano dentro de la carpeta de AutoCAD. Ciérralo desde el Administrador de tareas y ejecuta de nuevo `INSTALAR.bat`: al final dice qué carpetas sacar de ahí (muévelas en lugar de borrarlas si guardaste ahí LISP tuyos).
+
+**ZWCAD** (sólo la primera vez)
+
+4. Escribe `APPLOAD` y carga `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` (o arrástralo a la ventana del dibujo).
+5. Aparecen el menú **MemoPRO** y la barra de herramientas **MemoPRO**. Las barras de cada grupo (*MemoPRO Textos*, *MemoPRO Secciones*...) se muestran con clic derecho sobre cualquier barra → *MemoPRO_ZW*. ZWCAD no tiene las fichas de la cinta del MemoPRO: usa el menú, las barras o el comando **`MEMOPRO`**.
+
+**En ambos:** en un dibujo nuevo ejecuta `MEMO_VERIFICAR`: debe decir *Todo correcto*.
+
+Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
+
+## Novedades 3.2.4
+
+* **El menú queda como el menú *Memo* de antes.** La cinta tiene una sola ficha, **MemoPRO**, con los grupos del menú original en el mismo orden: Textos, Secciones, Hatch, Estimaciones, Bacheo, Vistas / Layout, Nube de Puntos, Topografía, Batimetría y Bloques, y al final MEMO.
+  * Cada panel muestra los comandos que tenía ese grupo, en el mismo orden. *AM2* y *HA2* son ahora el comando *MAREA*; los renombrados llevan su nombre nuevo (CTB, ELTN, LCO, BNUM, CLO, MALLA-PUNTOS).
+  * Los comandos que no estaban en el menú original (XYZ-Tools, ECN-*, IBCZ, MTABLA, MBACHEO...) aparecen al desplegar el panel con la flecha ▾ de abajo.
+  * Si la pantalla no alcanza para toda la ficha, AutoCAD reduce los últimos paneles a un botón con su nombre. Al hacer clic se abre el panel completo.
+* El **menú desplegable MemoPRO** (barra de menús) es igual al original, con *Bacheo* dentro de *Estimaciones*. Los comandos nuevos de cada grupo están en su submenú *Más comandos*. En ZWCAD el menú es el mismo y hay una barra de herramientas por grupo.
+* Al actualizar desaparecen las fichas *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*. La ficha MemoPRO ocupa el lugar de la primera en tu espacio de trabajo.
+* Para mover comandos de lugar se cambia `FICHAS` en `herramientas/catalogo.py` y se vuelve a generar. Lo que se cambie con `CUI` dentro de `MemoPRO.cuix` se pierde al actualizar.
+
+## Novedades 3.2.3
+
+* **Las fichas MemoPRO aparecen en la cinta.** El menú se cargaba, pero AutoCAD no agregaba sus fichas al espacio de trabajo y no se veían. Ahora cada ficha lleva la indicación para que AutoCAD la agregue al cargar el menú (`WorkspaceBehavior="AddTabOnly"`, como la guarda el editor CUI).
+* `MEMO_MENU` da los nombres correctos de las fichas y los pasos para agregarlas a mano si hiciera falta.
+
+## Novedades 3.2.2
+
+* **Copias viejas** (en AutoCAD 2026, una copia vieja dentro de la carpeta de AutoCAD lo dejaba detenido en el logo, y la de `MEMO_SISTEMA.bundle` en el perfil del usuario volvía a cargarse en cada inicio):
+  * `INSTALAR.bat` borra las copias del perfil del usuario **antes** de pedir permiso de administrador; la ventana de administrador puede ser de otra cuenta y no las veía. También borra carpetas con archivos de solo lectura.
+  * Al final avisa de las copias viejas puestas a mano dentro de la carpeta de AutoCAD (`Support`). No las borra, porque ahí puede haber LISP del usuario.
+  * `DESINSTALAR.bat` funciona igual y sólo pide permiso de administrador si hay algo que borrar en Program Files.
+  * Al abrir AutoCAD, si hay una copia de una versión anterior, MemoPRO dice qué carpeta borrar. Ya no avisa de la copia de `%APPDATA%\MemoPRO`, que es de la misma versión.
+  * `MemoPRO.mnl` carga el `MEMO_Cargador.lsp` que está junto a su menú, de la misma versión, aunque en las rutas de soporte haya uno viejo.
+
+## Novedades 3.2.1
+
+* **Carga más segura en AutoCAD** (en AutoCAD 2024 el menú aparecía pero los comandos no cargaban):
+  * `INSTALAR.bat` pide permiso de administrador e instala en Program Files, la ubicación en la que AutoCAD carga los LISP sin preguntar. Antes, con doble clic, se instalaba en el perfil del usuario, donde AutoCAD pide permiso o los bloquea.
+  * `INSTALAR.bat` y `DESINSTALAR.bat` esperan a que AutoCAD y ZWCAD estén cerrados.
+  * `MemoPRO.mnl` (se carga con el menú) busca los comandos junto al archivo del menú, aunque la carpeta no esté en las rutas de soporte.
+  * `MemoPRO_Instalar.lsp` también sirve en AutoCAD para reparar: muestra qué copias hay, desde dónde se cargó el menú, `SECURELOAD` y `APPAUTOLOAD`, agrega las carpetas de MemoPRO a las de confianza y carga los comandos y el menú.
+* `MEMO_MENU` ya no pregunta ni usa `(command ...)` si hay otro comando activo (por ejemplo, la ventana de `APPLOAD` al cargar `MemoPRO_Instalar.lsp`): carga el menú con ActiveX y pone el menú MemoPRO en la barra de menús clásica.
+* La etiqueta *Áreas (MAREA)* ya no sale repetida en los menús (*Áreas (MAREA) (MAREA)*).
+* El generador se detiene si una ruta en un LISP lleva una barra invertida sin duplicar (`"\MEMO"` en lugar de `"\\MEMO"`).
+
+## Novedades 3.2
+
+* **AutoCAD y ZWCAD, en inglés y en español (2018 o posterior).** Se revisaron todas las rutinas; el detalle por archivo está en [COMPATIBILIDAD.md](COMPATIBILIDAD.md).
+  * Comandos y opciones con nombre internacional (`"_.LINE"`, `"_C"`), que funcionan en cualquier idioma.
+  * Sin Express Tools: los cuadros de `ICE` y otros usan funciones propias.
+  * `command-s` con respaldo (ZWCAD no lo tiene).
+  * Texto, estilos, sombreados y bloques se crean directamente, sin las preguntas de STYLE, TEXT, -HATCH o -INSERT, que cambian entre programas y versiones.
+  * ESC se reconoce en cualquier idioma y la ficha *Model* / *Modelo* por su tipo.
+  * Variables de sistema que no existen en todos los programas (MILLISECS, MODEMACRO...) quedan protegidas.
+* **Errores corregidos:**
+  * `CV`, `ASI` y `CSSA`: el OSNAP podía mover las esquinas de las vistas. En esos y en `COP`, si la vista ya existía, la pregunta de reemplazarla desfasaba el comando.
+  * `AV` decía *restaurada* aunque la vista no existiera.
+  * `UPP` mandaba un Enter de más al cerrar la polilínea (podía volver a iniciar PLINE).
+  * `IJPG-EMF` no respetaba el SCP.
+  * `CLIPIT` no recortaba (mandaba la polilínea donde el comando espera un punto).
+  * `HR` borraba el sombreado si no se podía poner la transparencia.
+* **ZWCAD:** menú clásico (`MemoPRO_ZWCAD.mnu`) con menú desplegable y barras de herramientas con iconos; se carga con `MemoPRO_Instalar.lsp` y, desde ahí, el sistema se carga solo en cada dibujo.
+* **`MEMOPRO`:** cuadro con todos los comandos por grupo y un buscador (útil sobre todo en ZWCAD).
+* El bundle de AutoCAD pide AutoCAD 2018 o posterior.
+* `herramientas/compat.py` revisa cada LISP al generar el sistema y corrige lo que puede. El generador se detiene si queda algo que fallaría en ZWCAD o en otro idioma. `herramientas/probar_compat.py` lo prueba.
+
+## Novedades 3.1
+
+* **Bacheo en un solo LISP** (`Bacheo/MEMO_Bacheo.lsp`): RS, renumerar, COTB, EXR, HR y BTR. El generador une los archivos, verifica que no se repitan funciones y deja un solo mensaje de carga.
+* **RS:** medidas libres (sin la rejilla de 0.1 m). El ancho se teclea o se señala con **un** punto, que también define hacia qué lado va el bache.
+* **Renumerar:** el atajo pasa a ser **`BNUM`** (antes RV/RNB); `RENUMERARVECINO` sigue funcionando.
+* **EXR llena tu formato de Excel** (*Generador de Bacheo*): la plantilla limpia viene en `MemoPRO.bundle/Contents/Plantillas/Formato_Generador_Bacheo.xlsx`. EXR escribe No., largo y ancho (22 por columna, 5 columnas por bloque), la calle en cada bloque, ajusta los bloques al número de baches y respeta el espesor de `MEMO_CONFIG`; el área, las sumas y los acumulados los calculan las fórmulas del formato. Sin Excel exporta a CSV. El CSV anterior sigue en **`EXRCSV`**.
+* `MEMO_Bacheo.lsp` empieza con la descripción de cada comando.
+* **HR:** sin preguntas. Sombreado sólido con 70% de transparencia en todos los baches; reemplaza los sombreados anteriores en lugar de duplicarlos.
+
+## Novedades 3.0
+
+* **Nuevo nombre: MemoPRO.** El instalador borra las copias anteriores (MEMO_SISTEMA) y `MEMO_QUITAR_ANTERIOR` descarga los menús viejos. Tus valores de `MEMO_CONFIG` se conservan.
+* **Áreas en un solo motor con cuadro de diálogo (`MAREA`):** eliges la herramienta y cómo escribir el área (sólo el número, o texto completo con prefijo y sufijo; prefijo por tipo; mayúsculas; decimales; mover a la capa del hatch).
+  * Se quedan **HA, AH, AC, AS, CAS, EA y HAEA-EXPORT**.
+  * Se eliminaron por duplicados **HA2, HAPREF, HARESET, HAINFO, AM2, AH2, AHINFO, QA, EA-HA y HAEA**.
+* **Errores corregidos:**
+  * **AC** encendía todas las capas al terminar; además ahora descuenta islas y ya no pregunta cuántas áreas hay.
+  * **AH** escribía "CORTE" en hatches sin tipo.
+  * **CAS:** en triángulos la fórmula no cuadraba; en trapecios la base mayor salía igual a la menor; los círculos salían como rectángulo.
+  * **AS** sólo servía con 3 vértices.
+* `herramientas/probar_areas.py`: 22 pruebas con el código AutoLISP real.
+
+## Novedades 2.5
+
+* **Menú:**
+  * El bundle ahora pide a AutoCAD cargar el menú al iniciar (`LoadOnAutoCADStartup`); antes sólo se cargaban los LISP.
+  * El CUIX usa el formato exacto que guarda AutoCAD, con iconos BMP incrustados.
+  * Si aun así no carga, `MEMO_MENU` crea el menú desplegable MEMO.
+* **EA v7.2:**
+  * Áreas asignadas por el **recuadro de cada sección**.
+  * Hoja **RESUMEN** con corte, relleno y **curva masa**.
+  * Tipos nuevos SUBBASE, TERRAPLEN y DESMONTE, con patrones de texto y capa configurables.
+
+## Novedades 2.4
+
+* **EA (Exportar áreas) v7.1 corregido.**
+  * Las fórmulas de Excel daban #¿NOMBRE?.
+  * Algunas áreas se exportaban mal: negativas con "SUB-BASE", 2.0 en lugar de 12.50 con "(M2)", 1 en lugar de 1,234.56, valores tomados de los códigos de formato de MTEXT, etc.
+  * Cadenamientos mal leídos y CAD repetidos que duplicaban áreas.
+  * Las casillas de tipos no filtraban, y "Exportar" no respetaba la opción "Seleccionar secciones".
+* `herramientas/probar_ea.py` comprueba 22 casos con el código AutoLISP real.
+
+## Novedades 2.3
+
+* **Malla de puntos (`MLL`) interpolada ENTRE las curvas de nivel**, como CivilCAD. Cada punto toma la curva más cercana y la del otro lado, y reparte la diferencia según la distancia a cada una. Ya no deja huecos cuando las curvas están separadas, ni escalones pegados a cada curva.
+  * En las pruebas fue unas 30 veces más precisa y 9 veces más rápida que antes.
+  * El método anterior (IDW) sigue disponible en `MEMO_CONFIG`.
+* Corregido el redondeo de elevaciones negativas (batimetría) y opción para usar curvas de elevación 0.
+* `herramientas/probar_malla.py` prueba la interpolación con terrenos de elevación conocida, ejecutando el código AutoLISP real.
+
+## Novedades 2.2
+
+* **COP, ASI y CSSA toman solos lo copiado en Excel.** Escribes `COP`, eliges el punto y la tabla se dibuja, sin Ctrl+V ni Enter. Si lo copiado no tiene las columnas que espera la tabla, te avisa antes de dibujar.
+* **Un solo `U` deshace todo lo que hizo cualquier comando MEMO**: una tabla completa, varios rectángulos RS, etc.
+* **Cancelar con ESC ya no deja AutoCAD desconfigurado**: se restauran OSMODE, capa, estilo de texto, REGENMODE y otras variables. Esto aplica a todos los comandos.
+* **`CTX`** propone como texto nuevo lo que tengas copiado (Enter = usarlo).
+* Se corrigieron mensajes de carga que anunciaban comandos que no existen (EXPORCOOR, LVA, AG, ClonLayout, CLIPIMAGE_RECT, EliminarLayouts, HA3).
+* Ambos comportamientos nuevos se pueden apagar en `MEMO_CONFIG`.
+
+## Novedades 2.1
+
+* **Las tablas COP, ASI y CSSA leen el portapapeles**: copias en Excel, ejecutas el comando y eliges el punto. Ya no hay que pegar y presionar Enter dos veces.
+* **Comandos unificados**:
+  * `MTABLA`: tablas; detecta el formato según las columnas copiadas.
+  * `MAREA`: los 9 comandos de áreas en uno.
+  * `MBACHEO`: flujo guiado Dibujar → Numerar → Cotar → Exportar.
+* **`MEMO_CONFIG`**: anchos de columnas de las tablas, espesor de bacheo y uso del portapapeles.
+* **`MEMO_VERIFICAR`** (prueba automática) y **`MEMO_COMPILAR`** (FAS compilados).
+* **Comandos renombrados** para que tus alias del `acad.pgp` vuelvan a funcionar:
+
+| Antes | Ahora | Tu alias |
+|---|---|---|
+| MP | *(eliminado, usa `MLL`)* | EMPALME |
+| EL | `ELTN` | ELIPSE |
+| RV | `BNUM` | REVOLUCION |
+| CC | `RSC` | CERRARCINTA |
+| PV / TM | `IBPV` / `IBTM` | PTOVISTA / TILEMODE |
+| CL | `CLO` | LINEACENTRO |
+| LC | `LCO` | LINEACENTRO |
+| CT | `CTB` | TXTC |
+| CTT | `CTX` | ADMATRB |
+
+## Documentos
+
+* [ANALISIS_Y_PROPUESTAS.md](ANALISIS_Y_PROPUESTAS.md): errores encontrados en los LISP originales y cómo se resolvió cada propuesta.
+* [LISTA_DE_PRUEBAS.md](LISTA_DE_PRUEBAS.md): qué probar y qué resultado esperar (sección 1: AutoCAD y ZWCAD, inglés y español).
+* [COMPATIBILIDAD.md](COMPATIBILIDAD.md): qué se adaptó en cada LISP para AutoCAD y ZWCAD en inglés y en español.
+
+## Estructura
+
+| Carpeta | Contenido |
+|---|---|
+| `originales/` | Los LISP tal como estaban (no se editan) |
+| `fuente/` | Código nuevo: `MEMO_Lib.lsp` (biblioteca) y `MEMO_Unificados.lsp` |
+| `herramientas/catalogo.py` | **Fuente de verdad**: archivos, parches, comandos, iconos, fichas y configuración |
+| `herramientas/construir_bundle.py` | Genera el bundle, el CUIX, el menú de ZWCAD, el cargador, el instalador de ZWCAD, los iconos, la lista de pruebas y el ZIP |
+| `herramientas/compat.py` | Adapta y revisa cada LISP para AutoCAD y ZWCAD en inglés y en español |
+| `herramientas/probar_*.py` | Pruebas sin AutoCAD (ejecutan el código AutoLISP real con un intérprete mínimo) |
+| `instaladores/` | `INSTALAR.bat`, `DESINSTALAR.bat` |
+| `MemoPRO.bundle/` | Resultado listo para AutoCAD y ZWCAD (generado) |
+
+## Modificar o agregar un LISP
+
+```bash
+pip install pillow
+# 1. copia el .lsp a originales/MEMO_SISTEMA/<carpeta>/ (o escribe uno nuevo en fuente/)
+# 2. edita herramientas/catalogo.py (ARCHIVOS, COMANDOS, FICHAS)
+python herramientas/construir_bundle.py
+python herramientas/probar_compat.py
+python herramientas/vista_previa.py docs/vista_previa_fichas.png
+```
+
+El script se detiene si hay comandos duplicados, botones que apuntan a comandos inexistentes, comandos sin describir, paréntesis desbalanceados, XML inválido o llamadas que fallarían en ZWCAD o en otro idioma (por ejemplo, un comando sin `_`).
