@@ -168,6 +168,16 @@ def bundle():
     ver("cargador usa la carpeta desde la que se cargó", "memo:*dir-cargador*" in cargador, True)
     for c in ("(defun memoi:diagnostico", "SECURELOAD", "TRUSTEDPATHS", "(defun memoi:copias"):
         ver("instalador: %s" % c, c in inst, True)
+    # fichas de la cinta: sin WorkspaceBehavior, AutoCAD carga el CUIX pero no
+    # las agrega al espacio de trabajo (no se ven)
+    import zipfile
+    rib = zipfile.ZipFile(os.path.join(CONT, "MemoPRO.cuix")).read("RibbonRoot.cui").decode("utf-8")
+    fichas = re.findall(r"<RibbonTabSource\b[^>]*>", rib)
+    ver("CUIX: %d fichas que AutoCAD agrega al espacio de trabajo" % len(fichas),
+        [f for f in fichas if 'WorkspaceBehavior="AddTabOnly"' not in f], [])
+    ver("CUIX: las fichas del catálogo", len(fichas), len(cat.FICHAS))
+    nombres_fichas = ", ".join(f[0] for f in cat.FICHAS[:-1]) + " y " + cat.FICHAS[-1][0]
+    ver("MEMO_MENU nombra las fichas reales", "Mostrar fichas > marque %s." % nombres_fichas in cargador, True)
 
 
 def mnl():

@@ -14,7 +14,7 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 **AutoCAD**
 
-4. Abre AutoCAD: aparecen las fichas **MemoPRO Estimaciones**, **MemoPRO Topografía** y **MemoPRO Dibujo**.
+4. Abre AutoCAD: aparecen las fichas **MemoPRO Estimaciones**, **MemoPRO Topografía** y **MemoPRO Dibujo**. Si no aparecen: escribe `_CUI` → a la izquierda, *Espacios de trabajo* → tu espacio actual → *Personalizar espacio de trabajo* → en *Archivos de personalización parcial*: MEMOPRO → *Cinta de opciones* → *Fichas* → marca las tres → *Hecho* → *Aceptar*.
 5. **Sólo la primera vez**, si tenías el `Memo.cuix` anterior:
    - Escribe `MEMO_QUITAR_ANTERIOR`.
    - Quita los LISP viejos del *Conjunto de inicio* de `APPLOAD`.
@@ -30,6 +30,11 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 **En ambos:** en un dibujo nuevo ejecuta `MEMO_VERIFICAR`: debe decir *Todo correcto*.
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
+
+## Novedades 3.2.3
+
+* **Las fichas MemoPRO aparecen en la cinta.** El menú se cargaba, pero AutoCAD no agregaba sus fichas al espacio de trabajo y no se veían. Ahora cada ficha lleva la indicación para que AutoCAD la agregue al cargar el menú (`WorkspaceBehavior="AddTabOnly"`, como la guarda el editor CUI).
+* `MEMO_MENU` da los nombres correctos de las fichas y los pasos para agregarlas a mano si hiciera falta.
 
 ## Novedades 3.2.2
 

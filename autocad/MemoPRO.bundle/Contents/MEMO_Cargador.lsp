@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  MEMO_Cargador.lsp  -  MemoPRO 3.2.2
+;;;  MEMO_Cargador.lsp  -  MemoPRO 3.2.3
 ;;;  ARCHIVO GENERADO: no editar a mano; edite herramientas/catalogo.py
 ;;;
 ;;;  Un solo cargador para todos los LISP. NO carga los 45 archivos al
@@ -109,10 +109,10 @@
     (setq memo:*mejor* c)))
 
 ;;; Registrar si no hay nada cargado o si lo cargado es una versión anterior
-(if (or (not memo:cargado) (< (memo:ver-num memo:version) (memo:ver-num "3.2.2")))
+(if (or (not memo:cargado) (< (memo:ver-num memo:version) (memo:ver-num "3.2.3")))
   (progn
     (setq memo:*reemplazando* (if memo:cargado memo:version))
-    (setq memo:version "3.2.2" memo:cargado nil)
+    (setq memo:version "3.2.3" memo:cargado nil)
     (setq memo:raiz (if memo:*mejor* (cadr memo:*mejor*)))
     (if (not memo:raiz)
       (progn
@@ -653,11 +653,11 @@
           (vl-catch-all-apply 'setvar '("MENUBAR" 1))
           (princ "\nSe activó la barra de menús clásica (para quitarla: MENUBAR y 0).")))
       (princ "\nMenú MemoPRO cargado. Arriba, en la barra de menús, debe verse el menú MemoPRO.")
-      (princ "\nSi las fichas MEMO no aparecen en la cinta:")
-      (princ "\n  1. Clic derecho sobre la cinta > Mostrar fichas > marque MEMO Estimaciones, MEMO Topografía y MEMO Dibujo.")
-      (princ "\n  2. Si no están en esa lista: escriba IUP (o CUI) > arriba a la izquierda, 'Espacios de trabajo' >")
-      (princ "\n     su espacio actual > 'Personalizar espacio de trabajo' > abajo, en Archivos parciales,")
-      (princ "\n     MemoPRO > Fichas de cinta > marque las 3 fichas MEMO > Hecho > Aceptar.")))
+      (princ "\nSi las fichas de MemoPRO no aparecen en la cinta:")
+      (princ "\n  1. Clic derecho sobre la cinta > Mostrar fichas > marque MemoPRO Estimaciones, MemoPRO Topografía y MemoPRO Dibujo.")
+      (princ "\n  2. Si no están en esa lista: escriba _CUI > a la izquierda, Espacios de trabajo > su espacio actual >")
+      (princ "\n     Personalizar espacio de trabajo > en Archivos de personalización parcial: MemoPRO > Cinta de opciones >")
+      (princ "\n     Fichas > marque las fichas de MemoPRO > Hecho > Aceptar.")))
   (princ))
 
 ;;; Carga TODOS los archivos y comprueba que cada comando quede definido.

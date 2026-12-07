@@ -31,7 +31,7 @@ import catalogo as cat  # noqa: E402
 import iconos
 import compat  # noqa: E402
 
-VERSION = "3.2.2"
+VERSION = "3.2.3"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -963,11 +963,11 @@ CARGADOR = r""";;; =============================================================
           (vl-catch-all-apply 'setvar '("MENUBAR" 1))
           (princ "\nSe activó la barra de menús clásica (para quitarla: MENUBAR y 0).")))
       (princ "\nMenú MemoPRO cargado. Arriba, en la barra de menús, debe verse el menú MemoPRO.")
-      (princ "\nSi las fichas MEMO no aparecen en la cinta:")
-      (princ "\n  1. Clic derecho sobre la cinta > Mostrar fichas > marque MEMO Estimaciones, MEMO Topografía y MEMO Dibujo.")
-      (princ "\n  2. Si no están en esa lista: escriba IUP (o CUI) > arriba a la izquierda, 'Espacios de trabajo' >")
-      (princ "\n     su espacio actual > 'Personalizar espacio de trabajo' > abajo, en Archivos parciales,")
-      (princ "\n     @MENU@ > Fichas de cinta > marque las 3 fichas MEMO > Hecho > Aceptar.")))
+      (princ "\nSi las fichas de MemoPRO no aparecen en la cinta:")
+      (princ "\n  1. Clic derecho sobre la cinta > Mostrar fichas > marque @FICHAS@.")
+      (princ "\n  2. Si no están en esa lista: escriba _CUI > a la izquierda, Espacios de trabajo > su espacio actual >")
+      (princ "\n     Personalizar espacio de trabajo > en Archivos de personalización parcial: @MENU@ > Cinta de opciones >")
+      (princ "\n     Fichas > marque las fichas de MemoPRO > Hecho > Aceptar.")))
   (princ))
 
 ;;; Carga TODOS los archivos y comprueba que cada comando quede definido.
@@ -1293,6 +1293,7 @@ def construir_cargador(mapa):
              .replace("@CFG@", "\n".join(cfg)).replace("@AUTOLOADS@", "\n".join(autoloads))
              .replace("@AYUDA@", "\n".join(ayuda)).replace("@RENOMBRES@", "\n".join(ren))
              .replace("@LIB@", cat.BIBLIOTECA[1][:-4]).replace("@MENU@", MENU)
+             .replace("@FICHAS@", ", ".join(f[0] for f in cat.FICHAS[:-1]) + " y " + cat.FICHAS[-1][0])
              .replace("@GRUPOZW@", GRUPO_ZW).replace("@MENUZW@", MENU_ZW))
     if not parentesis_balanceados(texto):
         raise SystemExit("Cargador desbalanceado")
@@ -1514,7 +1515,11 @@ def construir_cuix(dueño):
 
     for tab, keytip, paneles in cat.FICHAS:
         tid = uid("RBNU", "tab" + tab)
-        tabs.append('    <RibbonTabSource Text=%s UID="%s">' % (quoteattr(tab), tid))
+        # WorkspaceBehavior="AddTabOnly": al cargar el CUIX como parcial (bundle o
+        # CUILOAD), AutoCAD agrega la ficha a los espacios de trabajo. Sin ese
+        # atributo la ficha queda cargada pero no se ve (así lo guarda el editor
+        # CUI de AutoCAD 2025 en una ficha de un CUIX parcial).
+        tabs.append('    <RibbonTabSource Text=%s UID="%s" WorkspaceBehavior="AddTabOnly">' % (quoteattr(tab), tid))
         tabs.append("      " + REV)
         tabs.append('      <Name xlate="true" UID="%s">%s</Name>' % (uid("XLS", "tab" + tab), escape(tab)))
         for panel, items in paneles:
@@ -1738,7 +1743,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
 | Z1c | Con una copia vieja en `%APPDATA%\\Autodesk\\ApplicationPlugins\\MEMO_SISTEMA.bundle` (o `MemoPRO.bundle`): `INSTALAR.bat` | La borra antes de pedir permiso de administrador. Al abrir AutoCAD ya no sale *MEMO SISTEMA 2.5.2 listo* ni *se reemplazó la versión...* | |
 | Z1d | Con una carpeta vieja que tenga `MEMO_Cargador.lsp` dentro de `C:\\Program Files\\Autodesk\\AutoCAD 20xx\\Support`: `INSTALAR.bat` | Al final dice *ATENCION: hay copias viejas ... dentro de AutoCAD* con esa carpeta (o el `.bundle` completo) y **no** la borra | |
-| Z2 | AutoCAD: abre un dibujo | *MemoPRO @VERSION@ listo en AutoCAD* y las fichas MemoPRO, como antes | |
+| Z2 | AutoCAD: abre un dibujo | *MemoPRO @VERSION@ listo en AutoCAD* y en la cinta las fichas *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*, sin agregarlas a mano en CUI | |
 | Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de MemoPRO instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\\MemoPRO` (misma versión) no sale ese aviso | |
 | Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú MemoPRO queda en la barra de menús | |
 | Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **MemoPRO** arriba y la barra de herramientas **MemoPRO**, y dice *listo en ZWCAD* | |

@@ -14,7 +14,10 @@ AUTOCAD (ingles o espanol)
       MemoPRO Estimaciones | MemoPRO Topografia | MemoPRO Dibujo
 6. Solo la primera vez escriba MEMO_QUITAR_ANTERIOR
    y quite los LISP viejos del "Conjunto de inicio" de APPLOAD.
-   Si las fichas no aparecen: MEMO_MENU.
+   Si las fichas no aparecen: escriba _CUI > Espacios de trabajo > su espacio
+   actual > Personalizar espacio de trabajo > Archivos de personalizacion
+   parcial > MEMOPRO > Cinta de opciones > Fichas > marque las tres > Hecho >
+   Aceptar. (MEMO_MENU muestra estos mismos pasos.)
 7. Si los comandos o el menu NO cargan: escriba APPLOAD y cargue
       %APPDATA%\MemoPRO\MemoPRO_Instalar.lsp
    Revisa la instalacion, la repara y muestra un diagnostico. Si aun asi no
