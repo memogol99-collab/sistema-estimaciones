@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  MemoPRO_Instalar.lsp  -  MemoPRO 3.2.3
+;;;  MemoPRO_Instalar.lsp  -  MemoPRO 3.2.4
 ;;;  Instala, revisa y repara MemoPRO desde dentro del programa:
 ;;;   - ZWCAD 2018 o posterior: instalación (una sola vez);
 ;;;   - AutoCAD 2018 o posterior: si el menú o los comandos no cargan.
@@ -107,7 +107,7 @@
 (defun c:MEMOPRO_INSTALAR (/ zw copias d res)
   (setq zw (memoi:zwcad-p)
         copias (memoi:copias zw))
-  (princ (strcat "\n=== MemoPRO 3.2.3: instalación y revisión en " (if zw "ZWCAD" "AutoCAD") " ==="))
+  (princ (strcat "\n=== MemoPRO 3.2.4: instalación y revisión en " (if zw "ZWCAD" "AutoCAD") " ==="))
   (memoi:diagnostico zw copias)
   (setq d (if copias (car copias) (memoi:otra-carpeta)))
   (if (not d)
@@ -123,7 +123,7 @@
         (progn
           (foreach c (if copias copias (list d)) (memoi:confianza c))
           (princ "\nCarpetas de confianza: listas (AutoCAD ya no pide permiso para cargar MemoPRO).")))
-      (if (or (not memo:cargado) (/= memo:version "3.2.3"))
+      (if (or (not memo:cargado) (/= memo:version "3.2.4"))
         (progn
           (setq memo:cargado nil memo:*dir-cargador* d)
           (setq res (vl-catch-all-apply 'load (list (strcat d "\\MEMO_Cargador.lsp"))))
@@ -138,7 +138,7 @@
               (princ "\nMemoPRO se cargará solo al abrir cada dibujo (lo carga el menú).")
               (princ "\nSi al abrir otro dibujo no aparece 'MemoPRO listo', agregue MEMO_Cargador.lsp")
               (princ "\nal Conjunto de inicio (APPLOAD > Conjunto de inicio > Contenido)."))
-            (princ "\nAl volver a abrir AutoCAD debe aparecer 'MemoPRO 3.2.3 listo en AutoCAD'.")))
+            (princ "\nAl volver a abrir AutoCAD debe aparecer 'MemoPRO 3.2.4 listo en AutoCAD'.")))
         (princ "\n*** No se pudieron cargar los comandos. Presione F2 y envíe una captura de este texto. ***"))))
   (princ))
 

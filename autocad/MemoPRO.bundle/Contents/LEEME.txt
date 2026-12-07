@@ -1,4 +1,4 @@
-﻿MemoPRO 3.2.3
+﻿MemoPRO 3.2.4
 ========================================
 
 AutoCAD 2018 o posterior y ZWCAD 2018 o posterior, en inglés o en español.

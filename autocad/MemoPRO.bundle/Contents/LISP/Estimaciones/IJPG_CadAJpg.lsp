@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.3 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.4 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Estimaciones/CAD a JPG  ( IJPG ).LSP
 ;;; Parches aplicados: compat-ijpg
 

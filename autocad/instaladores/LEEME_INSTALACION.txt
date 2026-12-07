@@ -10,13 +10,14 @@ MemoPRO - Instalacion rapida (AutoCAD y ZWCAD, 2018 o posterior)
    (asi se instala en Program Files y AutoCAD carga MemoPRO sin preguntar).
 
 AUTOCAD (ingles o espanol)
-5. Abra AutoCAD: debe decir "MemoPRO ... listo en AutoCAD" y aparecen las fichas
-      MemoPRO Estimaciones | MemoPRO Topografia | MemoPRO Dibujo
+5. Abra AutoCAD: debe decir "MemoPRO ... listo en AutoCAD" y aparece la ficha
+   MemoPRO, con los grupos del menu Memo de antes y en el mismo orden. Los
+   comandos nuevos de cada grupo se ven con la flecha de abajo del panel.
 6. Solo la primera vez escriba MEMO_QUITAR_ANTERIOR
    y quite los LISP viejos del "Conjunto de inicio" de APPLOAD.
-   Si las fichas no aparecen: escriba _CUI > Espacios de trabajo > su espacio
+   Si la ficha no aparece: escriba _CUI > Espacios de trabajo > su espacio
    actual > Personalizar espacio de trabajo > Archivos de personalizacion
-   parcial > MEMOPRO > Cinta de opciones > Fichas > marque las tres > Hecho >
+   parcial > MEMOPRO > Cinta de opciones > Fichas > marque MemoPRO > Hecho >
    Aceptar. (MEMO_MENU muestra estos mismos pasos.)
 7. Si los comandos o el menu NO cargan: escriba APPLOAD y cargue
       %APPDATA%\MemoPRO\MemoPRO_Instalar.lsp
@@ -35,7 +36,7 @@ ZWCAD (ingles o espanol) - solo la primera vez
    (escriba %APPDATA%\MemoPRO en la barra de direccion del cuadro, o arrastre
    el archivo a la ventana del dibujo).
 7. Aparece el menu MemoPRO en la barra de menus y la barra de herramientas MemoPRO.
-   Las barras por ficha (MemoPRO Estimaciones, Topografia y Dibujo) se muestran con
+   Las barras por grupo (MemoPRO Textos, MemoPRO Secciones, etc.) se muestran con
    clic derecho sobre cualquier barra de herramientas > MemoPRO_ZW.
    ZWCAD no tiene las fichas de la cinta del MemoPRO: use el menu, las barras o
    el comando MEMOPRO (cuadro con todos los comandos y buscador).

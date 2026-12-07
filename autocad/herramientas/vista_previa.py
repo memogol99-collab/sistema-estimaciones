@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Genera una imagen aproximada de cómo se verán las fichas MEMO en la cinta."""
+"""Genera una imagen aproximada de cómo se verán las fichas MemoPRO en la cinta.
+
+En AutoCAD cada ficha es una sola fila de paneles (los que no caben se
+reducen a un botón); aquí la fila se parte en renglones para que se lea.
+Un ▾ junto al nombre del panel indica que tiene más comandos al desplegarlo."""
 import os
 import sys
 
@@ -13,10 +17,12 @@ F = iconos._fuente
 GRIS, BORDE, TXT = (243, 244, 246, 255), (205, 208, 214, 255), (33, 37, 41, 255)
 
 
-def ficha(nombre, paneles, ancho_txt=11):
+def ficha(nombre, paneles, max_ancho=1500):
     f_s, f_t, f_p = F(12), F(12), F(12)
     cols = []
-    for panel, items in paneles:
+    for panel, items, mas in paneles:
+        if mas:
+            panel += " \u25be"
         bloques = []
         for it in items:
             if isinstance(it, list):
@@ -28,15 +34,27 @@ def ficha(nombre, paneles, ancho_txt=11):
                 bloques.append(("l", it, w))
         ancho = max(sum(b[2] for b in bloques) + 8, int(f_p.getlength(panel)) + 20)
         cols.append((panel, bloques, ancho))
-    W = sum(c[2] for c in cols) + 2 * len(cols) + 20
+    filas, w = [[]], 0
+    for c in cols:
+        if filas[-1] and w + c[2] + 2 > max_ancho:
+            filas.append([])
+            w = 0
+        filas[-1].append(c)
+        w += c[2] + 2
+    W = max(sum(c[2] + 2 for c in f) for f in filas) + 20
     H = 150
-    img = Image.new("RGBA", (W, H + 34), (255, 255, 255, 255))
+    img = Image.new("RGBA", (W, 34 + len(filas) * (H + 6)), (255, 255, 255, 255))
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 30], fill=(230, 232, 236, 255))
     d.rectangle([10, 4, 20 + int(F(14).getlength(nombre)) + 12, 31], fill=GRIS, outline=BORDE)
     d.text((22, 9), nombre, font=F(14), fill=(0, 90, 170, 255))
+    for fi, fila in enumerate(filas):
+        dibujar_fila(img, d, fila, 34 + fi * (H + 6), H, f_s, f_t, f_p)
+    return img
+
+
+def dibujar_fila(img, d, cols, y0, H, f_s, f_t, f_p):
     x = 10
-    y0 = 34
     for panel, bloques, ancho in cols:
         d.rectangle([x, y0, x + ancho, y0 + H - 6], fill=GRIS, outline=BORDE)
         d.rectangle([x, y0 + H - 26, x + ancho, y0 + H - 6], fill=(226, 229, 234, 255))
@@ -61,7 +79,6 @@ def ficha(nombre, paneles, ancho_txt=11):
                     d.text((bx + 24, yy + 1), cat.COMANDOS[c][0], font=f_s, fill=TXT)
             bx += w
         x += ancho + 2
-    return img
 
 
 def main(salida):

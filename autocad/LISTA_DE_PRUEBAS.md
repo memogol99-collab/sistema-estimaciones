@@ -1,4 +1,4 @@
-# Lista de pruebas - MemoPRO 3.2.3
+# Lista de pruebas - MemoPRO 3.2.4
 
 > Archivo generado por `herramientas/construir_bundle.py`, a partir de `catalogo.py`.
 > Imprime esta lista o cópiala a Excel y marca cada prueba.
@@ -6,7 +6,7 @@
 ## 0. Prueba automática (2 minutos, en cada programa)
 
 1. Abre un **dibujo nuevo** (con plantilla vacía) en AutoCAD o en ZWCAD.
-2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.3 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
+2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.4 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
@@ -22,13 +22,16 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
 | Z1c | Con una copia vieja en `%APPDATA%\Autodesk\ApplicationPlugins\MEMO_SISTEMA.bundle` (o `MemoPRO.bundle`): `INSTALAR.bat` | La borra antes de pedir permiso de administrador. Al abrir AutoCAD ya no sale *MEMO SISTEMA 2.5.2 listo* ni *se reemplazó la versión...* | |
 | Z1d | Con una carpeta vieja que tenga `MEMO_Cargador.lsp` dentro de `C:\Program Files\Autodesk\AutoCAD 20xx\Support`: `INSTALAR.bat` | Al final dice *ATENCION: hay copias viejas ... dentro de AutoCAD* con esa carpeta (o el `.bundle` completo) y **no** la borra | |
-| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.3 listo en AutoCAD* y en la cinta las fichas *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*, sin agregarlas a mano en CUI | |
+| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.4 listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
 | Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de MemoPRO instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\MemoPRO` (misma versión) no sale ese aviso | |
 | Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú MemoPRO queda en la barra de menús | |
+| Z2c | AutoCAD: ficha *MemoPRO* | Paneles en el orden del menú Memo original (Textos, Secciones, Hatch, Estimaciones, Bacheo, Vistas / Layout, Nube de Puntos, Topografía, Batimetría, Bloques, MEMO), cada uno con los comandos que tenía ese grupo | |
+| Z2d | AutoCAD: flecha de abajo de un panel con comandos nuevos (por ejemplo *Batimetría*) | Se despliegan los comandos que no estaban en el menú original (en *Batimetría*, los de XYZ-Tools) | |
+| Z2e | Menú desplegable *MemoPRO* (barra de menús) | Mismo orden que el menú Memo original, con *Bacheo* dentro de *Estimaciones*; los comandos nuevos de cada grupo están en *Más comandos* | |
 | Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **MemoPRO** arriba y la barra de herramientas **MemoPRO**, y dice *listo en ZWCAD* | |
 | Z4 | ZWCAD: ciérralo, ábrelo y abre otro dibujo | El menú sigue y los comandos funcionan sin volver a usar APPLOAD | |
-| Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *MemoPRO_ZW* | Se pueden mostrar las barras *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*, con sus iconos | |
-| Z6 | ZWCAD: menú *MemoPRO* → una ficha → un panel → un comando | Ejecuta el comando | |
+| Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *MemoPRO_ZW* | Se puede mostrar una barra por grupo del menú (*MemoPRO Textos*, *MemoPRO Secciones*, *MemoPRO Hatch*, *MemoPRO Estimaciones*, *MemoPRO Bacheo*, *MemoPRO Vistas / Layout*, *MemoPRO Nube de Puntos*, *MemoPRO Topografía*, *MemoPRO Batimetría*, *MemoPRO Bloques*), con sus iconos | |
+| Z6 | ZWCAD: menú *MemoPRO* → *Estimaciones* → *Bacheo* → un comando | Ejecuta el comando | |
 | Z7 | `MEMOPRO` | Cuadro con los grupos a la izquierda y sus comandos a la derecha; *Buscar* (Enter) filtra por nombre o descripción; doble clic o *Ejecutar* corre el comando | |
 | Z8 | ZWCAD: `MEMO_COMPILAR` | Avisa que sólo aplica en AutoCAD (sin error) | |
 
@@ -63,7 +66,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 1 | `INSTALAR.bat` como administrador | Dice "Borrada: ...MEMO_SISTEMA.bundle" (la versión anterior) e instala MemoPRO.bundle | |
 | 2 | Abre AutoCAD | *Grupo de personalización: MemoPRO*, *MemoPRO 3.0.0 listo* y sin aviso de varias copias | |
 | 3 | `MEMO_QUITAR_ANTERIOR` | Descarga el menú MEMO_SISTEMA si seguía cargado | |
-| 4 | Cinta y barra de menús | Fichas *MemoPRO Estimaciones / Topografía / Dibujo* y menú desplegable *MemoPRO* | |
+| 4 | Cinta y barra de menús | Ficha *MemoPRO* y menú desplegable *MemoPRO* | |
 
 ### Bacheo (3.0.1 - 3.1)
 
@@ -192,136 +195,176 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y compara con lo que hacía antes.
 
 
-### MemoPRO Estimaciones
+### Textos
 
-| Panel | Comando | Qué debe hacer | OK |
-|---|---|---|---|
-| Conceptos | `MTABLA` | Tabla de conceptos desde el portapapeles: detecta el formato (5 col. Obras Públicas, 7 Asipona, 4 SSA) y llama a COP/ASI/CSSA. | |
-| Conceptos | `COP` | Tabla de conceptos de 5 columnas (No. \| Código \| Concepto \| Unidad \| Precio). Lee lo copiado en Excel (portapapeles). | |
-| Conceptos | `ASI` | Tabla de conceptos de 7 columnas (No. \| Código \| Descripción \| Unidad \| P.U. \| Cantidad \| Importe) con total. Lee el portapapeles. | |
-| Conceptos | `CSSA` | Tabla de conceptos formato SSA (No. \| Concepto \| Unidad \| Cantidad) con recuadros. Lee el portapapeles. | |
-| Conceptos | `LCO` | Borra TEXT y MTEXT de la capa CONCEPTOS. | |
-| Conceptos | `LIMPIARTABLA` | Borra textos de las capas CONCEPTOS y ENCABEZADOS (tablas COP/ASI). | |
-| Conceptos | `LIMPIARCSSA` | Borra los elementos creados por CSSA. | |
-| Bacheo | `MBACHEO` | Bacheo paso a paso: Dibujar > Numerar > Cotar > Hatch > Exportar. | |
-| Bacheo | `RS` | Dibuja rectángulos (baches) de cualquier medida, con cotas por fuera y hatch individual en capa Hatch_Bache. | |
-| Bacheo | `BNUM` | Renumera los rectángulos seleccionados por vecino más cercano. | |
-| Bacheo | `COTB` | Anota largo y ancho de cada rectángulo en la capa GEOMETRIA_RECTANGULOS. | |
-| Bacheo | `EXR` | Llena el formato Generador de Bacheo (Excel): No., largo y ancho en bloques de 5 columnas x 22; área, volumen y acumulados por fórmula. | |
-| Bacheo | `HR` | Sin preguntas: sombreado SÓLIDO al 70% de transparencia en todos los baches (reemplaza los anteriores). | |
-| Bacheo | `BTR` | Borra los textos que quedan dentro de los rectángulos seleccionados. | |
-| Bacheo | `RSHATCH` | Vuelve a aplicar el hatch a polilíneas existentes. | |
-| Bacheo | `RSC` | Crea cotas con 2 decimales (estilo de RS). | |
-| Bacheo | `AEC` | Actualiza el estilo de cota usado por RS. | |
-| Bacheo | `RC2` | Redondea cotas existentes a 2 decimales. | |
-| Bacheo | `RS-CONFIG` | Configura patrón, escala, ángulo, color y capa del hatch de RS. | |
-| Bacheo | `VERLISTA` | Muestra la lista de rectángulos en memoria. | |
-| Bacheo | `AXD` | Asigna XDATA (número, largo, ancho) a rectángulos existentes. | |
-| Bacheo | `EXRCSV` | Exportación anterior a CSV: número, largo, ancho, área, volumen y acumulado. | |
-| Secciones | `ELTN` | Coloca elevaciones de terreno natural en secciones (escala vertical 1:1000 o 1:100). | |
-| Secciones | `CAS` | Generador: triángulos, trapecios, rectángulos, círculos con su fórmula y el área total. | |
-| Secciones | `AS` | Área entre la línea de terreno y la de corte, con su fórmula por trapecios. | |
-| Secciones | `R00` | Cambia números de los textos por 00.00 (conserva 'M2'). | |
-| Áreas | `MAREA` | Cuadro de diálogo de áreas: elige la herramienta y cómo escribir el área. | |
-| Áreas | `HA` | Hatch o área cerrada -> su texto, uno tras otro (Enter = terminar). Formato según MAREA. | |
-| Áreas | `AH` | Hatches seleccionados -> su texto del mismo tipo (motor de EA, por recuadro de sección). | |
-| Áreas | `AC` | Tocar dentro de los contornos y sumar por tipo (AC=, ACA=, AB=, ASR=, AT=); respeta tus capas. | |
-| Áreas | `EA` | Secciones: etiquetar por capa y exportar a Excel con hoja RESUMEN (cuadro de diálogo). | |
-| Áreas | `HAEA-EXPORT` | Sólo exporta las áreas a Excel/CSV. | |
-| Imagen | `IJPG` | Exporta el área seleccionada a imagen JPG/PNG con recorte exacto. | |
-| Imagen | `IJPG-EMF` | Exporta el área seleccionada a EMF vectorial sin bordes. | |
-| Imagen | `IJPG-PC3` | Configura el trazador PC3 para JPG/PNG. | |
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `CTB` | Caja de herramientas de texto (diálogo con 6 herramientas). | |
+| `ALIT` | Alinea textos (TEXT/MTEXT) en vertical u horizontal. | |
+| `PTE` | Rotula la pendiente entre dos puntos. | |
+| `UL` | Cambia entre mayúsculas y minúsculas. | |
+| `PS` | Agrega prefijo y/o sufijo a varios textos. | |
+| `RTT` | Rota textos sobre su punto medio. | |
+| `IPT` | Iguala propiedades de texto. | |
+| `COR` | Actualiza textos con coordenadas (decimales y prefijo). | |
+| `CORM` | Actualiza textos E/N/Z con las coordenadas de varios puntos. | |
+| `ST` | Suma los valores numéricos de los textos seleccionados. | |
+| `CTAF` | Cambia altura y factor de ancho de textos. | |
+| `CTE` | Copia texto con opción de estilo. | |
+| `CTP` | Copia texto con propiedades (texto / todo / sólo rotación). | |
+| `CTN` | Copia texto con numeración automática (V-1, V-2, V-3...). | |
+| `STV` | Suma o resta un valor a textos numéricos. | |
+| `CTX` | Cambia los textos seleccionados por un texto tecleado (Enter = usar el texto copiado). | |
+| `COR2` | Coordenadas rápido (3 decimales, con prefijo). | |
+| `PREFSUFIND` | Agrega prefijo/sufijo texto por texto. | |
+| `SETPREFSUF` | Establece los valores por defecto de PS. | |
 
-### MemoPRO Topografía
+### Secciones
 
-| Panel | Comando | Qué debe hacer | OK |
-|---|---|---|---|
-| Puntos | `ICE` | Importa puntos desde TXT/CSV/XYZ con capas y etiquetas. | |
-| Puntos | `PCC` | Clasifica puntos y textos de CivilCAD en capas. | |
-| Puntos | `MALLA-PUNTOS` | Genera malla de puntos interpolando entre curvas de nivel, con coloreo y etiquetas. | |
-| Puntos | `UPP` | Une puntos con una polilínea. | |
-| Puntos | `UPPA` | UPP con referencia a objetos automática (nodo, punto medio, intersección). | |
-| Puntos | `PIT` | Convierte '-18 36' en '-18.36' y crea puntos en el punto de inserción. | |
-| Puntos | `EXPORTAR-PUNTOS` | Exporta puntos a CSV. | |
-| Puntos | `X-Y` | Exporta las coordenadas X Y de una polilínea a TXT. | |
-| Puntos | `CPEC` | Colorea puntos AutoCAD según su elevación. | |
-| Curvas de nivel | `CCN` | Colorea curvas de nivel existentes por intervalos (no modifica geometría). | |
-| Curvas de nivel | `ECN` | Asigna elevación a curvas de nivel y las etiqueta (menú principal). | |
-| Curvas de nivel | `ECN-P` | ECN: propagación de elevación por clic. | |
-| Curvas de nivel | `ECN-M` | ECN: método manual. | |
-| Curvas de nivel | `ECN-ETIQ` | ECN: etiquetas automáticas con intervalo. | |
-| Curvas de nivel | `ECN-ETIQM` | ECN: etiqueta manual con intervalo. | |
-| Curvas de nivel | `ECN-RECOLOR` | ECN: colorear por elevación. | |
-| Curvas de nivel | `ECN-DUPLICADOS` | ECN: limpia etiquetas duplicadas. | |
-| Curvas de nivel | `ECN-CONFIG` | ECN: configurar parámetros. | |
-| Curvas de nivel | `ECN-DESHACER` | ECN: deshace el último coloreo. | |
-| Curvas de nivel | `ECN-LISTA` | ECN: lista curvas por capa/elevación. | |
-| Batimetría XYZ | `XYZ` | Menú principal de XYZ-Tools (importar, procesar, unir, exportar). | |
-| Batimetría XYZ | `IXYZ` | Importa archivos XYZ con simbología por profundidad. | |
-| Batimetría XYZ | `PZ` | Procesa archivos XYZ (5 modos de procesamiento). | |
-| Batimetría XYZ | `P-Z` | Herramientas de puntos (Procesa_Puntos). | |
-| Batimetría XYZ | `XYZU` | Une varios archivos XYZ. | |
-| Batimetría XYZ | `EXYZ` | Exporta puntos seleccionados a XYZ. | |
-| Batimetría XYZ | `IZ` | Invierte el signo de Z de los puntos seleccionados. | |
-| Batimetría XYZ | `OZ` | Suma una distancia a la Z de los puntos seleccionados. | |
-| Batimetría XYZ | `ZM` | Muestra Z mínima y máxima de la selección. | |
-| Batimetría XYZ | `XYZLOTES` | Lista los lotes importados. | |
-| Batimetría XYZ | `XYZBORRAR` | Borra un lote importado. | |
-| Batimetría XYZ | `XYZAYUDA` | Ayuda de XYZ-Tools. | |
-| Perfiles | `PERFIL` | Genera secciones transversales batimétricas con retícula y área. | |
-| Edición | `BPOL` | Borra/recorta objetos por un objeto cerrado. | |
-| Edición | `CLIPIT` | Recorta una imagen con una polilínea cerrada (rectángulo o polígono). | |
-| Bloques | `IBC` | Inserta bloques en los puntos de capas *-Punto detectando la escala. | |
-| Bloques | `IBCZ` | Inserta bloques en capa con escalas definidas. | |
-| Bloques | `IBM` | Copia un bloque de referencia a múltiples puntos. | |
-| Bloques | `ARBOLES` | Inserta 'Arbol' (escala 760.32). | |
-| Bloques | `RAP` | Inserta 'RAP'. | |
-| Bloques | `DES` | Inserta 'Descarga'. | |
-| Bloques | `IBPV` | Inserta 'PV Existente'. | |
-| Bloques | `IBTM` | Inserta 'Poste de TM'. | |
-| Bloques | `CFE` | Inserta 'Poste de CFE'. | |
-| Bloques | `VERBLOQUES` | Muestra los bloques existentes en el dibujo. | |
-| Bloques | `VERCAPAS` | Muestra las capas finales requeridas. | |
-| Bloques | `CONFIGESCALAS` | Muestra las escalas configuradas. | |
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `ELTN` | Coloca elevaciones de terreno natural en secciones (escala vertical 1:1000 o 1:100). | |
+| `R00` | Cambia números de los textos por 00.00 (conserva 'M2'). | |
+| `MAREA` | Cuadro de diálogo de áreas: elige la herramienta y cómo escribir el área. | |
+| `HA` | Hatch o área cerrada -> su texto, uno tras otro (Enter = terminar). Formato según MAREA. | |
+| `AS` | Área entre la línea de terreno y la de corte, con su fórmula por trapecios. | |
+| `AC` | Tocar dentro de los contornos y sumar por tipo (AC=, ACA=, AB=, ASR=, AT=); respeta tus capas. | |
+| `EA` | Secciones: etiquetar por capa y exportar a Excel con hoja RESUMEN (cuadro de diálogo). | |
+| `AH` | Hatches seleccionados -> su texto del mismo tipo (motor de EA, por recuadro de sección). | |
+| `HAEA-EXPORT` | Sólo exporta las áreas a Excel/CSV. | |
 
-### MemoPRO Dibujo
+### Hatch
 
-| Panel | Comando | Qué debe hacer | OK |
-|---|---|---|---|
-| Textos | `CTB` | Caja de herramientas de texto (diálogo con 6 herramientas). | |
-| Textos | `CTE` | Copia texto con opción de estilo. | |
-| Textos | `CTP` | Copia texto con propiedades (texto / todo / sólo rotación). | |
-| Textos | `IPT` | Iguala propiedades de texto. | |
-| Textos | `CTN` | Copia texto con numeración automática (V-1, V-2, V-3...). | |
-| Textos | `STV` | Suma o resta un valor a textos numéricos. | |
-| Textos | `CTX` | Cambia los textos seleccionados por un texto tecleado (Enter = usar el texto copiado). | |
-| Textos | `ALIT` | Alinea textos (TEXT/MTEXT) en vertical u horizontal. | |
-| Textos | `RTT` | Rota textos sobre su punto medio. | |
-| Textos | `UL` | Cambia entre mayúsculas y minúsculas. | |
-| Textos | `PS` | Agrega prefijo y/o sufijo a varios textos. | |
-| Textos | `PREFSUFIND` | Agrega prefijo/sufijo texto por texto. | |
-| Textos | `SETPREFSUF` | Establece los valores por defecto de PS. | |
-| Textos | `ST` | Suma los valores numéricos de los textos seleccionados. | |
-| Textos | `PTE` | Rotula la pendiente entre dos puntos. | |
-| Textos | `CTAF` | Cambia altura y factor de ancho de textos. | |
-| Coordenadas | `CORM` | Actualiza textos E/N/Z con las coordenadas de varios puntos. | |
-| Coordenadas | `COR` | Actualiza textos con coordenadas (decimales y prefijo). | |
-| Coordenadas | `COR2` | Coordenadas rápido (3 decimales, con prefijo). | |
-| Hatch | `FH` | Fusiona varios hatches en uno solo con el patrón de referencia. | |
-| Hatch | `SPH` | Separa un hatch compuesto en un hatch por frontera. | |
-| Hatch | `CHS` | Crea un hatch con las propiedades de otro. | |
-| Vistas | `CV` | Crea vistas en capa VISTAS a partir de puntos. | |
-| Vistas | `GV` | Guarda la vista actual con número o nombre. | |
-| Vistas | `AV` | Restaura una vista guardada. | |
-| Vistas | `BV` | Lista y borra vistas guardadas. | |
-| Layouts | `CLO` | Copia el layout activo N veces con prefijo. | |
-| Layouts | `CFTL` | Configura página de varios layouts a la vez (copiar de uno existente). | |
-| Layouts | `SL` | Elimina layouts seleccionados de una lista. | |
-| MEMO | `MEMOPRO` | Cuadro con todos los comandos por grupo y con buscador: elige uno y se ejecuta (útil en ZWCAD, que no tiene las fichas). | |
-| MEMO | `MEMO_AYUDA` | Lista todos los comandos del MemoPRO por categoría. | |
-| MEMO | `MEMO_CONFIG` | Anchos de tablas, espesor de bacheo, uso del portapapeles, etc. | |
-| MEMO | `MEMO_INFO` | Muestra versión, carpeta y archivos cargados del MemoPRO. | |
-| MEMO | `MEMO_VERIFICAR` | Carga todos los archivos y comprueba que cada comando exista (usar en un dibujo nuevo). | |
-| MEMO | `MEMO_COMPILAR` | Sólo AutoCAD: compila los LISP a FAS en %APPDATA%\MEMO_SISTEMA\FAS para cargar más rápido. | |
-| MEMO | `MEMO_QUITAR_ANTERIOR` | Descarga el menú anterior 'MEMO' (Memo.cuix) para que no se duplique. | |
-| MEMO | `MEMO_MENU` | Carga el menú MemoPRO si no está cargado: fichas en AutoCAD; menú y barras de herramientas en ZWCAD. | |
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `FH` | Fusiona varios hatches en uno solo con el patrón de referencia. | |
+| `SPH` | Separa un hatch compuesto en un hatch por frontera. | |
+| `CHS` | Crea un hatch con las propiedades de otro. | |
+
+### Estimaciones
+
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `COP` | Tabla de conceptos de 5 columnas (No. \| Código \| Concepto \| Unidad \| Precio). Lee lo copiado en Excel (portapapeles). | |
+| `ASI` | Tabla de conceptos de 7 columnas (No. \| Código \| Descripción \| Unidad \| P.U. \| Cantidad \| Importe) con total. Lee el portapapeles. | |
+| `CSSA` | Tabla de conceptos formato SSA (No. \| Concepto \| Unidad \| Cantidad) con recuadros. Lee el portapapeles. | |
+| `IJPG` | Exporta el área seleccionada a imagen JPG/PNG con recorte exacto. | |
+| `CAS` | Generador: triángulos, trapecios, rectángulos, círculos con su fórmula y el área total. | |
+| `LCO` | Borra TEXT y MTEXT de la capa CONCEPTOS. | |
+| `MTABLA` | Tabla de conceptos desde el portapapeles: detecta el formato (5 col. Obras Públicas, 7 Asipona, 4 SSA) y llama a COP/ASI/CSSA. | |
+| `LIMPIARTABLA` | Borra textos de las capas CONCEPTOS y ENCABEZADOS (tablas COP/ASI). | |
+| `LIMPIARCSSA` | Borra los elementos creados por CSSA. | |
+| `IJPG-EMF` | Exporta el área seleccionada a EMF vectorial sin bordes. | |
+| `IJPG-PC3` | Configura el trazador PC3 para JPG/PNG. | |
+
+### Bacheo
+
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `RS` | Dibuja rectángulos (baches) de cualquier medida, con cotas por fuera y hatch individual en capa Hatch_Bache. | |
+| `BNUM` | Renumera los rectángulos seleccionados por vecino más cercano. | |
+| `COTB` | Anota largo y ancho de cada rectángulo en la capa GEOMETRIA_RECTANGULOS. | |
+| `EXR` | Llena el formato Generador de Bacheo (Excel): No., largo y ancho en bloques de 5 columnas x 22; área, volumen y acumulados por fórmula. | |
+| `BTR` | Borra los textos que quedan dentro de los rectángulos seleccionados. | |
+| `HR` | Sin preguntas: sombreado SÓLIDO al 70% de transparencia en todos los baches (reemplaza los anteriores). | |
+| `MBACHEO` | Bacheo paso a paso: Dibujar > Numerar > Cotar > Hatch > Exportar. | |
+| `RSC` | Crea cotas con 2 decimales (estilo de RS). | |
+| `AEC` | Actualiza el estilo de cota usado por RS. | |
+| `RC2` | Redondea cotas existentes a 2 decimales. | |
+| `RSHATCH` | Vuelve a aplicar el hatch a polilíneas existentes. | |
+| `RS-CONFIG` | Configura patrón, escala, ángulo, color y capa del hatch de RS. | |
+| `VERLISTA` | Muestra la lista de rectángulos en memoria. | |
+| `AXD` | Asigna XDATA (número, largo, ancho) a rectángulos existentes. | |
+| `EXRCSV` | Exportación anterior a CSV: número, largo, ancho, área, volumen y acumulado. | |
+
+### Vistas / Layout
+
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `CV` | Crea vistas en capa VISTAS a partir de puntos. | |
+| `GV` | Guarda la vista actual con número o nombre. | |
+| `AV` | Restaura una vista guardada. | |
+| `BV` | Lista y borra vistas guardadas. | |
+| `CLO` | Copia el layout activo N veces con prefijo. | |
+| `SL` | Elimina layouts seleccionados de una lista. | |
+| `CFTL` | Configura página de varios layouts a la vez (copiar de uno existente). | |
+
+### Nube de Puntos
+
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `PIT` | Convierte '-18 36' en '-18.36' y crea puntos en el punto de inserción. | |
+| `PERFIL` | Genera secciones transversales batimétricas con retícula y área. | |
+
+### Topografía
+
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `BPOL` | Borra/recorta objetos por un objeto cerrado. | |
+| `ICE` | Importa puntos desde TXT/CSV/XYZ con capas y etiquetas. | |
+| `UPP` | Une puntos con una polilínea. | |
+| `PCC` | Clasifica puntos y textos de CivilCAD en capas. | |
+| `CCN` | Colorea curvas de nivel existentes por intervalos (no modifica geometría). | |
+| `ECN` | Asigna elevación a curvas de nivel y las etiqueta (menú principal). | |
+| `MALLA-PUNTOS` | Genera malla de puntos interpolando entre curvas de nivel, con coloreo y etiquetas. | |
+| `CLIPIT` | Recorta una imagen con una polilínea cerrada (rectángulo o polígono). | |
+| `UPPA` | UPP con referencia a objetos automática (nodo, punto medio, intersección). | |
+| `EXPORTAR-PUNTOS` | Exporta puntos a CSV. | |
+| `CPEC` | Colorea puntos AutoCAD según su elevación. | |
+| `ECN-P` | ECN: propagación de elevación por clic. | |
+| `ECN-M` | ECN: método manual. | |
+| `ECN-ETIQ` | ECN: etiquetas automáticas con intervalo. | |
+| `ECN-ETIQM` | ECN: etiqueta manual con intervalo. | |
+| `ECN-RECOLOR` | ECN: colorear por elevación. | |
+| `ECN-DUPLICADOS` | ECN: limpia etiquetas duplicadas. | |
+| `ECN-CONFIG` | ECN: configurar parámetros. | |
+| `ECN-DESHACER` | ECN: deshace el último coloreo. | |
+| `ECN-LISTA` | ECN: lista curvas por capa/elevación. | |
+
+### Batimetría
+
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `X-Y` | Exporta las coordenadas X Y de una polilínea a TXT. | |
+| `XYZ` | Menú principal de XYZ-Tools (importar, procesar, unir, exportar). | |
+| `IXYZ` | Importa archivos XYZ con simbología por profundidad. | |
+| `PZ` | Procesa archivos XYZ (5 modos de procesamiento). | |
+| `P-Z` | Herramientas de puntos (Procesa_Puntos). | |
+| `XYZU` | Une varios archivos XYZ. | |
+| `EXYZ` | Exporta puntos seleccionados a XYZ. | |
+| `IZ` | Invierte el signo de Z de los puntos seleccionados. | |
+| `OZ` | Suma una distancia a la Z de los puntos seleccionados. | |
+| `ZM` | Muestra Z mínima y máxima de la selección. | |
+| `XYZLOTES` | Lista los lotes importados. | |
+| `XYZBORRAR` | Borra un lote importado. | |
+| `XYZAYUDA` | Ayuda de XYZ-Tools. | |
+
+### Bloques
+
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `IBM` | Copia un bloque de referencia a múltiples puntos. | |
+| `IBC` | Inserta bloques en los puntos de capas *-Punto detectando la escala. | |
+| `IBCZ` | Inserta bloques en capa con escalas definidas. | |
+| `ARBOLES` | Inserta 'Arbol' (escala 760.32). | |
+| `RAP` | Inserta 'RAP'. | |
+| `DES` | Inserta 'Descarga'. | |
+| `IBPV` | Inserta 'PV Existente'. | |
+| `IBTM` | Inserta 'Poste de TM'. | |
+| `CFE` | Inserta 'Poste de CFE'. | |
+| `VERBLOQUES` | Muestra los bloques existentes en el dibujo. | |
+| `VERCAPAS` | Muestra las capas finales requeridas. | |
+| `CONFIGESCALAS` | Muestra las escalas configuradas. | |
+
+### MEMO
+
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `MEMOPRO` | Cuadro con todos los comandos por grupo y con buscador: elige uno y se ejecuta (útil en ZWCAD, que no tiene las fichas). | |
+| `MEMO_AYUDA` | Lista todos los comandos del MemoPRO por categoría. | |
+| `MEMO_CONFIG` | Anchos de tablas, espesor de bacheo, uso del portapapeles, etc. | |
+| `MEMO_INFO` | Muestra versión, carpeta y archivos cargados del MemoPRO. | |
+| `MEMO_VERIFICAR` | Carga todos los archivos y comprueba que cada comando exista (usar en un dibujo nuevo). | |
+| `MEMO_COMPILAR` | Sólo AutoCAD: compila los LISP a FAS en %APPDATA%\MEMO_SISTEMA\FAS para cargar más rápido. | |
+| `MEMO_QUITAR_ANTERIOR` | Descarga el menú anterior 'MEMO' (Memo.cuix) para que no se duplique. | |
+| `MEMO_MENU` | Carga el menú MemoPRO si no está cargado: fichas en AutoCAD; menú y barras de herramientas en ZWCAD. | |

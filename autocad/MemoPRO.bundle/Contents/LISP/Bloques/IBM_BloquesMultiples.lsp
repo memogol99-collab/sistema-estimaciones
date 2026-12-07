@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.3 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.4 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Bloques/Insetar Bloques Multiples ( IBM ).lsp
 
 (defun c:IBM (/ ssblock ent ed basept ss i en ed2 pt vlaBlock copy-block-vla)

@@ -99,8 +99,8 @@ for /d %%A in ("%ProgramFiles%\Autodesk\AutoCAD *") do (
 )
 echo.
 echo ---------------------------- AUTOCAD ----------------------------
-echo   1. Abra AutoCAD: debe decir "MemoPRO ... listo en AutoCAD" y aparecen las
-echo      fichas MemoPRO Estimaciones, MemoPRO Topografia y MemoPRO Dibujo.
+echo   1. Abra AutoCAD: debe decir "MemoPRO ... listo en AutoCAD" y aparece la
+echo      ficha MemoPRO, con los grupos del menu Memo de antes.
 echo   2. Si dice "ATENCION, hay copias anteriores": quite las carpetas que indica.
 echo   3. Una sola vez: MEMO_QUITAR_ANTERIOR y quite los LISP viejos de APPLOAD ^> Conjunto de inicio.
 echo   4. Si los comandos o el menu no cargan: escriba APPLOAD y cargue

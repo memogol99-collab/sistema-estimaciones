@@ -14,6 +14,10 @@ Prueba de compatibilidad AutoCAD / ZWCAD (inglés y español):
 import os
 import re
 import sys
+import unicodedata
+import xml.etree.ElementTree as ET
+import zipfile
+from collections import Counter
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
@@ -170,14 +174,147 @@ def bundle():
         ver("instalador: %s" % c, c in inst, True)
     # fichas de la cinta: sin WorkspaceBehavior, AutoCAD carga el CUIX pero no
     # las agrega al espacio de trabajo (no se ven)
-    import zipfile
     rib = zipfile.ZipFile(os.path.join(CONT, "MemoPRO.cuix")).read("RibbonRoot.cui").decode("utf-8")
     fichas = re.findall(r"<RibbonTabSource\b[^>]*>", rib)
     ver("CUIX: %d fichas que AutoCAD agrega al espacio de trabajo" % len(fichas),
         [f for f in fichas if 'WorkspaceBehavior="AddTabOnly"' not in f], [])
     ver("CUIX: las fichas del catálogo", len(fichas), len(cat.FICHAS))
-    nombres_fichas = ", ".join(f[0] for f in cat.FICHAS[:-1]) + " y " + cat.FICHAS[-1][0]
+    # el espacio de trabajo recuerda la ficha por su UID: la ficha MemoPRO
+    # usa el de "MemoPRO Estimaciones" de la 3.2.3, que el usuario ya veía
+    ver("CUIX: la ficha MemoPRO conserva el UID de la 3.2.3",
+        bool(re.search(r'Text="MemoPRO" UID="RBNU_900_8CA80"', fichas[0])), True)
+    n = [f[0] for f in cat.FICHAS]
+    nombres_fichas = n[0] if len(n) == 1 else ", ".join(n[:-1]) + " y " + n[-1]
     ver("MEMO_MENU nombra las fichas reales", "Mostrar fichas > marque %s." % nombres_fichas in cargador, True)
+    cuix = zipfile.ZipFile(os.path.join(CONT, "MemoPRO.cuix"))
+    uids = re.findall(r'\bUID="([^"]+)"', "\n".join(cuix.read(x).decode("utf-8") for x in cuix.namelist() if x.endswith(".cui")))
+    ver("CUIX: %d UID sin repetir" % len(uids), sorted(u for u, k in Counter(uids).items() if k > 1), [])
+
+
+# ---------------------------------------------------------------------------
+# El menú como el menú Memo original (originales/MEMO_SISTEMA/Memo.cuix)
+# ---------------------------------------------------------------------------
+def _sin_acentos(s):
+    return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+
+
+def _arbol_pop(z):
+    """Menú desplegable de un CUIX: [comando | (submenú, [...])]."""
+    macros = {m.get("UID"): m.find(".//Command").text.replace("^C^C", "").strip()
+              for m in ET.fromstring(z.read("MenuGroup.cui")).iter("MenuMacro")}
+    pm = ET.fromstring(z.read("PopMenuRoot.cui"))
+    menus = {p.get("UID"): p for p in pm.findall("PopMenu")}
+
+    def armar(p):
+        out = []
+        for h in p:
+            if h.tag == "PopMenuItem":
+                out.append(macros[h.find("MenuItem/MacroRef").get("MenuMacroID")])
+            elif h.tag == "PopMenuRef":
+                s = menus[h.get("pUID")]
+                out.append((s.find("Name").text, armar(s)))
+        return out
+    raices = [p for p in menus.values() if p.find("Alias") is not None]
+    referidos = [r.get("pUID") for r in pm.iter("PopMenuRef")]
+    return armar(raices[0]), len(raices), referidos, set(menus) - {raices[0].get("UID")}
+
+
+def _arbol_mnu(lineas):
+    """Menú desplegable de un MNU (sin la línea del título)."""
+    raiz = []
+    pila = [raiz]
+    for l in lineas:
+        m = re.match(r"^\S*\s*\[(.*?)\](.*)$", l)
+        if not m or m.group(1) == "--":
+            continue
+        et, macro = m.group(1), m.group(2)
+        if et.startswith("->"):
+            pila[-1].append((et[2:], []))
+            pila.append(pila[-1][-1][1])
+            continue
+        cierres = 0
+        while et.startswith("<-"):
+            cierres, et = cierres + 1, et[2:]
+        pila[-1].append(re.match(r"\^C\^C([^;]+);", macro).group(1))
+        for _ in range(cierres):
+            pila.pop()
+    return raiz, len(pila)
+
+
+def menu_original():
+    """La cinta y el menú desplegable siguen el menú Memo original: mismos
+    grupos, en el mismo orden y con los mismos comandos (con su nombre
+    actual); lo nuevo, en "Más comandos" o al desplegar el panel."""
+    print("Menú como el original (Memo.cuix):")
+    nuevo = {v: n for v, (n, _a) in cat.RENOMBRADOS.items()}
+    nuevo.update({"MP": "MALLA-PUNTOS", "AM2": "MAREA", "HA2": "MAREA"})
+
+    def renombrar(nodos):
+        out = []
+        for n in nodos:
+            if isinstance(n, tuple):
+                out.append((_sin_acentos(n[0]), renombrar(n[1])))
+            elif not out or out[-1] != nuevo.get(n, n):   # AM2 y HA2 -> un MAREA
+                out.append(nuevo.get(n, n))
+        return out
+    orig = renombrar(_arbol_pop(zipfile.ZipFile(os.path.join(os.path.dirname(AQUI), "originales", "MEMO_SISTEMA", "Memo.cuix")))[0])
+    ver("Memo.cuix original: 9 grupos", len(orig), 9)
+
+    # catálogo: lo visible de cada grupo es lo del original
+    grupos = [(g, [c for it in items for c in (it if isinstance(it, list) else [it])], mas)
+              for _t, _k, ps in cat.FICHAS for g, items, mas in ps]
+    planos = []
+    for g, cmds in [(n[0], n[1]) for n in orig]:
+        planos.append((g, [c for c in cmds if isinstance(c, str)]))
+        planos += [(s[0], s[1]) for s in cmds if isinstance(s, tuple)]
+    ver("cinta: grupos en el orden del original (y MEMO)", [_sin_acentos(g) for g, _c, _m in grupos],
+        [g for g, _c in planos] + ["MEMO"])
+    ver("cinta: botones a la vista = comandos del original", [(_sin_acentos(g), c) for g, c, _m in grupos[:-1]], planos)
+
+    # CUIX generado: paneles, botones a la vista y al desplegar
+    z = zipfile.ZipFile(os.path.join(CONT, "MemoPRO.cuix"))
+    macros = {m.get("UID"): m.find(".//Command").text.replace("^C^C", "").strip()
+              for m in ET.fromstring(z.read("MenuGroup.cui")).iter("MenuMacro")}
+    rib = ET.fromstring(z.read("RibbonRoot.cui"))
+    paneles = {p.get("UID"): p for p in rib.iter("RibbonPanelSource")}
+    tab = next(rib.iter("RibbonTabSource"))
+    obtenido = []
+    for ref in tab.iter("RibbonPanelSourceReference"):
+        p = paneles[ref.get("PanelId")]
+        hijos = list(p)
+        k = [h.tag for h in hijos].index("RibbonPanelBreak")
+        bot = [[macros[b.get("MenuMacroID")] for h in parte for b in h.iter("RibbonCommandButton")]
+               for parte in (hijos[:k], hijos[k + 1:])]
+        obtenido.append((p.get("Text"), bot[0], bot[1]))
+    ver("CUIX: paneles y botones (a la vista / al desplegar)", obtenido, [(g, c, m) for g, c, m in grupos])
+
+    # menú desplegable generado = original + "Más comandos" + MEMO y Otros
+    arbol, raices, referidos, subs = _arbol_pop(z)
+    ver("menú desplegable: una sola raíz", raices, 1)
+    ver("menú desplegable: cada submenú se usa una vez", sorted(referidos), sorted(subs))
+
+    def sin_mas(nodos):
+        return [(_sin_acentos(n[0]), sin_mas(n[1])) if isinstance(n, tuple) else n
+                for n in nodos if not (isinstance(n, tuple) and n[0] == "Más comandos")]
+    ver("menú desplegable: grupos extra al final", [n[0] for n in arbol[len(orig):]], ["MEMO", "Otros comandos"])
+    ver("menú desplegable: igual que el original", sin_mas(arbol[:len(orig)]), orig)
+
+    def mas_de(nodos, ruta=""):
+        out = {}
+        for n in nodos:
+            if isinstance(n, tuple):
+                if n[0] == "Más comandos":
+                    out[ruta] = n[1]
+                else:
+                    out.update(mas_de(n[1], n[0]))
+        return out
+    ver("menú desplegable: Más comandos = lo nuevo de cada grupo", mas_de(arbol), {g: m for g, _c, m in grupos if m})
+
+    # ZWCAD: el mismo menú
+    mnu = open(os.path.join(CONT, "MemoPRO_ZWCAD.mnu"), encoding="cp1252").read().splitlines()
+    zw, abiertos = _arbol_mnu(mnu[mnu.index("***POP1") + 3: mnu.index("***TOOLBARS")])
+    ver("ZWCAD: submenús cerrados", abiertos, 1)
+    ver("ZWCAD: mismo menú que AutoCAD", zw, ["MEMOPRO"] + [n for n in arbol if n[0] != "Otros comandos"])
 
 
 def mnl():
@@ -429,6 +566,7 @@ def main():
     copias()
     menu()
     bundle()
+    menu_original()
     print("\n%s" % ("TODO BIEN" if not fallos else "%d FALLO(S)" % fallos))
     sys.exit(1 if fallos else 0)
 

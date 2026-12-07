@@ -2,7 +2,7 @@
 
 Rutinas LISP para estimaciones, secciones, topografía y batimetría, con **instalación en un paso** y un **menú de fichas con iconos**.
 
-![Fichas MemoPRO](docs/vista_previa_fichas.png)
+![Ficha MemoPRO](docs/vista_previa_fichas.png)
 
 ## Instalar
 
@@ -14,7 +14,7 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 **AutoCAD**
 
-4. Abre AutoCAD: aparecen las fichas **MemoPRO Estimaciones**, **MemoPRO Topografía** y **MemoPRO Dibujo**. Si no aparecen: escribe `_CUI` → a la izquierda, *Espacios de trabajo* → tu espacio actual → *Personalizar espacio de trabajo* → en *Archivos de personalización parcial*: MEMOPRO → *Cinta de opciones* → *Fichas* → marca las tres → *Hecho* → *Aceptar*.
+4. Abre AutoCAD: aparece la ficha **MemoPRO**, con los grupos del menú *Memo* de antes y en el mismo orden. Si no aparece: escribe `_CUI` → a la izquierda, *Espacios de trabajo* → tu espacio actual → *Personalizar espacio de trabajo* → en *Archivos de personalización parcial*: MEMOPRO → *Cinta de opciones* → *Fichas* → marca **MemoPRO** → *Hecho* → *Aceptar*.
 5. **Sólo la primera vez**, si tenías el `Memo.cuix` anterior:
    - Escribe `MEMO_QUITAR_ANTERIOR`.
    - Quita los LISP viejos del *Conjunto de inicio* de `APPLOAD`.
@@ -25,11 +25,21 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 **ZWCAD** (sólo la primera vez)
 
 4. Escribe `APPLOAD` y carga `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` (o arrástralo a la ventana del dibujo).
-5. Aparecen el menú **MemoPRO** y la barra de herramientas **MemoPRO**. Las barras de cada ficha se muestran con clic derecho sobre cualquier barra → *MemoPRO_ZW*. ZWCAD no tiene las fichas de la cinta del MemoPRO: usa el menú, las barras o el comando **`MEMOPRO`**.
+5. Aparecen el menú **MemoPRO** y la barra de herramientas **MemoPRO**. Las barras de cada grupo (*MemoPRO Textos*, *MemoPRO Secciones*...) se muestran con clic derecho sobre cualquier barra → *MemoPRO_ZW*. ZWCAD no tiene las fichas de la cinta del MemoPRO: usa el menú, las barras o el comando **`MEMOPRO`**.
 
 **En ambos:** en un dibujo nuevo ejecuta `MEMO_VERIFICAR`: debe decir *Todo correcto*.
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
+
+## Novedades 3.2.4
+
+* **El menú queda como el menú *Memo* de antes.** La cinta tiene una sola ficha, **MemoPRO**, con los grupos del menú original en el mismo orden: Textos, Secciones, Hatch, Estimaciones, Bacheo, Vistas / Layout, Nube de Puntos, Topografía, Batimetría y Bloques, y al final MEMO.
+  * Cada panel muestra los comandos que tenía ese grupo, en el mismo orden. *AM2* y *HA2* son ahora el comando *MAREA*; los renombrados llevan su nombre nuevo (CTB, ELTN, LCO, BNUM, CLO, MALLA-PUNTOS).
+  * Los comandos que no estaban en el menú original (XYZ-Tools, ECN-*, IBCZ, MTABLA, MBACHEO...) aparecen al desplegar el panel con la flecha ▾ de abajo.
+  * Si la pantalla no alcanza para toda la ficha, AutoCAD reduce los últimos paneles a un botón con su nombre. Al hacer clic se abre el panel completo.
+* El **menú desplegable MemoPRO** (barra de menús) es igual al original, con *Bacheo* dentro de *Estimaciones*. Los comandos nuevos de cada grupo están en su submenú *Más comandos*. En ZWCAD el menú es el mismo y hay una barra de herramientas por grupo.
+* Al actualizar desaparecen las fichas *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*. La ficha MemoPRO ocupa el lugar de la primera en tu espacio de trabajo.
+* Para mover comandos de lugar se cambia `FICHAS` en `herramientas/catalogo.py` y se vuelve a generar. Lo que se cambie con `CUI` dentro de `MemoPRO.cuix` se pierde al actualizar.
 
 ## Novedades 3.2.3
 

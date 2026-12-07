@@ -7,7 +7,7 @@ CUIX con fichas, los iconos y la tabla de comandos de la documentación.
 Para agregar un LISP nuevo basta con:
   1. Agregarlo a ARCHIVOS (origen -> destino).
   2. Describir sus comandos en COMANDOS.
-  3. Colocar los comandos en FICHAS (Ribbon).
+  3. Colocar los comandos en FICHAS (cinta y menú desplegable).
   4. Ejecutar:  python construir_bundle.py
 """
 
@@ -446,37 +446,43 @@ COMANDOS = {
 COMANDOS_CARGADOR = ["MEMOPRO", "MEMO_AYUDA", "MEMO_MENU", "MEMO_INFO", "MEMO_QUITAR_ANTERIOR", "MEMO_VERIFICAR", "MEMO_COMPILAR"]
 
 # ---------------------------------------------------------------------------
-# Fichas (Ribbon).  Cada panel es una lista de elementos:
-#   "CMD"            -> botón grande con texto
-#   ["A", "B", "C"]  -> columna de hasta 3 botones pequeños con texto
+# Menú: la ficha MemoPRO de la cinta y el menú desplegable MemoPRO, en el
+# orden del menú "Memo" original (originales/MEMO_SISTEMA/Memo.cuix).
+#   FICHAS = [(ficha, keytip, [(grupo, visibles, mas), ...])]
+#   visibles: lo que tenía el menú original, en su orden
+#     "CMD"            -> botón grande con texto
+#     ["A", "B", "C"]  -> columna de hasta 3 botones pequeños con texto
+#   mas: comandos que no estaban en el menú original. En la cinta van en la
+#        parte que se despliega con la flecha de abajo del panel; en el
+#        menú desplegable, en el submenú "Más comandos" del grupo.
+# Un comando puede estar en dos grupos (AH y CCN, como en el original).
 # ---------------------------------------------------------------------------
 FICHAS = [
-    ("MemoPRO Estimaciones", "ME", [
-        ("Conceptos", ["MTABLA", "COP", "ASI", "CSSA", ["LCO", "LIMPIARTABLA", "LIMPIARCSSA"]]),
-        ("Bacheo", ["MBACHEO", "RS", "BNUM", "COTB", "EXR",
-                    ["HR", "BTR", "RSHATCH"], ["RSC", "AEC", "RC2"], ["RS-CONFIG", "VERLISTA", "AXD", "EXRCSV"]]),
-        ("Secciones", ["ELTN", "CAS", ["AS", "R00"]]),
-        ("Áreas", ["MAREA", "HA", "AH", "AC", "EA", ["HAEA-EXPORT"]]),
-        ("Imagen", ["IJPG", ["IJPG-EMF", "IJPG-PC3"]]),
-    ]),
-    ("MemoPRO Topografía", "MT", [
-        ("Puntos", ["ICE", "PCC", "MALLA-PUNTOS", ["UPP", "UPPA", "PIT"], ["EXPORTAR-PUNTOS", "X-Y", "CPEC"]]),
-        ("Curvas de nivel", ["CCN", "ECN", ["ECN-P", "ECN-M", "ECN-ETIQ"], ["ECN-ETIQM", "ECN-RECOLOR", "ECN-DUPLICADOS"],
-                             ["ECN-CONFIG", "ECN-DESHACER", "ECN-LISTA"]]),
-        ("Batimetría XYZ", ["XYZ", "IXYZ", "PZ", ["P-Z", "XYZU", "EXYZ"], ["IZ", "OZ", "ZM"],
-                            ["XYZLOTES", "XYZBORRAR", "XYZAYUDA"]]),
-        ("Perfiles", ["PERFIL"]),
-        ("Edición", ["BPOL", "CLIPIT"]),
-        ("Bloques", ["IBC", "IBCZ", "IBM", ["ARBOLES", "RAP", "DES"], ["IBPV", "IBTM", "CFE"],
-                     ["VERBLOQUES", "VERCAPAS", "CONFIGESCALAS"]]),
-    ]),
-    ("MemoPRO Dibujo", "MD", [
-        ("Textos", ["CTB", ["CTE", "CTP", "IPT"], ["CTN", "STV", "CTX"], ["ALIT", "RTT", "UL"],
-                    ["PS", "PREFSUFIND", "SETPREFSUF"], ["ST", "PTE", "CTAF"]]),
-        ("Coordenadas", ["CORM", ["COR", "COR2"]]),
-        ("Hatch", ["FH", "SPH", "CHS"]),
-        ("Vistas", ["CV", "GV", "AV", "BV"]),
-        ("Layouts", ["CLO", "CFTL", "SL"]),
-        ("MEMO", ["MEMOPRO", "MEMO_AYUDA", "MEMO_CONFIG", ["MEMO_INFO", "MEMO_VERIFICAR", "MEMO_COMPILAR"], ["MEMO_QUITAR_ANTERIOR", "MEMO_MENU"]]),
+    ("MemoPRO", "MP", [
+        ("Textos", ["CTB", ["ALIT", "PTE", "UL"], ["PS", "RTT", "IPT"], ["COR", "CORM", "ST"], ["CTAF"]],
+                   ["CTE", "CTP", "CTN", "STV", "CTX", "COR2", "PREFSUFIND", "SETPREFSUF"]),
+        ("Secciones", ["ELTN", ["R00", "MAREA", "HA"], ["AS", "AC", "EA"], ["AH"]],
+                      ["HAEA-EXPORT"]),
+        ("Hatch", ["FH", "SPH", "CHS", "AH"], []),
+        ("Estimaciones", ["COP", "ASI", "CSSA", ["IJPG", "CAS", "LCO"]],
+                         ["MTABLA", "LIMPIARTABLA", "LIMPIARCSSA", "IJPG-EMF", "IJPG-PC3"]),
+        ("Bacheo", ["RS", ["BNUM", "COTB", "EXR"], ["BTR", "HR"]],
+                   ["MBACHEO", "RSC", "AEC", "RC2", "RSHATCH", "RS-CONFIG", "VERLISTA", "AXD", "EXRCSV"]),
+        ("Vistas / Layout", ["CV", ["GV", "AV", "BV"], ["CLO", "SL", "CFTL"]], []),
+        ("Nube de Puntos", ["PIT", "PERFIL"], []),
+        ("Topografía", ["BPOL", "ICE", ["UPP", "PCC", "CCN"], ["ECN", "MALLA-PUNTOS", "CLIPIT"]],
+                       ["UPPA", "EXPORTAR-PUNTOS", "CPEC", "ECN-P", "ECN-M", "ECN-ETIQ", "ECN-ETIQM",
+                        "ECN-RECOLOR", "ECN-DUPLICADOS", "ECN-CONFIG", "ECN-DESHACER", "ECN-LISTA"]),
+        ("Batimetría", ["X-Y", "CCN"],
+                       ["XYZ", "IXYZ", "PZ", "P-Z", "XYZU", "EXYZ", "IZ", "OZ", "ZM",
+                        "XYZLOTES", "XYZBORRAR", "XYZAYUDA"]),
+        ("Bloques", ["IBM", "IBC"],
+                    ["IBCZ", "ARBOLES", "RAP", "DES", "IBPV", "IBTM", "CFE", "VERBLOQUES", "VERCAPAS", "CONFIGESCALAS"]),
+        ("MEMO", ["MEMOPRO", ["MEMO_AYUDA", "MEMO_CONFIG", "MEMO_INFO"]],
+                 ["MEMO_VERIFICAR", "MEMO_COMPILAR", "MEMO_QUITAR_ANTERIOR", "MEMO_MENU"]),
     ]),
 ]
+
+# En el menú desplegable estos grupos van dentro de otro, al final de sus
+# comandos (en el original, Bacheo está dentro de Estimaciones).
+SUBMENUS = {"Bacheo": "Estimaciones"}

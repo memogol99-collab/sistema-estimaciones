@@ -8,7 +8,7 @@ Produce:
   autocad/MemoPRO.bundle/
       PackageContents.xml           -> lo lee AutoCAD al arrancar (Autoloader)
       Contents/MEMO_Cargador.lsp    -> UN solo cargador con carga bajo demanda
-      Contents/MemoPRO.cuix         -> menú con 3 fichas (Ribbon) + menú desplegable
+      Contents/MemoPRO.cuix         -> ficha MemoPRO (Ribbon) + menú desplegable
       Contents/MemoPRO.mnl          -> se carga junto con el CUIX (respaldo)
       Contents/Iconos/*.png         -> iconos 16 y 32 px
       Contents/LISP/<categoría>/*.lsp
@@ -31,7 +31,7 @@ import catalogo as cat  # noqa: E402
 import iconos
 import compat  # noqa: E402
 
-VERSION = "3.2.3"
+VERSION = "3.2.4"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -778,7 +778,7 @@ CARGADOR = r""";;; =============================================================
 @AYUDA@
   (princ "\n\nComandos renombrados por chocar con tu acad.pgp:")
 @RENOMBRES@
-  (princ "\n\nTip: pase el cursor sobre los botones de las fichas MEMO para ver la descripción.")
+  (princ "\n\nTip: pase el cursor sobre los botones de MemoPRO en la cinta para ver la descripción.")
   (princ))
 
 (defun c:MEMO_INFO ()
@@ -901,7 +901,7 @@ CARGADOR = r""";;; =============================================================
       (vl-catch-all-apply 'setvar '("MENUBAR" 1))
       (princ "\nArriba, en la barra de menús, está el menú MemoPRO.")
       (princ "\nBarras de herramientas: clic derecho sobre cualquier barra > @GRUPOZW@ >")
-      (princ "\n  MemoPRO, MemoPRO Estimaciones, MemoPRO Topografía, MemoPRO Dibujo.")
+      (princ "\n  MemoPRO y una barra por grupo del menú (@BARRASZW@).")
       (princ "\nEl comando MEMOPRO abre un cuadro con todos los comandos.")))
   (princ))
 
@@ -963,11 +963,11 @@ CARGADOR = r""";;; =============================================================
           (vl-catch-all-apply 'setvar '("MENUBAR" 1))
           (princ "\nSe activó la barra de menús clásica (para quitarla: MENUBAR y 0).")))
       (princ "\nMenú MemoPRO cargado. Arriba, en la barra de menús, debe verse el menú MemoPRO.")
-      (princ "\nSi las fichas de MemoPRO no aparecen en la cinta:")
+      (princ "\nSi @LAS_FICHAS@ no @APARECE@ en la cinta:")
       (princ "\n  1. Clic derecho sobre la cinta > Mostrar fichas > marque @FICHAS@.")
-      (princ "\n  2. Si no están en esa lista: escriba _CUI > a la izquierda, Espacios de trabajo > su espacio actual >")
+      (princ "\n  2. Si no @ESTA@ en esa lista: escriba _CUI > a la izquierda, Espacios de trabajo > su espacio actual >")
       (princ "\n     Personalizar espacio de trabajo > en Archivos de personalización parcial: @MENU@ > Cinta de opciones >")
-      (princ "\n     Fichas > marque las fichas de MemoPRO > Hecho > Aceptar.")))
+      (princ "\n     Fichas > marque @FICHAS@ > Hecho > Aceptar.")))
   (princ))
 
 ;;; Carga TODOS los archivos y comprueba que cada comando quede definido.
@@ -1274,26 +1274,27 @@ def construir_cargador(mapa):
     ayuda = []
     for tab, _kt, paneles in cat.FICHAS:
         ayuda.append("  (princ %s)" % lisp_str("\n\n### " + tab.upper()))
-        for panel, items in paneles:
+        for panel, items, mas in paneles:
             ayuda.append("  (princ %s)" % lisp_str("\n  -- " + panel))
-            for it in items:
-                for c in (it if isinstance(it, list) else [it]):
-                    desc = cat.COMANDOS[c][1]
-                    ayuda.append("  (princ %s)" % lisp_str("\n   %-16s %s" % (c, desc)))
+            for c in cmds_de(items) + mas:
+                desc = cat.COMANDOS[c][1]
+                ayuda.append("  (princ %s)" % lisp_str("\n   %-16s %s" % (c, desc)))
     ren = ["  (princ %s)" % lisp_str("\n   %-5s -> %-22s (tu alias %s)" % (v, n, a))
            for v, (n, a) in cat.RENOMBRADOS.items()]
     menudef = []
-    for tab, _k, paneles in cat.FICHAS:
-        for panel, items in paneles:
-            cmds = [c for it in items for c in (it if isinstance(it, list) else [it])]
-            menudef.append("  (%s %s)" % (lisp_str(panel), " ".join(
-                "(%s %s %s)" % (lisp_str(con_comando(cat.COMANDOS[c][0], c)), lisp_str(c), lisp_str(cat.COMANDOS[c][1]))
-                for c in cmds)))
+    for _t, panel, items, mas in grupos():
+        menudef.append("  (%s %s)" % (lisp_str(panel), " ".join(
+            "(%s %s %s)" % (lisp_str(con_comando(cat.COMANDOS[c][0], c)), lisp_str(c), lisp_str(cat.COMANDOS[c][1]))
+            for c in cmds_de(items) + mas)))
     texto = (CARGADOR.replace("@VERSION@", VERSION).replace("@MENUDEF@", "\n".join(menudef)).replace("@NARCH@", str(len(mapa)))
              .replace("@CFG@", "\n".join(cfg)).replace("@AUTOLOADS@", "\n".join(autoloads))
              .replace("@AYUDA@", "\n".join(ayuda)).replace("@RENOMBRES@", "\n".join(ren))
              .replace("@LIB@", cat.BIBLIOTECA[1][:-4]).replace("@MENU@", MENU)
-             .replace("@FICHAS@", ", ".join(f[0] for f in cat.FICHAS[:-1]) + " y " + cat.FICHAS[-1][0])
+             .replace("@FICHAS@", nombres_fichas())
+             .replace("@LAS_FICHAS@", ("la ficha " if len(cat.FICHAS) == 1 else "las fichas ") + nombres_fichas())
+             .replace("@APARECE@", "aparece" if len(cat.FICHAS) == 1 else "aparecen")
+             .replace("@ESTA@", "está" if len(cat.FICHAS) == 1 else "están")
+             .replace("@BARRASZW@", ", ".join(g for g, _c in barras_zwcad()))
              .replace("@GRUPOZW@", GRUPO_ZW).replace("@MENUZW@", MENU_ZW))
     if not parentesis_balanceados(texto):
         raise SystemExit("Cargador desbalanceado")
@@ -1348,6 +1349,78 @@ def texto_mnl(archivo, ext, programa, grupo):
 # ---------------------------------------------------------------------------
 # 2b. Menú clásico para ZWCAD (MNU + MNL)
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Menú: grupos del catálogo (cinta, menú desplegable y barras de ZWCAD)
+# ---------------------------------------------------------------------------
+def cmds_de(items):
+    """Comandos de los elementos de un panel (botones y columnas), en orden."""
+    return [c for it in items for c in (it if isinstance(it, list) else [it])]
+
+
+def grupos():
+    """(ficha, grupo, visibles, mas) de cada panel de la cinta, en orden."""
+    return [(tab, panel, items, mas) for tab, _k, paneles in cat.FICHAS for panel, items, mas in paneles]
+
+
+def nombres_fichas():
+    """Nombres de las fichas para los mensajes: 'A', 'A y B' o 'A, B y C'."""
+    n = [f[0] for f in cat.FICHAS]
+    return n[0] if len(n) == 1 else ", ".join(n[:-1]) + " y " + n[-1]
+
+
+def barras_zwcad():
+    """(grupo, comandos) de las barras de herramientas de ZWCAD: una por
+    grupo, con los botones que el panel muestra en la cinta. Los de MEMO ya
+    están en la barra MemoPRO."""
+    return [(panel, cmds_de(items)) for _t, panel, items, _m in grupos() if panel != "MEMO"]
+
+
+def arbol_menu():
+    """Menú desplegable como el menú Memo original: lista de submenús
+    (nombre, clave, elementos); cada elemento es un comando o un submenú.
+    Los grupos de SUBMENUS van al final de su grupo padre y los comandos
+    nuevos de cada grupo en su submenú "Más comandos"."""
+    paneles = [(panel, cmds_de(items), mas) for _t, panel, items, mas in grupos()]
+
+    def nodo(panel, clave, cmds, mas):
+        hijos = list(cmds)
+        hijos += [nodo(h, clave + "/" + h, c, m) for h, c, m in paneles if cat.SUBMENUS.get(h) == panel]
+        if mas:
+            hijos.append(("Más comandos", clave + "/+", list(mas)))
+        return (panel, clave, hijos)
+    return [nodo(p, p, c, m) for p, c, m in paneles if p not in cat.SUBMENUS]
+
+
+def cmds_del_arbol(nodos):
+    """Comandos de un árbol de menús, en orden y sin repetir."""
+    vistos = []
+    for _n, _k, hijos in nodos:
+        for h in hijos:
+            for c in ([h] if isinstance(h, str) else cmds_del_arbol([h])):
+                if c not in vistos:
+                    vistos.append(c)
+    return vistos
+
+
+def revisar_fichas():
+    """Detiene el generador si FICHAS o SUBMENUS están mal escritos."""
+    nombres = [g[1] for g in grupos()]
+    if len(set(nombres)) != len(nombres):
+        raise SystemExit("FICHAS: hay dos grupos con el mismo nombre")
+    for hijo, padre in cat.SUBMENUS.items():
+        if hijo not in nombres or padre not in nombres or padre in cat.SUBMENUS:
+            raise SystemExit("SUBMENUS: %s -> %s no es un grupo de FICHAS de primer nivel" % (hijo, padre))
+    for _t, panel, items, mas in grupos():
+        if not items:
+            raise SystemExit("FICHAS: el grupo %s no tiene botones a la vista" % panel)
+        for it in items:
+            if isinstance(it, list) and not 1 <= len(it) <= 3:
+                raise SystemExit("FICHAS: %s tiene una columna con %d botones (1 a 3)" % (panel, len(it)))
+        for c in mas:
+            if not isinstance(c, str):
+                raise SystemExit("FICHAS: en 'mas' de %s van sólo comandos, sin columnas" % panel)
+
+
 def con_comando(et, c):
     """'Etiqueta (CMD)' para menús, sin repetir el comando si la etiqueta
     ya lo trae (por ejemplo 'Áreas (MAREA)')."""
@@ -1364,9 +1437,9 @@ def _mnu_id(prefijo, cmd):
 
 
 def construir_mnu_zwcad(dueño):
-    """MemoPRO_ZWCAD.mnu: menú desplegable MemoPRO (fichas > paneles >
-    comandos), barra MemoPRO visible y una barra oculta por ficha.
-    ZWCAD carga MemoPRO_ZWCAD.mnl junto con el menú."""
+    """MemoPRO_ZWCAD.mnu: el menú desplegable MemoPRO (el mismo que el de
+    AutoCAD, como el menú Memo original), la barra MemoPRO visible y una
+    barra oculta por grupo. ZWCAD carga MemoPRO_ZWCAD.mnl junto con el menú."""
     validos = set(dueño) | set(cat.COMANDOS_CARGADOR)
     t = ["//  %s.mnu - MemoPRO %s para ZWCAD (menú clásico)" % (MENU_ZW, VERSION),
          "//  Archivo generado por construir_bundle.py: no editar a mano.",
@@ -1376,21 +1449,30 @@ def construir_mnu_zwcad(dueño):
          "ID_ZP_MEMOPRO [Todos los comandos... (MEMOPRO)]^C^CMEMOPRO;",
          "              [--]"]
     ayudas, usados = [("ID_ZP_MEMOPRO", cat.COMANDOS["MEMOPRO"][1])], {"ID_ZP_MEMOPRO"}
-    for ti, (tab, _k, paneles) in enumerate(cat.FICHAS):
-        t.append("ID_ZW_T%d [->%s]" % (ti, _mnu_texto(tab)))
-        for pi, (panel, items) in enumerate(paneles):
-            cmds = [c for it in items for c in (it if isinstance(it, list) else [it]) if c in validos]
-            t.append("ID_ZW_T%dP%d [->%s]" % (ti, pi, _mnu_texto(panel)))
-            for ci, c in enumerate(cmds):
-                cierre = ""
-                if ci == len(cmds) - 1:
-                    cierre = "<-<-" if pi == len(paneles) - 1 else "<-"
-                ident = _mnu_id("ID_ZP", c)
-                if ident in usados:
-                    ident = "%s_%d%d" % (ident, ti, pi)
+    lineas = []  # [identificador, prefijo, etiqueta, macro]
+
+    def submenu(nombre, hijos):
+        # "->" abre el submenú; su último elemento lleva "<-" (uno por cada
+        # submenú que cierra)
+        lineas.append(["ID_ZW_M%d" % len(lineas), "->", nombre, ""])
+        for h in hijos:
+            if not isinstance(h, str):
+                submenu(h[0], h[2])
+            elif h in validos:
+                ident = base = _mnu_id("ID_ZP", h)
+                n = 2
+                while ident in usados:  # mismo comando en dos grupos (AH, CCN)
+                    ident = "%s_%d" % (base, n)
+                    n += 1
                 usados.add(ident)
-                t.append("%s [%s%s]^C^C%s;" % (ident, cierre, _mnu_texto(con_comando(cat.COMANDOS[c][0], c)), c))
-                ayudas.append((ident, cat.COMANDOS[c][1]))
+                lineas.append([ident, "", con_comando(cat.COMANDOS[h][0], h), "^C^C%s;" % h])
+                ayudas.append((ident, cat.COMANDOS[h][1]))
+        lineas[-1][1] += "<-"
+
+    for nombre, _clave, hijos in arbol_menu():
+        submenu(nombre, hijos)
+    for ident, prefijo, etiqueta, macro in lineas:
+        t.append("%s [%s%s]%s" % (ident, prefijo, _mnu_texto(etiqueta), macro))
     t += ["", "***TOOLBARS"]
 
     def barra(nombre, ident, visible, y, cmds):
@@ -1406,15 +1488,8 @@ def construir_mnu_zwcad(dueño):
             ayudas.append((ib, cat.COMANDOS[c][1]))
 
     barra("MemoPRO", "TB_MEMOPRO", "_Show", 120, ["MEMOPRO", "MEMO_AYUDA", "MEMO_CONFIG", "MEMO_INFO"])
-    for ti, (tab, _k, paneles) in enumerate(cat.FICHAS):
-        cmds = []
-        for panel, items in paneles:
-            grandes = [it for it in items if not isinstance(it, list) and it in validos]
-            if grandes:
-                if cmds:
-                    cmds.append("--")
-                cmds += grandes
-        barra(tab, "TB_MEMOPRO_%d" % ti, "_Hide", 160 + 40 * ti, cmds)
+    for i, (grupo, cmds) in enumerate(barras_zwcad()):
+        barra("MemoPRO " + grupo, "TB_MEMOPRO_%d" % i, "_Hide", 160 + 30 * i, [c for c in cmds if c in validos])
     t += ["", "***HELPSTRINGS"]
     for ident, desc in ayudas:
         t.append("%s [%s]" % (ident, _mnu_texto(desc)))
@@ -1463,14 +1538,18 @@ def raiz_vacia(nombre):
     return AVISO + "<%s %s />\n" % (nombre, NS)
 
 
+# La ficha MemoPRO conserva el UID de la ficha "MemoPRO Estimaciones" de la
+# 3.2.3: en un espacio de trabajo donde ya estaba, sigue apareciendo.
+UID_FICHA = {"MemoPRO": "MemoPRO Estimaciones"}
+
+
 def construir_cuix(dueño):
+    revisar_fichas()
     usados = []
-    for _t, _k, paneles in cat.FICHAS:
-        for _p, items in paneles:
-            for it in items:
-                for c in (it if isinstance(it, list) else [it]):
-                    if c not in usados:
-                        usados.append(c)
+    for _t, _p, items, mas in grupos():
+        for c in cmds_de(items) + mas:
+            if c not in usados:
+                usados.append(c)
     disponibles = set(dueño) | set(cat.COMANDOS_CARGADOR)
     for c in usados:
         if c not in disponibles:
@@ -1505,16 +1584,35 @@ def construir_cuix(dueño):
     rb = [AVISO, "<RibbonRoot>", "  <RibbonPanelSourceCollection %s>" % NS]
     tabs = ["  <RibbonTabSourceCollection>"]
 
-    def boton(c, estilo, ind):
+    def boton(c, estilo, ind, clave):
         et = cat.COMANDOS[c][0]
         return ['%s<RibbonCommandButton UID="%s" Id="AcRibbonCommandButton" Text=%s ButtonStyle="%s" MenuMacroID="%s" KeyTip="">'
-                % (ind, uid("RBNU", "b" + c + estilo), quoteattr(et), estilo, uid("MMU", c)),
-                '%s  <TooltipTitle xlate="true" UID="%s">%s</TooltipTitle>' % (ind, uid("XLS", "tt" + c + estilo), escape(et)),
+                % (ind, uid("RBNU", "b%s|%s%s" % (clave, c, estilo)), quoteattr(et), estilo, uid("MMU", c)),
+                '%s  <TooltipTitle xlate="true" UID="%s">%s</TooltipTitle>' % (ind, uid("XLS", "tt%s|%s%s" % (clave, c, estilo)), escape(et)),
                 "%s  %s" % (ind, REV),
                 "%s</RibbonCommandButton>" % ind]
 
+    def fila(clave, items):
+        """Una fila del panel: botones grandes y columnas de botones pequeños."""
+        out = ['      <RibbonRow UID="%s">' % uid("RBNU", "row" + clave), "        " + REV]
+        for k, it in enumerate(items):
+            if isinstance(it, list):
+                rp = uid("RBNU", "rp%s%d" % (clave, k))
+                out.append('        <RibbonRowPanel UID="%s" ResizeStyle="None" ResizePriority="100" TopJustify="True">' % rp)
+                out.append("          " + REV)
+                for j, c in enumerate(it):
+                    out.append('          <RibbonRow UID="%s">' % uid("RBNU", "rr%s%d" % (rp, j)))
+                    out.append("            " + REV)
+                    out += boton(c, "SmallWithText", "            ", clave)
+                    out.append("          </RibbonRow>")
+                out.append("        </RibbonRowPanel>")
+            else:
+                out += boton(it, "LargeWithText", "        ", clave)
+        out.append("      </RibbonRow>")
+        return out
+
     for tab, keytip, paneles in cat.FICHAS:
-        tid = uid("RBNU", "tab" + tab)
+        tid = uid("RBNU", "tab" + UID_FICHA.get(tab, tab))
         # WorkspaceBehavior="AddTabOnly": al cargar el CUIX como parcial (bundle o
         # CUILOAD), AutoCAD agrega la ficha a los espacios de trabajo. Sin ese
         # atributo la ficha queda cargada pero no se ve (así lo guarda el editor
@@ -1522,30 +1620,19 @@ def construir_cuix(dueño):
         tabs.append('    <RibbonTabSource Text=%s UID="%s" WorkspaceBehavior="AddTabOnly">' % (quoteattr(tab), tid))
         tabs.append("      " + REV)
         tabs.append('      <Name xlate="true" UID="%s">%s</Name>' % (uid("XLS", "tab" + tab), escape(tab)))
-        for panel, items in paneles:
+        for panel, items, mas in paneles:
             pid = uid("RBNU", "pan" + tab + panel)
             rb.append('    <RibbonPanelSource UID="%s" Text=%s HiddenInEditor="false">' % (pid, quoteattr(panel)))
             rb.append("      " + REV)
             rb.append('      <Name xlate="true" UID="%s">%s</Name>' % (uid("XLS", "pan" + tab + panel), escape(panel)))
-            rb.append('      <RibbonRow UID="%s">' % uid("RBNU", "row" + tab + panel))
-            rb.append("        " + REV)
-            for k, it in enumerate(items):
-                if isinstance(it, list):
-                    rp = uid("RBNU", "rp%s%s%d" % (tab, panel, k))
-                    rb.append('        <RibbonRowPanel UID="%s" ResizeStyle="None" ResizePriority="100" TopJustify="True">' % rp)
-                    rb.append("          " + REV)
-                    for j, c in enumerate(it):
-                        rb.append('          <RibbonRow UID="%s">' % uid("RBNU", "rr%s%d" % (rp, j)))
-                        rb.append("            " + REV)
-                        rb += boton(c, "SmallWithText", "            ")
-                        rb.append("          </RibbonRow>")
-                    rb.append("        </RibbonRowPanel>")
-                else:
-                    rb += boton(it, "LargeWithText", "        ")
-            rb.append("      </RibbonRow>")
+            rb += fila(tab + panel, items)
+            # lo que sigue al RibbonPanelBreak (los comandos nuevos) se ve al
+            # desplegar el panel con la flecha de abajo
             rb.append('      <RibbonPanelBreak UID="%s" Id="AcRibbonPanelBreak">' % uid("RBNU", "brk" + tab + panel))
             rb.append("        " + REV)
             rb.append("      </RibbonPanelBreak>")
+            if mas:
+                rb += fila(tab + panel + "+", [mas[i:i + 3] for i in range(0, len(mas), 3)])
             rb.append("    </RibbonPanelSource>")
             tabs.append('      <RibbonPanelSourceReference UID="%s" PanelId="%s" ResizeStyle="Default">' % (uid("RBNU", "ref" + tab + panel), pid))
             tabs.append("        " + REV)
@@ -1556,41 +1643,50 @@ def construir_cuix(dueño):
     rb += tabs
     rb.append("</RibbonRoot>")
 
-    # --- Menú desplegable clásico (MENUBAR=1) ---
-    pm = [AVISO, "<PopMenuRoot %s>" % NS]
-    raiz = uid("PMU", "raiz")
-    subs = []
-    for tab, _k, paneles in cat.FICHAS:
-        for panel, items in paneles:
-            subs.append((tab, panel, [c for it in items for c in (it if isinstance(it, list) else [it])]))
-    en_menu = {c for _t, _p, cs in subs for c in cs}
-    extra = [c for c in todos if c not in en_menu]
+    # --- Menú desplegable clásico (MENUBAR=1), como el menú Memo original ---
+    arbol = arbol_menu()
+    extra = [c for c in todos if c not in cmds_del_arbol(arbol)]
     if extra:
-        subs.append(("MEMO", "Otros comandos", extra))
-    pm.append('  <PopMenu hasDiesel="false" UID="%s">' % raiz)
+        arbol.append(("Otros comandos", "Otros comandos", extra))
+
+    def ref_submenu(clave):
+        return ['    <PopMenuRef pUID="%s" UID="%s">' % (uid("PMU", clave), uid("PMRU", clave)),
+                "      " + REV,
+                "    </PopMenuRef>"]
+
+    def submenu(nombre, clave, hijos):
+        """El PopMenu del submenú y, después, los de sus submenús (todos los
+        PopMenu van al mismo nivel, como los guarda AutoCAD)."""
+        out = ['  <PopMenu hasDiesel="false" UID="%s">' % uid("PMU", clave),
+               "    " + REV,
+               '    <Name xlate="true" UID="%s">%s</Name>' % (uid("XLS", "pm" + clave), escape(nombre))]
+        despues = []
+        for h in hijos:
+            if not isinstance(h, str):
+                out += ref_submenu(h[1])
+                despues += submenu(*h)
+                continue
+            out.append('    <PopMenuItem IsSeparator="false" hasDiesel="false" UID="%s">' % uid("PMIU", clave + "|" + h))
+            out.append("      " + REV)
+            out.append('      <NameRef UID="%s" xlate="true">%s</NameRef>' % (uid("XLS", "pmi" + clave + "|" + h), escape(con_comando(cat.COMANDOS[h][0], h))))
+            out.append("      <MenuItem>")
+            out.append('        <MacroRef MenuMacroID="%s" />' % uid("MMU", h))
+            out.append("      </MenuItem>")
+            out.append("    </PopMenuItem>")
+        out.append("  </PopMenu>")
+        return out + despues
+
+    pm = [AVISO, "<PopMenuRoot %s>" % NS]
+    pm.append('  <PopMenu hasDiesel="false" UID="%s">' % uid("PMU", "raiz"))
     pm.append("    " + REV)
     pm.append("    <Alias>POP901</Alias>")
     # mismo nombre que el grupo: memo:menu-autocad lo busca así
     pm.append('    <Name xlate="true" UID="%s">%s</Name>' % (uid("XLS", "raiz"), MENU))
-    for tab, panel, _cs in subs:
-        pm.append('    <PopMenuRef pUID="%s" UID="%s">' % (uid("PMU", tab + panel), uid("PMRU", tab + panel)))
-        pm.append("      " + REV)
-        pm.append("    </PopMenuRef>")
+    for _n, clave, _h in arbol:
+        pm += ref_submenu(clave)
     pm.append("  </PopMenu>")
-    for tab, panel, cs in subs:
-        pm.append('  <PopMenu hasDiesel="false" UID="%s">' % uid("PMU", tab + panel))
-        pm.append("    " + REV)
-        pm.append('    <Name xlate="true" UID="%s">%s</Name>' % (uid("XLS", "pm" + tab + panel), escape(panel)))
-        for c in cs:
-            et = cat.COMANDOS[c][0]
-            pm.append('    <PopMenuItem IsSeparator="false" hasDiesel="false" UID="%s">' % uid("PMIU", tab + panel + c))
-            pm.append("      " + REV)
-            pm.append('      <NameRef UID="%s" xlate="true">%s</NameRef>' % (uid("XLS", "pmi" + tab + panel + c), escape(con_comando(et, c))))
-            pm.append("      <MenuItem>")
-            pm.append('        <MacroRef MenuMacroID="%s" />' % uid("MMU", c))
-            pm.append("      </MenuItem>")
-            pm.append("    </PopMenuItem>")
-        pm.append("  </PopMenu>")
+    for n in arbol:
+        pm += submenu(*n)
     pm.append("</PopMenuRoot>")
 
     header = AVISO + """<CustSection %s>
@@ -1743,13 +1839,16 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
 | Z1c | Con una copia vieja en `%APPDATA%\\Autodesk\\ApplicationPlugins\\MEMO_SISTEMA.bundle` (o `MemoPRO.bundle`): `INSTALAR.bat` | La borra antes de pedir permiso de administrador. Al abrir AutoCAD ya no sale *MEMO SISTEMA 2.5.2 listo* ni *se reemplazó la versión...* | |
 | Z1d | Con una carpeta vieja que tenga `MEMO_Cargador.lsp` dentro de `C:\\Program Files\\Autodesk\\AutoCAD 20xx\\Support`: `INSTALAR.bat` | Al final dice *ATENCION: hay copias viejas ... dentro de AutoCAD* con esa carpeta (o el `.bundle` completo) y **no** la borra | |
-| Z2 | AutoCAD: abre un dibujo | *MemoPRO @VERSION@ listo en AutoCAD* y en la cinta las fichas *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*, sin agregarlas a mano en CUI | |
+| Z2 | AutoCAD: abre un dibujo | *MemoPRO @VERSION@ listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
 | Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de MemoPRO instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\\MemoPRO` (misma versión) no sale ese aviso | |
 | Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú MemoPRO queda en la barra de menús | |
+| Z2c | AutoCAD: ficha *MemoPRO* | Paneles en el orden del menú Memo original (@GRUPOS@), cada uno con los comandos que tenía ese grupo | |
+| Z2d | AutoCAD: flecha de abajo de un panel con comandos nuevos (por ejemplo *Batimetría*) | Se despliegan los comandos que no estaban en el menú original (en *Batimetría*, los de XYZ-Tools) | |
+| Z2e | Menú desplegable *MemoPRO* (barra de menús) | Mismo orden que el menú Memo original, con *Bacheo* dentro de *Estimaciones*; los comandos nuevos de cada grupo están en *Más comandos* | |
 | Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **MemoPRO** arriba y la barra de herramientas **MemoPRO**, y dice *listo en ZWCAD* | |
 | Z4 | ZWCAD: ciérralo, ábrelo y abre otro dibujo | El menú sigue y los comandos funcionan sin volver a usar APPLOAD | |
-| Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *MemoPRO_ZW* | Se pueden mostrar las barras *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*, con sus iconos | |
-| Z6 | ZWCAD: menú *MemoPRO* → una ficha → un panel → un comando | Ejecuta el comando | |
+| Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *MemoPRO_ZW* | Se puede mostrar una barra por grupo del menú (@BARRAS@), con sus iconos | |
+| Z6 | ZWCAD: menú *MemoPRO* → *Estimaciones* → *Bacheo* → un comando | Ejecuta el comando | |
 | Z7 | `MEMOPRO` | Cuadro con los grupos a la izquierda y sus comandos a la derecha; *Buscar* (Enter) filtra por nombre o descripción; doble clic o *Ejecutar* corre el comando | |
 | Z8 | ZWCAD: `MEMO_COMPILAR` | Avisa que sólo aplica en AutoCAD (sin error) | |
 
@@ -1784,7 +1883,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 1 | `INSTALAR.bat` como administrador | Dice "Borrada: ...MEMO_SISTEMA.bundle" (la versión anterior) e instala MemoPRO.bundle | |
 | 2 | Abre AutoCAD | *Grupo de personalización: MemoPRO*, *MemoPRO 3.0.0 listo* y sin aviso de varias copias | |
 | 3 | `MEMO_QUITAR_ANTERIOR` | Descarga el menú MEMO_SISTEMA si seguía cargado | |
-| 4 | Cinta y barra de menús | Fichas *MemoPRO Estimaciones / Topografía / Dibujo* y menú desplegable *MemoPRO* | |
+| 4 | Cinta y barra de menús | Ficha *MemoPRO* y menú desplegable *MemoPRO* | |
 
 ### Bacheo (3.0.1 - 3.1)
 
@@ -1915,15 +2014,21 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 
 
 def construir_pruebas():
-    t = [PRUEBAS_CABECERA.replace("@VERSION@", VERSION)]
-    for tab, _k, paneles in cat.FICHAS:
-        t.append("\n### %s\n" % tab)
-        t.append("| Panel | Comando | Qué debe hacer | OK |")
-        t.append("|---|---|---|---|")
-        for panel, items in paneles:
-            for it in items:
-                for c in (it if isinstance(it, list) else [it]):
-                    t.append("| %s | `%s` | %s | |" % (panel, c, cat.COMANDOS[c][1].replace("|", "\\|")))
+    t = [PRUEBAS_CABECERA.replace("@VERSION@", VERSION)
+         .replace("@GRUPOS@", ", ".join(g[1] for g in grupos()))
+         .replace("@BARRAS@", ", ".join("*MemoPRO %s*" % g for g, _c in barras_zwcad()))]
+    listados = set()
+    for _t, panel, items, mas in grupos():
+        # en el orden del menú; un comando que está en dos grupos, una vez
+        cmds = [c for c in cmds_de(items) + mas if c not in listados]
+        listados.update(cmds)
+        if not cmds:
+            continue
+        t.append("\n### %s\n" % panel)
+        t.append("| Comando | Qué debe hacer | OK |")
+        t.append("|---|---|---|")
+        for c in cmds:
+            t.append("| `%s` | %s | |" % (c, cat.COMANDOS[c][1].replace("|", "\\|")))
     open(os.path.join(BASE, "LISTA_DE_PRUEBAS.md"), "w", encoding="utf-8").write("\n".join(t) + "\n")
 
 
