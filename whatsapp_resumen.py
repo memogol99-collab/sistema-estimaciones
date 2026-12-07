@@ -1124,6 +1124,13 @@ def main() -> None:
     if len(cargados) > 1 and not args.sin_consolidado:
         print(f"\n📚 Consolidado de {len(cargados)} grupos:")
         generar(consolidar(cargados), args.nombre, args.salida, **opciones)
+        # Hoja de análisis de caídos (si hay caídos y tabla de pilas)
+        if (args.salida / f"caidos_{args.nombre}.xlsx").exists() and (args.salida / f"pilas_{args.nombre}.xlsx").exists():
+            try:
+                import resumen_caidos
+                resumen_caidos.agregar(args.nombre, args.salida)
+            except Exception as exc:
+                print(f"   (no se pudo agregar el resumen de caídos: {exc})")
 
 
 if __name__ == "__main__":
