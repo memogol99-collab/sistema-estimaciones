@@ -1,21 +1,20 @@
 ;;; MemoPRO_ZWCAD.mnl - ZWCAD lo carga junto con MemoPRO_ZWCAD.mnu (en cada dibujo).
-;;; Carga MemoPRO aunque su carpeta no este en las rutas de soporte:
-;;; si findfile no encuentra MEMO_Cargador.lsp, lo busca junto al archivo
-;;; del menu (MenuFileName del grupo MemoPRO_ZW).
+;;; Carga el MEMO_Cargador.lsp que esta junto al archivo del menu
+;;; (MenuFileName del grupo MemoPRO_ZW): es el de la misma version, aunque esa
+;;; carpeta no este en las rutas de soporte y aunque en ellas haya una copia
+;;; vieja. Si ahi no esta, usa el de las rutas de soporte (findfile).
 (vl-load-com)
 (if (not memo:cargado)
   (progn
-    (setq memo:*mnl-f* (findfile "MEMO_Cargador.lsp"))
-    (if (not memo:*mnl-f*)
-      (progn
-        (setq memo:*mnl-f*
-          (vl-catch-all-apply
-            '(lambda ()
-               (vla-get-MenuFileName (vla-Item (vla-get-MenuGroups (vlax-get-acad-object)) "MemoPRO_ZW")))
-            nil))
-        (setq memo:*mnl-f*
-          (if (= (type memo:*mnl-f*) 'STR)
-            (findfile (strcat (vl-filename-directory memo:*mnl-f*) "/MEMO_Cargador.lsp"))))))
+    (setq memo:*mnl-f*
+      (vl-catch-all-apply
+        '(lambda ()
+           (vla-get-MenuFileName (vla-Item (vla-get-MenuGroups (vlax-get-acad-object)) "MemoPRO_ZW")))
+        nil))
+    (setq memo:*mnl-f*
+      (if (= (type memo:*mnl-f*) 'STR)
+        (findfile (strcat (vl-filename-directory memo:*mnl-f*) "/MEMO_Cargador.lsp"))))
+    (if (not memo:*mnl-f*) (setq memo:*mnl-f* (findfile "MEMO_Cargador.lsp")))
     (if memo:*mnl-f*
       (progn
         (setq memo:*dir-cargador* (vl-filename-directory memo:*mnl-f*))

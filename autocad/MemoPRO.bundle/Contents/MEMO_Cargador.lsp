@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  MEMO_Cargador.lsp  -  MemoPRO 3.2.1
+;;;  MEMO_Cargador.lsp  -  MemoPRO 3.2.2
 ;;;  ARCHIVO GENERADO: no editar a mano; edite herramientas/catalogo.py
 ;;;
 ;;;  Un solo cargador para todos los LISP. NO carga los 45 archivos al
@@ -74,6 +74,34 @@
       (setq res (cons (list (strcase d) d (memo:leer-version d)) res))))
   (reverse res))
 
+;; Carpeta que hay que borrar para quitar una copia: el .bundle completo si
+;; la copia es la carpeta Contents de un bundle.
+;; El "." de wcmatch es cualquier signo: también reconoce un bundle copiado a
+;; mano con otro nombre (por ejemplo MEMO_SISTEMA_bundle dentro de Support).
+(defun memo:carpeta-a-borrar (d)
+  (if (wcmatch (strcase d) "*.BUNDLE/CONTENTS")
+    (setq d (substr d 1 (- (strlen d) 9))))
+  (vl-string-translate "/" "\\" d))
+
+;; Copias de versión anterior: pueden trabar el arranque del programa. Se
+;; avisa cuáles son y qué carpeta quitar. Las de la misma versión (la copia
+;; de %APPDATA%\MemoPRO que deja INSTALAR.bat) no se avisan: no estorban.
+(defun memo:aviso-copias (/ viejas)
+  (setq viejas (vl-remove-if-not
+                 '(lambda (c) (< (memo:ver-num (caddr c)) (memo:ver-num (caddr memo:*mejor*))))
+                 memo:*copias*))
+  (if viejas
+    (progn
+      (princ "\nMEMO: ATENCIÓN, hay copias anteriores de MemoPRO instaladas:")
+      (foreach c memo:*copias*
+        (princ (strcat "\n   versión " (if (= (caddr c) "0") "anterior a 2.5.2" (caddr c)) "  " (cadr c))))
+      (princ (strcat "\n   Se usa la " (caddr memo:*mejor*) ". Las anteriores pueden trabar el arranque de "
+                     (if memo:*zw* "ZWCAD" "AutoCAD") ".\n   Cierre el programa y "
+                     (if (vl-some '(lambda (c) (not (wcmatch (car c) "*.BUNDLE/CONTENTS"))) viejas)
+                       "quite estas carpetas (si guardó ahí LISP suyos, muévalas a otro lugar en vez de borrarlas):"
+                       "borre estas carpetas:")))
+      (foreach c viejas (princ (strcat "\n     " (memo:carpeta-a-borrar (cadr c))))))))
+
 (setq memo:*copias* (memo:copias))
 (setq memo:*mejor* nil)
 (foreach c memo:*copias*
@@ -81,10 +109,10 @@
     (setq memo:*mejor* c)))
 
 ;;; Registrar si no hay nada cargado o si lo cargado es una versión anterior
-(if (or (not memo:cargado) (< (memo:ver-num memo:version) (memo:ver-num "3.2.1")))
+(if (or (not memo:cargado) (< (memo:ver-num memo:version) (memo:ver-num "3.2.2")))
   (progn
     (setq memo:*reemplazando* (if memo:cargado memo:version))
-    (setq memo:version "3.2.1" memo:cargado nil)
+    (setq memo:version "3.2.2" memo:cargado nil)
     (setq memo:raiz (if memo:*mejor* (cadr memo:*mejor*)))
     (if (not memo:raiz)
       (progn
@@ -252,11 +280,10 @@
         (setq memo:*mapa* (reverse memo:*mapa*))
         (if memo:*reemplazando*
           (princ (strcat "\nMEMO: se reemplazó la versión " memo:*reemplazando* " cargada antes por la " memo:version ".")))
-        (if (> (length memo:*copias*) 1)
-          (progn
-            (princ "\nMEMO: ATENCIÓN, hay más de una copia instalada de MemoPRO:")
-            (foreach c memo:*copias* (princ (strcat "\n   versión " (if (= (caddr c) "0") "anterior a 2.5.2" (caddr c)) "  " (cadr c))))
-            (princ (strcat "\n   Se usa la más nueva. Para quitar las viejas, ejecute de nuevo INSTALAR.bat."))))
+        (memo:aviso-copias)
+        ;; menús de versiones anteriores cargados con CUILOAD (quedan guardados)
+        (if (and (not memo:*zw*) (vl-some 'menugroup '("MEMO" "MEMO_SISTEMA")))
+          (princ "\nMEMO: sigue cargado el menú anterior (MEMO o MEMO_SISTEMA). Para quitarlo escriba una vez MEMO_QUITAR_ANTERIOR."))
         (if memo:*ya-definidos*
           (progn
             (princ "\nMEMO: otro LISP cargado antes ya definía estos comandos; se usa la versión MEMO:")

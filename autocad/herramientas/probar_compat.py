@@ -213,13 +213,83 @@ def mnl():
     ver("sin rutas de soporte: lo busca junto al menú", (c, d),
         ([r"C:\B\Contents/MEMO_Cargador.lsp"], r"C:\B\Contents"))
     c, d = correr(soporte=r"C:\S\MEMO_Cargador.lsp", menu=r"C:\B\Contents\MemoPRO.cuix")
-    ver("con rutas de soporte: usa findfile", (c, d), ([r"C:\S\MEMO_Cargador.lsp"], r"C:\S"))
+    ver("sin cargador junto al menú: usa findfile", (c, d), ([r"C:\S\MEMO_Cargador.lsp"], r"C:\S"))
+    c, d = correr(existen=[r"C:\B\Contents\MEMO_Cargador.lsp"], soporte=r"C:\VIEJA\MEMO_Cargador.lsp",
+                  menu=r"C:\B\Contents\MemoPRO.cuix")
+    ver("copia vieja en rutas de soporte: usa la del menú", (c, d),
+        ([r"C:\B\Contents/MEMO_Cargador.lsp"], r"C:\B\Contents"))
+    c, d = correr(soporte=r"C:\S\MEMO_Cargador.lsp")
+    ver("sin menú (ActiveX falla): usa findfile", (c, d), ([r"C:\S\MEMO_Cargador.lsp"], r"C:\S"))
     c, _d = correr(soporte=r"C:\S\MEMO_Cargador.lsp", cargado=True)
     ver("ya cargado: no vuelve a cargar", c, [])
     c, _d = correr(menu=r"C:\B\Contents\MemoPRO.cuix")
     ver("sin cargador junto al menú: no truena", c, [])
     c, _d = correr()
     ver("sin menú ni rutas: no truena", c, [])
+
+
+def copias():
+    """memo:aviso-copias: sólo avisa de copias de versión anterior y dice qué
+    carpeta quitar (el .bundle completo; si no es un bundle, que la mueva)."""
+    from minilisp import Sym, T
+    print("Aviso de copias anteriores (minilisp):")
+    texto = open(os.path.join(CONT, "MEMO_Cargador.lsp"), encoding="cp1252").read()
+    nombres = {"MEMO:VER-NUM", "MEMO:CARPETA-A-BORRAR", "MEMO:AVISO-COPIAS"}
+
+    def defuns(formas):
+        for f in formas:
+            if isinstance(f, list) and f:
+                if f[0] == "DEFUN" and f[1] in nombres:
+                    yield f
+                else:
+                    yield from defuns(f)
+
+    def correr(copias, zw=False):
+        L = Lisp()
+        salida = []
+
+        def princ(*a):
+            if a and isinstance(a[0], str):
+                salida.append(a[0])
+            return a[0] if a else None
+
+        L.builtins[Sym("PRINC")] = princ
+        n = 0
+        for f in defuns(L.leer(texto)):
+            L.ev(f)
+            n += 1
+        assert n == len(nombres), "faltan funciones del aviso de copias en el cargador"
+        lista = [[d.upper(), d, v] for d, v in copias]
+        mejor = None
+        for c in lista:
+            if mejor is None or L.ev(L.leer('(memo:ver-num "%s")' % c[2])[0]) > L.ev(L.leer('(memo:ver-num "%s")' % mejor[2])[0]):
+                mejor = c
+        L.glob[Sym("MEMO:*COPIAS*")] = lista or None
+        L.glob[Sym("MEMO:*MEJOR*")] = mejor
+        L.glob[Sym("MEMO:*ZW*")] = T if zw else None
+        L.ev(L.leer("(memo:aviso-copias)")[0])
+        return "".join(salida)
+
+    pf = "C:/Program Files/Autodesk/ApplicationPlugins/MemoPRO.bundle/Contents"
+    vieja = "C:/Users/u/AppData/Roaming/Autodesk/ApplicationPlugins/MEMO_SISTEMA.bundle/Contents"
+    ver("una sola copia: sin aviso", correr([(pf, "3.2.2")]), "")
+    ver("misma versión (copia de %APPDATA%\\MemoPRO): sin aviso",
+        correr([(pf, "3.2.2"), ("C:/Users/u/AppData/Roaming/MemoPRO", "3.2.2")]), "")
+    s = correr([(vieja, "2.5.2"), (pf, "3.2.2")])
+    ver("bundle viejo: dice borrar el .bundle completo",
+        ("ATENCIÓN" in s, "borre estas carpetas:" in s,
+         s.rstrip().endswith(r"C:\Users\u\AppData\Roaming\Autodesk\ApplicationPlugins\MEMO_SISTEMA.bundle"),
+         s.count("\n     ")),             # una sola carpeta a quitar: la vieja
+        (True, True, True, 1))
+    s = correr([(pf, "3.2.2"), ("C:/Program Files/Autodesk/AutoCAD 2026/Support/MEMO_SISTEMA_bundle/Contents", "2.5.2")])
+    ver("bundle copiado a mano en Support: el _bundle completo",
+        s.rstrip().endswith(r"\Support\MEMO_SISTEMA_bundle") and "borre estas carpetas:" in s, True)
+    s = correr([(pf, "3.2.2"), ("C:/Program Files/Autodesk/AutoCAD 2024/Support/MEMO_SISTEMA", "0")])
+    ver("carpeta suelta (puede tener LISP del usuario): que la mueva",
+        ("anterior a 2.5.2" in s, "muévalas" in s, s.rstrip().endswith(r"\Support\MEMO_SISTEMA")),
+        (True, True, True))
+    s = correr([("C:/Users/u/AppData/Roaming/MemoPRO", "3.2.2"), ("D:/MEMO", "3.1.0")], zw=True)
+    ver("ZWCAD: dice ZWCAD", "arranque de ZWCAD" in s and s.rstrip().endswith("D:\\MEMO"), True)
 
 
 def menu():
@@ -346,6 +416,7 @@ def main():
     reglas()
     biblioteca()
     mnl()
+    copias()
     menu()
     bundle()
     print("\n%s" % ("TODO BIEN" if not fallos else "%d FALLO(S)" % fallos))

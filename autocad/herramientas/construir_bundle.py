@@ -31,7 +31,7 @@ import catalogo as cat  # noqa: E402
 import iconos
 import compat  # noqa: E402
 
-VERSION = "3.2.1"
+VERSION = "3.2.2"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -639,6 +639,34 @@ CARGADOR = r""";;; =============================================================
       (setq res (cons (list (strcase d) d (memo:leer-version d)) res))))
   (reverse res))
 
+;; Carpeta que hay que borrar para quitar una copia: el .bundle completo si
+;; la copia es la carpeta Contents de un bundle.
+;; El "." de wcmatch es cualquier signo: también reconoce un bundle copiado a
+;; mano con otro nombre (por ejemplo MEMO_SISTEMA_bundle dentro de Support).
+(defun memo:carpeta-a-borrar (d)
+  (if (wcmatch (strcase d) "*.BUNDLE/CONTENTS")
+    (setq d (substr d 1 (- (strlen d) 9))))
+  (vl-string-translate "/" "\\" d))
+
+;; Copias de versión anterior: pueden trabar el arranque del programa. Se
+;; avisa cuáles son y qué carpeta quitar. Las de la misma versión (la copia
+;; de %APPDATA%\MemoPRO que deja INSTALAR.bat) no se avisan: no estorban.
+(defun memo:aviso-copias (/ viejas)
+  (setq viejas (vl-remove-if-not
+                 '(lambda (c) (< (memo:ver-num (caddr c)) (memo:ver-num (caddr memo:*mejor*))))
+                 memo:*copias*))
+  (if viejas
+    (progn
+      (princ "\nMEMO: ATENCIÓN, hay copias anteriores de MemoPRO instaladas:")
+      (foreach c memo:*copias*
+        (princ (strcat "\n   versión " (if (= (caddr c) "0") "anterior a 2.5.2" (caddr c)) "  " (cadr c))))
+      (princ (strcat "\n   Se usa la " (caddr memo:*mejor*) ". Las anteriores pueden trabar el arranque de "
+                     (if memo:*zw* "ZWCAD" "AutoCAD") ".\n   Cierre el programa y "
+                     (if (vl-some '(lambda (c) (not (wcmatch (car c) "*.BUNDLE/CONTENTS"))) viejas)
+                       "quite estas carpetas (si guardó ahí LISP suyos, muévalas a otro lugar en vez de borrarlas):"
+                       "borre estas carpetas:")))
+      (foreach c viejas (princ (strcat "\n     " (memo:carpeta-a-borrar (cadr c))))))))
+
 (setq memo:*copias* (memo:copias))
 (setq memo:*mejor* nil)
 (foreach c memo:*copias*
@@ -725,11 +753,10 @@ CARGADOR = r""";;; =============================================================
         (setq memo:*mapa* (reverse memo:*mapa*))
         (if memo:*reemplazando*
           (princ (strcat "\nMEMO: se reemplazó la versión " memo:*reemplazando* " cargada antes por la " memo:version ".")))
-        (if (> (length memo:*copias*) 1)
-          (progn
-            (princ "\nMEMO: ATENCIÓN, hay más de una copia instalada de MemoPRO:")
-            (foreach c memo:*copias* (princ (strcat "\n   versión " (if (= (caddr c) "0") "anterior a 2.5.2" (caddr c)) "  " (cadr c))))
-            (princ (strcat "\n   Se usa la más nueva. Para quitar las viejas, ejecute de nuevo INSTALAR.bat."))))
+        (memo:aviso-copias)
+        ;; menús de versiones anteriores cargados con CUILOAD (quedan guardados)
+        (if (and (not memo:*zw*) (vl-some 'menugroup '("MEMO" "MEMO_SISTEMA")))
+          (princ "\nMEMO: sigue cargado el menú anterior (MEMO o MEMO_SISTEMA). Para quitarlo escriba una vez MEMO_QUITAR_ANTERIOR."))
         (if memo:*ya-definidos*
           (progn
             (princ "\nMEMO: otro LISP cargado antes ya definía estos comandos; se usa la versión MEMO:")
@@ -1277,23 +1304,22 @@ def construir_cargador(mapa):
 
 
 MNL = r""";;; @ARCHIVO@.mnl - @PROGRAMA@ lo carga junto con @ARCHIVO@.@EXT@ (en cada dibujo).
-;;; Carga MemoPRO aunque su carpeta no este en las rutas de soporte:
-;;; si findfile no encuentra MEMO_Cargador.lsp, lo busca junto al archivo
-;;; del menu (MenuFileName del grupo @GRUPO@).
+;;; Carga el MEMO_Cargador.lsp que esta junto al archivo del menu
+;;; (MenuFileName del grupo @GRUPO@): es el de la misma version, aunque esa
+;;; carpeta no este en las rutas de soporte y aunque en ellas haya una copia
+;;; vieja. Si ahi no esta, usa el de las rutas de soporte (findfile).
 (vl-load-com)
 (if (not memo:cargado)
   (progn
-    (setq memo:*mnl-f* (findfile "MEMO_Cargador.lsp"))
-    (if (not memo:*mnl-f*)
-      (progn
-        (setq memo:*mnl-f*
-          (vl-catch-all-apply
-            '(lambda ()
-               (vla-get-MenuFileName (vla-Item (vla-get-MenuGroups (vlax-get-acad-object)) "@GRUPO@")))
-            nil))
-        (setq memo:*mnl-f*
-          (if (= (type memo:*mnl-f*) 'STR)
-            (findfile (strcat (vl-filename-directory memo:*mnl-f*) "/MEMO_Cargador.lsp"))))))
+    (setq memo:*mnl-f*
+      (vl-catch-all-apply
+        '(lambda ()
+           (vla-get-MenuFileName (vla-Item (vla-get-MenuGroups (vlax-get-acad-object)) "@GRUPO@")))
+        nil))
+    (setq memo:*mnl-f*
+      (if (= (type memo:*mnl-f*) 'STR)
+        (findfile (strcat (vl-filename-directory memo:*mnl-f*) "/MEMO_Cargador.lsp"))))
+    (if (not memo:*mnl-f*) (setq memo:*mnl-f* (findfile "MEMO_Cargador.lsp")))
     (if memo:*mnl-f*
       (progn
         (setq memo:*dir-cargador* (vl-filename-directory memo:*mnl-f*))
@@ -1710,7 +1736,10 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 |---|---|---|---|
 | Z1 | Doble clic en `INSTALAR.bat` | Windows pide permiso de administrador (responde Sí). Dice *Instalado para AutoCAD en: C:\\Program Files\\...* y *Copia para ZWCAD en: ...\\AppData\\Roaming\\MemoPRO* | |
 | Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
+| Z1c | Con una copia vieja en `%APPDATA%\\Autodesk\\ApplicationPlugins\\MEMO_SISTEMA.bundle` (o `MemoPRO.bundle`): `INSTALAR.bat` | La borra antes de pedir permiso de administrador. Al abrir AutoCAD ya no sale *MEMO SISTEMA 2.5.2 listo* ni *se reemplazó la versión...* | |
+| Z1d | Con una carpeta vieja que tenga `MEMO_Cargador.lsp` dentro de `C:\\Program Files\\Autodesk\\AutoCAD 20xx\\Support`: `INSTALAR.bat` | Al final dice *ATENCION: hay copias viejas ... dentro de AutoCAD* con esa carpeta (o el `.bundle` completo) y **no** la borra | |
 | Z2 | AutoCAD: abre un dibujo | *MemoPRO @VERSION@ listo en AutoCAD* y las fichas MemoPRO, como antes | |
+| Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de MemoPRO instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\\MemoPRO` (misma versión) no sale ese aviso | |
 | Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú MemoPRO queda en la barra de menús | |
 | Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **MemoPRO** arriba y la barra de herramientas **MemoPRO**, y dice *listo en ZWCAD* | |
 | Z4 | ZWCAD: ciérralo, ábrelo y abre otro dibujo | El menú sigue y los comandos funcionan sin volver a usar APPLOAD | |

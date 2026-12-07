@@ -19,6 +19,12 @@ AUTOCAD (ingles o espanol)
       %APPDATA%\MemoPRO\MemoPRO_Instalar.lsp
    Revisa la instalacion, la repara y muestra un diagnostico. Si aun asi no
    funciona, presione F2 y envie una captura de ese texto.
+8. Si al abrir dice "ATENCION, hay copias anteriores de MemoPRO" (o vuelve a
+   salir "MEMO SISTEMA 2.5.2"): cierre AutoCAD y borre las carpetas que indica.
+   La de su perfil se abre con Win+R > %APPDATA%\Autodesk\ApplicationPlugins
+9. Si AutoCAD se queda en el logo al abrir: cierrelo desde el Administrador de
+   tareas y ejecute de nuevo INSTALAR.bat. Al final indica las copias viejas
+   que hay dentro de la carpeta de AutoCAD: saquelas de ahi.
 
 ZWCAD (ingles o espanol) - solo la primera vez
 5. Abra ZWCAD y escriba APPLOAD.

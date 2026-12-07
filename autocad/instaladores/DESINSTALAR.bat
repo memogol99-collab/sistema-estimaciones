@@ -1,17 +1,9 @@
 @echo off
 setlocal
 title MemoPRO - Desinstalar
-rem --- Permisos de administrador: AutoCAD solo carga sin preguntar los LISP
-rem     que estan en Program Files. Si no los tiene, Windows los pide.
-net session >nul 2>&1
-if %errorlevel%==0 goto admin
-if /i "%~1"=="/usuario" goto usuario
-echo Pidiendo permisos de administrador (responda Si en la ventana de Windows)...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Start-Process -FilePath '%~f0' -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
-if not errorlevel 1 exit /b 0
-echo No se dieron permisos de administrador.
-:usuario
-:admin
+set "QUEDAN="
+rem --- La ventana de administrador (/sistema) solo borra Program Files y ProgramData
+if /i "%~1"=="/sistema" goto cerrados
 echo En ZWCAD, ANTES de continuar: escriba MENUUNLOAD, elija MemoPRO_ZW y presione Descargar.
 echo Despues cierre AutoCAD y ZWCAD.
 pause
@@ -25,16 +17,44 @@ if defined ABIERTO (
   pause >nul
   goto cerrados
 )
-for %%D in ("%ProgramFiles%\Autodesk\ApplicationPlugins" "%APPDATA%\Autodesk\ApplicationPlugins" "%ProgramData%\Autodesk\ApplicationPlugins") do (
-  for %%B in ("MemoPRO.bundle" "MEMO_SISTEMA.bundle") do (
-    if exist "%%~D\%%~B" (
-      rmdir /s /q "%%~D\%%~B" 2>nul
-      if exist "%%~D\%%~B" (echo NO se pudo borrar: %%~D\%%~B) else (echo Eliminado: %%~D\%%~B)
-    )
-  )
+if /i "%~1"=="/sistema" goto sistema
+
+rem --- Perfil del usuario (antes de pedir permisos: la ventana de
+rem     administrador puede ser de otra cuenta)
+for %%B in ("MemoPRO.bundle" "MEMO_SISTEMA.bundle") do call :borrar "%APPDATA%\Autodesk\ApplicationPlugins\%%~B"
+call :borrar "%APPDATA%\MemoPRO"
+
+rem --- Program Files y ProgramData: necesitan permisos de administrador
+set "HAY="
+for %%D in ("%ProgramFiles%\Autodesk\ApplicationPlugins" "%ProgramData%\Autodesk\ApplicationPlugins") do (
+  for %%B in ("MemoPRO.bundle" "MEMO_SISTEMA.bundle") do if exist "%%~D\%%~B" set "HAY=1"
 )
-if exist "%APPDATA%\MemoPRO" (
-  rmdir /s /q "%APPDATA%\MemoPRO" && echo Eliminado: %APPDATA%\MemoPRO
+if not defined HAY goto fin
+net session >nul 2>&1
+if %errorlevel%==0 goto sistema
+echo Pidiendo permisos de administrador para borrar la copia de Program Files...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Start-Process -FilePath '%~f0' -ArgumentList '/sistema' -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
+if not errorlevel 1 exit /b 0
+echo No se dieron permisos de administrador: la copia de Program Files sigue instalada.
+goto fin
+:sistema
+for %%D in ("%ProgramFiles%\Autodesk\ApplicationPlugins" "%ProgramData%\Autodesk\ApplicationPlugins") do (
+  for %%B in ("MemoPRO.bundle" "MEMO_SISTEMA.bundle") do call :borrar "%%~D\%%~B"
 )
+:fin
 echo Listo. Su configuracion ^(MEMO_CONFIG^) queda guardada por si vuelve a instalar.
 pause
+exit /b 0
+
+rem --- Borra una carpeta (tambien si tiene archivos de solo lectura) e informa
+:borrar
+if not exist "%~1" exit /b 0
+attrib -r -s -h "%~1\*" /s /d >nul 2>&1
+rmdir /s /q "%~1" 2>nul
+if exist "%~1" (
+  echo   NO se pudo borrar: %~1
+  set "QUEDAN=1"
+) else (
+  echo   Eliminado: %~1
+)
+exit /b 0

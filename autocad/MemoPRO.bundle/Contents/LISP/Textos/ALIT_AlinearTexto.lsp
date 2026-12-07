@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.1 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.2 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Textos/Alinear Texto ( ALIT ).lsp
 
 ;;

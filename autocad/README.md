@@ -19,6 +19,8 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
    - Escribe `MEMO_QUITAR_ANTERIOR`.
    - Quita los LISP viejos del *Conjunto de inicio* de `APPLOAD`.
 6. **Si los comandos o el menú no cargan:** escribe `APPLOAD` y carga `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp`. Revisa la instalación, la repara y muestra un diagnóstico; si aun así no funciona, presiona F2 y envía una captura de ese texto.
+7. **Si al abrir dice *ATENCIÓN, hay copias anteriores de MemoPRO instaladas*** (o vuelve a salir *MEMO SISTEMA 2.5.2*): cierra AutoCAD y borra las carpetas que indica. La de tu perfil se abre con **Win + R** → `%APPDATA%\Autodesk\ApplicationPlugins`.
+8. **Si AutoCAD se queda en el logo al abrir:** suele ser una copia vieja puesta a mano dentro de la carpeta de AutoCAD. Ciérralo desde el Administrador de tareas y ejecuta de nuevo `INSTALAR.bat`: al final dice qué carpetas sacar de ahí (muévelas en lugar de borrarlas si guardaste ahí LISP tuyos).
 
 **ZWCAD** (sólo la primera vez)
 
@@ -28,6 +30,15 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 **En ambos:** en un dibujo nuevo ejecuta `MEMO_VERIFICAR`: debe decir *Todo correcto*.
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
+
+## Novedades 3.2.2
+
+* **Copias viejas** (en AutoCAD 2026, una copia vieja dentro de la carpeta de AutoCAD lo dejaba detenido en el logo, y la de `MEMO_SISTEMA.bundle` en el perfil del usuario volvía a cargarse en cada inicio):
+  * `INSTALAR.bat` borra las copias del perfil del usuario **antes** de pedir permiso de administrador; la ventana de administrador puede ser de otra cuenta y no las veía. También borra carpetas con archivos de solo lectura.
+  * Al final avisa de las copias viejas puestas a mano dentro de la carpeta de AutoCAD (`Support`). No las borra, porque ahí puede haber LISP del usuario.
+  * `DESINSTALAR.bat` funciona igual y sólo pide permiso de administrador si hay algo que borrar en Program Files.
+  * Al abrir AutoCAD, si hay una copia de una versión anterior, MemoPRO dice qué carpeta borrar. Ya no avisa de la copia de `%APPDATA%\MemoPRO`, que es de la misma versión.
+  * `MemoPRO.mnl` carga el `MEMO_Cargador.lsp` que está junto a su menú, de la misma versión, aunque en las rutas de soporte haya uno viejo.
 
 ## Novedades 3.2.1
 
