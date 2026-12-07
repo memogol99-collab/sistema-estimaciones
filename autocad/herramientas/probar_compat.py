@@ -222,10 +222,131 @@ def mnl():
     ver("sin menú ni rutas: no truena", c, [])
 
 
+def menu():
+    """memo:menu-autocad y memo:menu-zwcad con ActiveX y comandos simulados.
+    Desde APPLOAD (otro comando activo) no deben usar (command) ni preguntar;
+    desde la línea de comandos, sí (CUILOAD/MENULOAD de respaldo)."""
+    from minilisp import Sym
+    print("MEMO_MENU (minilisp, AutoCAD y ZWCAD simulados):")
+    texto = open(os.path.join(CONT, "MEMO_Cargador.lsp"), encoding="cp1252").read()
+    nombres = {"MEMO:LINEA-LIBRE", "MEMO:MENU-AUTOCAD", "MEMO:MENU-ZWCAD"}
+
+    def defuns(formas):
+        for f in formas:
+            if isinstance(f, list) and f:
+                if f[0] == "DEFUN" and f[1] in nombres:
+                    yield f
+                else:
+                    yield from defuns(f)
+
+    def correr(zw=False, cargado=False, activex=True, cmdload=True, apploading=False, atascado=False):
+        L = Lisp()
+        g = "MEMOPRO_ZW" if zw else "MEMOPRO"
+        grupos = {g} if cargado else set()
+        r = {"command": [], "getkword": 0, "menu_activex": 0, "barra": [], "vla_load": [], "texto": []}
+        L.glob[Sym("MEMO:RAIZ")] = "C:/B/Contents"
+        L.glob[Sym("*SYSVAR-CMDACTIVE*")] = 1 if apploading else 0
+        L.glob[Sym("*SYSVAR-FILEDIA*")] = 1
+        L.glob[Sym(":VLAX-FALSE")] = Sym(":VLAX-FALSE")
+
+        def vla_load(_grupos, archivo):
+            r["vla_load"].append(archivo)
+            if not activex:
+                raise RuntimeError("no se pudo cargar")
+            grupos.add(g)
+
+        def command(*a):
+            r["command"].append(a)
+            if a and a[0] in ("_.CUILOAD", "_.MENULOAD"):
+                if cmdload:
+                    grupos.add(g)
+                if atascado:
+                    L.glob[Sym("*SYSVAR-CMDACTIVE*")] = 1
+
+        def item(col, nombre):
+            if col == "GRUPOS" and nombre.upper() == g and g in grupos:
+                return "GRUPO"
+            if col == "MENUS" and nombre.upper() == "MEMOPRO":
+                return "POP"
+            raise RuntimeError("no existe")
+
+        def getkword(_msg):
+            r["getkword"] += 1
+
+        def princ(*a):
+            if a and isinstance(a[0], str):
+                r["texto"].append(a[0])
+            return a[0] if a else None
+
+        B = L.builtins
+        B[Sym("MENUGROUP")] = lambda n: n if n.upper() in grupos else None
+        B[Sym("FINDFILE")] = lambda ruta: ruta
+        B[Sym("VLAX-GET-ACAD-OBJECT")] = lambda: "ACAD"
+        B[Sym("VLA-GET-MENUGROUPS")] = lambda _a: "GRUPOS"
+        B[Sym("VLA-LOAD")] = vla_load
+        B[Sym("VLA-ITEM")] = item
+        B[Sym("VLA-GET-MENUS")] = lambda _g: "MENUS"
+        B[Sym("VLA-GET-ONMENUBAR")] = lambda _m: Sym(":VLAX-FALSE")
+        B[Sym("VLA-GET-MENUBAR")] = lambda _a: "BARRA"
+        B[Sym("VLA-GET-COUNT")] = lambda _x: 0
+        B[Sym("VLA-INSERTINMENUBAR")] = lambda m, _i: r["barra"].append(m)
+        B[Sym("COMMAND")] = command
+        B[Sym("INITGET")] = lambda *a: None
+        B[Sym("GETKWORD")] = getkword
+        B[Sym("PRINC")] = princ
+        B[Sym("MEMO:MENU-ACTIVEX")] = lambda: r.__setitem__("menu_activex", r["menu_activex"] + 1)
+        B[Sym("MEMO:MENU-EN-BARRA")] = lambda grupo: r["barra"].append(grupo)
+        n = 0
+        for f in defuns(L.leer(texto)):
+            L.ev(f)
+            n += 1
+        assert n == len(nombres), "faltan funciones del menú en el cargador"
+        L.ev(L.leer("(memo:menu-zwcad)" if zw else "(memo:menu-autocad)")[0])
+        r["texto"] = "".join(r["texto"])
+        r["cargado"] = g in grupos
+        r["menubar"] = L.glob.get(Sym("*SYSVAR-MENUBAR*"))
+        return r
+
+    # AutoCAD
+    r = correr(cargado=True, apploading=True)
+    ver("AutoCAD, APPLOAD, menú ya cargado: sin command ni preguntas",
+        (r["command"], r["getkword"], r["barra"], r["menubar"]), ([], 0, ["POP"], 1))
+    r = correr(apploading=True)
+    ver("AutoCAD, APPLOAD, menú sin cargar: lo carga con ActiveX",
+        (r["vla_load"], r["command"], r["cargado"], r["getkword"]),
+        ([r"C:\B\Contents\MemoPRO.cuix"], [], True, 0))
+    r = correr(apploading=True, activex=False)
+    ver("AutoCAD, APPLOAD, ActiveX falla: sin command, pide escribir MEMO_MENU",
+        (r["command"], r["menu_activex"], r["cargado"], "MEMO_MENU" in r["texto"]), ([], 0, False, True))
+    r = correr(activex=False)
+    ver("AutoCAD, línea de comandos, ActiveX falla: CUILOAD, pregunta y cinta",
+        ([c[0] for c in r["command"]], r["cargado"], r["getkword"]), (["_.CUILOAD", "_.RIBBON"], True, 1))
+    r = correr(activex=False, cmdload=False)
+    ver("AutoCAD, línea de comandos, no carga: menú ActiveX de respaldo",
+        (r["menu_activex"], r["cargado"]), (1, False))
+    r = correr(cargado=True)
+    ver("AutoCAD, línea de comandos, ya cargado: pregunta y cinta",
+        (r["command"], r["getkword"]), ([("_.RIBBON",)], 1))
+    # ZWCAD
+    r = correr(zw=True, apploading=True)
+    ver("ZWCAD, APPLOAD: carga con ActiveX, sin command",
+        (r["command"], r["cargado"], r["barra"]), ([], True, ["MemoPRO_ZW"]))
+    r = correr(zw=True, apploading=True, activex=False)
+    ver("ZWCAD, APPLOAD, ActiveX falla: sin command, pide escribir MEMO_MENU",
+        (r["command"], r["menu_activex"], "MEMO_MENU" in r["texto"]), ([], 0, True))
+    r = correr(zw=True, activex=False)
+    ver("ZWCAD, línea de comandos, ActiveX falla: MENULOAD",
+        ([c[0] for c in r["command"]], r["cargado"]), (["_.MENULOAD"], True))
+    r = correr(zw=True, activex=False, atascado=True)
+    ver("ZWCAD, MENULOAD se queda esperando: termina (máx. 4 Enter)",
+        (r["command"].count(("",)), r["cargado"]), (4, True))
+
+
 def main():
     reglas()
     biblioteca()
     mnl()
+    menu()
     bundle()
     print("\n%s" % ("TODO BIEN" if not fallos else "%d FALLO(S)" % fallos))
     sys.exit(1 if fallos else 0)

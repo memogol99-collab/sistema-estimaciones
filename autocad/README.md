@@ -36,6 +36,8 @@ Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva
   * `INSTALAR.bat` y `DESINSTALAR.bat` esperan a que AutoCAD y ZWCAD estén cerrados.
   * `MemoPRO.mnl` (se carga con el menú) busca los comandos junto al archivo del menú, aunque la carpeta no esté en las rutas de soporte.
   * `MemoPRO_Instalar.lsp` también sirve en AutoCAD para reparar: muestra qué copias hay, desde dónde se cargó el menú, `SECURELOAD` y `APPAUTOLOAD`, agrega las carpetas de MemoPRO a las de confianza y carga los comandos y el menú.
+* `MEMO_MENU` ya no pregunta ni usa `(command ...)` si hay otro comando activo (por ejemplo, la ventana de `APPLOAD` al cargar `MemoPRO_Instalar.lsp`): carga el menú con ActiveX y pone el menú MemoPRO en la barra de menús clásica.
+* La etiqueta *Áreas (MAREA)* ya no sale repetida en los menús (*Áreas (MAREA) (MAREA)*).
 * El generador se detiene si una ruta en un LISP lleva una barra invertida sin duplicar (`"\MEMO"` en lugar de `"\\MEMO"`).
 
 ## Novedades 3.2

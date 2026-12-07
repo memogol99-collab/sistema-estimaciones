@@ -831,11 +831,17 @@ CARGADOR = r""";;; =============================================================
            (vla-InsertInMenuBar m (vla-get-Count (vla-get-MenuBar acad))))))
     nil))
 
+;;; ¿Se puede usar (command) y preguntar? No mientras hay otro comando
+;;; activo: por ejemplo, cuando MemoPRO_Instalar.lsp se carga con APPLOAD
+;;; y su ventana sigue abierta. Entonces el menú se carga sólo con ActiveX.
+(defun memo:linea-libre () (= 0 (getvar "CMDACTIVE")))
+
 ;;; ZWCAD: menú clásico MemoPRO_ZWCAD.mnu (menú desplegable y barras de
 ;;; herramientas con iconos). Con el menú se carga MemoPRO_ZWCAD.mnl, que
 ;;; carga este sistema en cada dibujo.
-(defun memo:menu-zwcad (/ mnu old)
-  (setq mnu (vl-string-translate "/" "\\" (strcat memo:raiz "/@MENUZW@.mnu")))
+(defun memo:menu-zwcad (/ mnu old libre n)
+  (setq mnu (vl-string-translate "/" "\\" (strcat memo:raiz "/@MENUZW@.mnu"))
+        libre (memo:linea-libre))
   (princ "\n=== MEMO_MENU (ZWCAD) ===")
   (cond
     ((menugroup "@GRUPOZW@")
@@ -844,19 +850,24 @@ CARGADOR = r""";;; =============================================================
      (princ (strcat "\nNo se encuentra " mnu ". Vuelva a ejecutar INSTALAR.bat.")))
     (T
      (princ (strcat "\nCargando " mnu " ..."))
-     (vl-catch-all-apply 'vla-Load (list (vla-get-MenuGroups (vlax-get-acad-object)) mnu))
-     (if (not (menugroup "@GRUPOZW@"))
+     (vl-catch-all-apply
+       '(lambda () (vla-Load (vla-get-MenuGroups (vlax-get-acad-object)) mnu) T)
+       nil)
+     (if (and libre (not (menugroup "@GRUPOZW@")))
        (progn
-         (setq old (getvar "FILEDIA"))
+         (setq old (getvar "FILEDIA") n 0)
          (setvar "FILEDIA" 0)
          (command "_.MENULOAD" mnu)
-         (while (> (getvar "CMDACTIVE") 0) (command ""))
+         (while (and (> (getvar "CMDACTIVE") 0) (< (setq n (1+ n)) 5)) (command ""))
          (setvar "FILEDIA" old)))
-     (if (menugroup "@GRUPOZW@")
-       (princ "\nMenú cargado.")
-       (progn
-         (princ "\n*** ZWCAD no pudo cargar el menú. Se crea el menú desplegable MemoPRO con ActiveX. ***")
-         (memo:menu-activex)))))
+     (cond
+       ((menugroup "@GRUPOZW@")
+        (princ "\nMenú cargado."))
+       ((not libre)
+        (princ "\nPara cargar el menú: cierre esta ventana (APPLOAD) y escriba MEMO_MENU."))
+       (T
+        (princ "\n*** ZWCAD no pudo cargar el menú. Se crea el menú desplegable MemoPRO con ActiveX. ***")
+        (memo:menu-activex)))))
   (if (menugroup "@GRUPOZW@")
     (progn
       (memo:menu-en-barra "@GRUPOZW@")
@@ -872,8 +883,9 @@ CARGADOR = r""";;; =============================================================
   (if memo:*zw* (memo:menu-zwcad) (memo:menu-autocad))
   (princ))
 
-(defun memo:menu-autocad (/ cuix old)
-  (setq cuix (strcat memo:raiz "/@MENU@.cuix"))
+(defun memo:menu-autocad (/ cuix old libre)
+  (setq cuix (vl-string-translate "/" "\\" (strcat memo:raiz "/@MENU@.cuix"))
+        libre (memo:linea-libre))
   (princ "\n=== MEMO_MENU ===")
   (if (not (menugroup "@MENU@"))
     (progn
@@ -881,24 +893,48 @@ CARGADOR = r""";;; =============================================================
       (if (not (findfile cuix))
         (princ "\nNO se encuentra el archivo del menú. Reinstale con INSTALAR.bat.")
         (progn
-          (setq old (getvar "FILEDIA"))
-          (setvar "FILEDIA" 0)
-          ;; command no se puede usar con apply/vl-catch-all-apply: se llama directo
-          (command "_.CUILOAD" (vl-string-translate "/" "\\" cuix))
-          (setvar "FILEDIA" old)
-          (if (menugroup "@MENU@")
-            (princ "\nMenú cargado correctamente.")
+          ;; primero con ActiveX (funciona también dentro de otro comando)
+          (vl-catch-all-apply
+            '(lambda () (vla-Load (vla-get-MenuGroups (vlax-get-acad-object)) cuix) T)
+            nil)
+          (if (and libre (not (menugroup "@MENU@")))
             (progn
-              (princ "\n*** AutoCAD NO pudo cargar el archivo del menú. ***")
-              (princ "\nCopie el mensaje de error que aparece arriba y envíelo.")
-              (princ "\nMientras tanto se crea el menú desplegable MEMO en la barra de menús:")
-              (memo:menu-activex)))))))
+              (setq old (getvar "FILEDIA"))
+              (setvar "FILEDIA" 0)
+              ;; command no se puede usar con apply/vl-catch-all-apply: se llama directo
+              (command "_.CUILOAD" cuix)
+              (setvar "FILEDIA" old)))
+          (cond
+            ((menugroup "@MENU@")
+             (princ "\nMenú cargado correctamente."))
+            ((not libre)
+             (princ "\nPara cargar el menú: cierre esta ventana (APPLOAD) y escriba MEMO_MENU."))
+            (T
+             (princ "\n*** AutoCAD NO pudo cargar el archivo del menú. ***")
+             (princ "\nCopie el mensaje de error que aparece arriba y envíelo.")
+             (princ "\nMientras tanto se crea el menú desplegable MEMO en la barra de menús:")
+             (memo:menu-activex)))))))
   (if (menugroup "@MENU@")
     (progn
-      (initget "Si No")
-      (if (/= (getkword "\n¿Mostrar también la barra de menús clásica con el menú MEMO? [Si/No] <Si>: ") "No")
-        (vl-catch-all-apply 'setvar '("MENUBAR" 1)))
-      (command "_.RIBBON")
+      ;; el menú desplegable @MENU@ en la barra de menús clásica (sólo ése:
+      ;; los demás menús del CUIX son sus submenús)
+      (vl-catch-all-apply
+        '(lambda (/ acad m)
+           (setq acad (vlax-get-acad-object)
+                 m (vla-Item (vla-get-Menus (vla-Item (vla-get-MenuGroups acad) "@MENU@")) "@MENU@"))
+           (if (= (vla-get-OnMenuBar m) :vlax-false)
+             (vla-InsertInMenuBar m (vla-get-Count (vla-get-MenuBar acad))))
+           T)
+        nil)
+      (if libre
+        (progn
+          (initget "Si No")
+          (if (/= (getkword "\n¿Mostrar también la barra de menús clásica con el menú MEMO? [Si/No] <Si>: ") "No")
+            (vl-catch-all-apply 'setvar '("MENUBAR" 1)))
+          (command "_.RIBBON"))
+        (progn
+          (vl-catch-all-apply 'setvar '("MENUBAR" 1))
+          (princ "\nSe activó la barra de menús clásica (para quitarla: MENUBAR y 0).")))
       (princ "\nMenú MemoPRO cargado. Arriba, en la barra de menús, debe verse el menú MemoPRO.")
       (princ "\nSi las fichas MEMO no aparecen en la cinta:")
       (princ "\n  1. Clic derecho sobre la cinta > Mostrar fichas > marque MEMO Estimaciones, MEMO Topografía y MEMO Dibujo.")
@@ -1224,7 +1260,7 @@ def construir_cargador(mapa):
         for panel, items in paneles:
             cmds = [c for it in items for c in (it if isinstance(it, list) else [it])]
             menudef.append("  (%s %s)" % (lisp_str(panel), " ".join(
-                "(%s %s %s)" % (lisp_str("%s (%s)" % (cat.COMANDOS[c][0], c)), lisp_str(c), lisp_str(cat.COMANDOS[c][1]))
+                "(%s %s %s)" % (lisp_str(con_comando(cat.COMANDOS[c][0], c)), lisp_str(c), lisp_str(cat.COMANDOS[c][1]))
                 for c in cmds)))
     texto = (CARGADOR.replace("@VERSION@", VERSION).replace("@MENUDEF@", "\n".join(menudef)).replace("@NARCH@", str(len(mapa)))
              .replace("@CFG@", "\n".join(cfg)).replace("@AUTOLOADS@", "\n".join(autoloads))
@@ -1285,6 +1321,12 @@ def texto_mnl(archivo, ext, programa, grupo):
 # ---------------------------------------------------------------------------
 # 2b. Menú clásico para ZWCAD (MNU + MNL)
 # ---------------------------------------------------------------------------
+def con_comando(et, c):
+    """'Etiqueta (CMD)' para menús, sin repetir el comando si la etiqueta
+    ya lo trae (por ejemplo 'Áreas (MAREA)')."""
+    return et if et.rstrip().endswith("(%s)" % c) else "%s (%s)" % (et, c)
+
+
 def _mnu_texto(t):
     """Etiqueta segura dentro de [ ] en un MNU."""
     return t.replace("[", "(").replace("]", ")").replace("&", "y").replace('"', "'")
@@ -1320,7 +1362,7 @@ def construir_mnu_zwcad(dueño):
                 if ident in usados:
                     ident = "%s_%d%d" % (ident, ti, pi)
                 usados.add(ident)
-                t.append("%s [%s%s (%s)]^C^C%s;" % (ident, cierre, _mnu_texto(cat.COMANDOS[c][0]), c, c))
+                t.append("%s [%s%s]^C^C%s;" % (ident, cierre, _mnu_texto(con_comando(cat.COMANDOS[c][0], c)), c))
                 ayudas.append((ident, cat.COMANDOS[c][1]))
     t += ["", "***TOOLBARS"]
 
@@ -1332,8 +1374,8 @@ def construir_mnu_zwcad(dueño):
                 t.append("            [--]")
                 continue
             ib = _mnu_id(ident.replace("TB_", "TBB_"), c)
-            t.append('%s [_Button("%s (%s)", "%s", "%s")]^C^C%s;' % (
-                ib, _mnu_texto(cat.COMANDOS[c][0]), c, nombre_icono(c, 16), nombre_icono(c, 32), c))
+            t.append('%s [_Button("%s", "%s", "%s")]^C^C%s;' % (
+                ib, _mnu_texto(con_comando(cat.COMANDOS[c][0], c)), nombre_icono(c, 16), nombre_icono(c, 32), c))
             ayudas.append((ib, cat.COMANDOS[c][1]))
 
     barra("MemoPRO", "TB_MEMOPRO", "_Show", 120, ["MEMOPRO", "MEMO_AYUDA", "MEMO_CONFIG", "MEMO_INFO"])
@@ -1422,7 +1464,7 @@ def construir_cuix(dueño):
         mg.append('      <Macro type="Any">')
         mg.append('        <Revision MajorVersion="16" MinorVersion="2" UserVersion="1" />')
         mg.append("        " + REV)
-        mg.append('        <Name xlate="true" UID="%s">%s (%s)</Name>' % (uid("XLS", "n" + c), escape(et), escape(c)))
+        mg.append('        <Name xlate="true" UID="%s">%s</Name>' % (uid("XLS", "n" + c), escape(con_comando(et, c))))
         mg.append("        <Command>^C^C%s</Command>" % escape(c))
         mg.append('        <HelpString xlate="true" UID="%s">%s</HelpString>' % (uid("XLS", "h" + c), escape(desc)))
         mg.append('        <SmallImage Name=%s />' % quoteattr(nombre_icono(c, 16)))
@@ -1497,7 +1539,8 @@ def construir_cuix(dueño):
     pm.append('  <PopMenu hasDiesel="false" UID="%s">' % raiz)
     pm.append("    " + REV)
     pm.append("    <Alias>POP901</Alias>")
-    pm.append('    <Name xlate="true" UID="%s">MemoPRO</Name>' % uid("XLS", "raiz"))
+    # mismo nombre que el grupo: memo:menu-autocad lo busca así
+    pm.append('    <Name xlate="true" UID="%s">%s</Name>' % (uid("XLS", "raiz"), MENU))
     for tab, panel, _cs in subs:
         pm.append('    <PopMenuRef pUID="%s" UID="%s">' % (uid("PMU", tab + panel), uid("PMRU", tab + panel)))
         pm.append("      " + REV)
@@ -1511,7 +1554,7 @@ def construir_cuix(dueño):
             et = cat.COMANDOS[c][0]
             pm.append('    <PopMenuItem IsSeparator="false" hasDiesel="false" UID="%s">' % uid("PMIU", tab + panel + c))
             pm.append("      " + REV)
-            pm.append('      <NameRef UID="%s" xlate="true">%s (%s)</NameRef>' % (uid("XLS", "pmi" + tab + panel + c), escape(et), escape(c)))
+            pm.append('      <NameRef UID="%s" xlate="true">%s</NameRef>' % (uid("XLS", "pmi" + tab + panel + c), escape(con_comando(et, c))))
             pm.append("      <MenuItem>")
             pm.append('        <MacroRef MenuMacroID="%s" />' % uid("MMU", c))
             pm.append("      </MenuItem>")
@@ -1668,7 +1711,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z1 | Doble clic en `INSTALAR.bat` | Windows pide permiso de administrador (responde Sí). Dice *Instalado para AutoCAD en: C:\\Program Files\\...* y *Copia para ZWCAD en: ...\\AppData\\Roaming\\MemoPRO* | |
 | Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
 | Z2 | AutoCAD: abre un dibujo | *MemoPRO @VERSION@ listo en AutoCAD* y las fichas MemoPRO, como antes | |
-| Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo | |
+| Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú MemoPRO queda en la barra de menús | |
 | Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **MemoPRO** arriba y la barra de herramientas **MemoPRO**, y dice *listo en ZWCAD* | |
 | Z4 | ZWCAD: ciérralo, ábrelo y abre otro dibujo | El menú sigue y los comandos funcionan sin volver a usar APPLOAD | |
 | Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *MemoPRO_ZW* | Se pueden mostrar las barras *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*, con sus iconos | |

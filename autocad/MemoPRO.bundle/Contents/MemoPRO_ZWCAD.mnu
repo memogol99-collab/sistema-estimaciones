@@ -39,7 +39,7 @@ ID_ZP_CAS [Figuras con fórmula (CAS)]^C^CCAS;
 ID_ZP_AS [Área terreno-corte (AS)]^C^CAS;
 ID_ZP_R00 [<-Números 00.00 (R00)]^C^CR00;
 ID_ZW_T0P3 [->Áreas]
-ID_ZP_MAREA [Áreas (MAREA) (MAREA)]^C^CMAREA;
+ID_ZP_MAREA [Áreas (MAREA)]^C^CMAREA;
 ID_ZP_HA [Área a texto (HA)]^C^CHA;
 ID_ZP_AH [Hatches a texto (AH)]^C^CAH;
 ID_ZP_AC [Áreas contorno (AC)]^C^CAC;
@@ -171,7 +171,7 @@ TBB_MEMOPRO_0_EXR [_Button("Generador Excel (EXR)", "MEMO_EXR_16.bmp", "MEMO_EXR
 TBB_MEMOPRO_0_ELTN [_Button("Elevación T.N. (ELTN)", "MEMO_ELTN_16.bmp", "MEMO_ELTN_32.bmp")]^C^CELTN;
 TBB_MEMOPRO_0_CAS [_Button("Figuras con fórmula (CAS)", "MEMO_CAS_16.bmp", "MEMO_CAS_32.bmp")]^C^CCAS;
             [--]
-TBB_MEMOPRO_0_MAREA [_Button("Áreas (MAREA) (MAREA)", "MEMO_MAREA_16.bmp", "MEMO_MAREA_32.bmp")]^C^CMAREA;
+TBB_MEMOPRO_0_MAREA [_Button("Áreas (MAREA)", "MEMO_MAREA_16.bmp", "MEMO_MAREA_32.bmp")]^C^CMAREA;
 TBB_MEMOPRO_0_HA [_Button("Área a texto (HA)", "MEMO_HA_16.bmp", "MEMO_HA_32.bmp")]^C^CHA;
 TBB_MEMOPRO_0_AH [_Button("Hatches a texto (AH)", "MEMO_AH_16.bmp", "MEMO_AH_32.bmp")]^C^CAH;
 TBB_MEMOPRO_0_AC [_Button("Áreas contorno (AC)", "MEMO_AC_16.bmp", "MEMO_AC_32.bmp")]^C^CAC;

@@ -470,7 +470,7 @@
   ("Conceptos" ("Tabla Excel (MTABLA)" "MTABLA" "Tabla de conceptos desde el portapapeles: detecta el formato (5 col. Obras Públicas, 7 Asipona, 4 SSA) y llama a COP/ASI/CSSA.") ("Obras Públicas (COP)" "COP" "Tabla de conceptos de 5 columnas (No. | Código | Concepto | Unidad | Precio). Lee lo copiado en Excel (portapapeles).") ("Asipona (ASI)" "ASI" "Tabla de conceptos de 7 columnas (No. | Código | Descripción | Unidad | P.U. | Cantidad | Importe) con total. Lee el portapapeles.") ("SSA (CSSA)" "CSSA" "Tabla de conceptos formato SSA (No. | Concepto | Unidad | Cantidad) con recuadros. Lee el portapapeles.") ("Limpiar conceptos (LCO)" "LCO" "Borra TEXT y MTEXT de la capa CONCEPTOS.") ("Limpiar tabla (LIMPIARTABLA)" "LIMPIARTABLA" "Borra textos de las capas CONCEPTOS y ENCABEZADOS (tablas COP/ASI).") ("Limpiar SSA (LIMPIARCSSA)" "LIMPIARCSSA" "Borra los elementos creados por CSSA."))
   ("Bacheo" ("Flujo bacheo (MBACHEO)" "MBACHEO" "Bacheo paso a paso: Dibujar > Numerar > Cotar > Hatch > Exportar.") ("Rectángulo (RS)" "RS" "Dibuja rectángulos (baches) de cualquier medida, con cotas por fuera y hatch individual en capa Hatch_Bache.") ("Renumerar (BNUM)" "BNUM" "Renumera los rectángulos seleccionados por vecino más cercano.") ("Cotar baches (COTB)" "COTB" "Anota largo y ancho de cada rectángulo en la capa GEOMETRIA_RECTANGULOS.") ("Generador Excel (EXR)" "EXR" "Llena el formato Generador de Bacheo (Excel): No., largo y ancho en bloques de 5 columnas x 22; área, volumen y acumulados por fórmula.") ("Sombrear baches (HR)" "HR" "Sin preguntas: sombreado SÓLIDO al 70% de transparencia en todos los baches (reemplaza los anteriores).") ("Borrar textos (BTR)" "BTR" "Borra los textos que quedan dentro de los rectángulos seleccionados.") ("Re-hatch (RSHATCH)" "RSHATCH" "Vuelve a aplicar el hatch a polilíneas existentes.") ("Cotas 2 dec. (RSC)" "RSC" "Crea cotas con 2 decimales (estilo de RS).") ("Estilo cota (AEC)" "AEC" "Actualiza el estilo de cota usado por RS.") ("Redondear cotas (RC2)" "RC2" "Redondea cotas existentes a 2 decimales.") ("Config. RS (RS-CONFIG)" "RS-CONFIG" "Configura patrón, escala, ángulo, color y capa del hatch de RS.") ("Ver lista (VERLISTA)" "VERLISTA" "Muestra la lista de rectángulos en memoria.") ("Asignar XDATA (AXD)" "AXD" "Asigna XDATA (número, largo, ancho) a rectángulos existentes.") ("Exportar CSV (EXRCSV)" "EXRCSV" "Exportación anterior a CSV: número, largo, ancho, área, volumen y acumulado."))
   ("Secciones" ("Elevación T.N. (ELTN)" "ELTN" "Coloca elevaciones de terreno natural en secciones (escala vertical 1:1000 o 1:100).") ("Figuras con fórmula (CAS)" "CAS" "Generador: triángulos, trapecios, rectángulos, círculos con su fórmula y el área total.") ("Área terreno-corte (AS)" "AS" "Área entre la línea de terreno y la de corte, con su fórmula por trapecios.") ("Números 00.00 (R00)" "R00" "Cambia números de los textos por 00.00 (conserva 'M2')."))
-  ("Áreas" ("Áreas (MAREA) (MAREA)" "MAREA" "Cuadro de diálogo de áreas: elige la herramienta y cómo escribir el área.") ("Área a texto (HA)" "HA" "Hatch o área cerrada -> su texto, uno tras otro (Enter = terminar). Formato según MAREA.") ("Hatches a texto (AH)" "AH" "Hatches seleccionados -> su texto del mismo tipo (motor de EA, por recuadro de sección).") ("Áreas contorno (AC)" "AC" "Tocar dentro de los contornos y sumar por tipo (AC=, ACA=, AB=, ASR=, AT=); respeta tus capas.") ("Exportar áreas (EA)" "EA" "Secciones: etiquetar por capa y exportar a Excel con hoja RESUMEN (cuadro de diálogo).") ("Sólo exportar (HAEA-EXPORT)" "HAEA-EXPORT" "Sólo exporta las áreas a Excel/CSV."))
+  ("Áreas" ("Áreas (MAREA)" "MAREA" "Cuadro de diálogo de áreas: elige la herramienta y cómo escribir el área.") ("Área a texto (HA)" "HA" "Hatch o área cerrada -> su texto, uno tras otro (Enter = terminar). Formato según MAREA.") ("Hatches a texto (AH)" "AH" "Hatches seleccionados -> su texto del mismo tipo (motor de EA, por recuadro de sección).") ("Áreas contorno (AC)" "AC" "Tocar dentro de los contornos y sumar por tipo (AC=, ACA=, AB=, ASR=, AT=); respeta tus capas.") ("Exportar áreas (EA)" "EA" "Secciones: etiquetar por capa y exportar a Excel con hoja RESUMEN (cuadro de diálogo).") ("Sólo exportar (HAEA-EXPORT)" "HAEA-EXPORT" "Sólo exporta las áreas a Excel/CSV."))
   ("Imagen" ("CAD a JPG (IJPG)" "IJPG" "Exporta el área seleccionada a imagen JPG/PNG con recorte exacto.") ("CAD a EMF (IJPG-EMF)" "IJPG-EMF" "Exporta el área seleccionada a EMF vectorial sin bordes.") ("Trazador JPG (IJPG-PC3)" "IJPG-PC3" "Configura el trazador PC3 para JPG/PNG."))
   ("Puntos" ("Importar puntos (ICE)" "ICE" "Importa puntos desde TXT/CSV/XYZ con capas y etiquetas.") ("Puntos a capas (PCC)" "PCC" "Clasifica puntos y textos de CivilCAD en capas.") ("Malla de puntos (MALLA-PUNTOS)" "MALLA-PUNTOS" "Genera malla de puntos interpolando entre curvas de nivel, con coloreo y etiquetas.") ("Unir puntos (UPP)" "UPP" "Une puntos con una polilínea.") ("Unir puntos (osnap) (UPPA)" "UPPA" "UPP con referencia a objetos automática (nodo, punto medio, intersección).") ("Punto en texto (PIT)" "PIT" "Convierte '-18 36' en '-18.36' y crea puntos en el punto de inserción.") ("Exportar puntos (EXPORTAR-PUNTOS)" "EXPORTAR-PUNTOS" "Exporta puntos a CSV.") ("Coord. polígono (X-Y)" "X-Y" "Exporta las coordenadas X Y de una polilínea a TXT.") ("Color por Z (CPEC)" "CPEC" "Colorea puntos AutoCAD según su elevación."))
   ("Curvas de nivel" ("Color curvas (CCN)" "CCN" "Colorea curvas de nivel existentes por intervalos (no modifica geometría).") ("Elevar curvas (ECN)" "ECN" "Asigna elevación a curvas de nivel y las etiqueta (menú principal).") ("Propagar (ECN-P)" "ECN-P" "ECN: propagación de elevación por clic.") ("Manual (ECN-M)" "ECN-M" "ECN: método manual.") ("Etiquetas auto (ECN-ETIQ)" "ECN-ETIQ" "ECN: etiquetas automáticas con intervalo.") ("Etiqueta manual (ECN-ETIQM)" "ECN-ETIQM" "ECN: etiqueta manual con intervalo.") ("Recolorear (ECN-RECOLOR)" "ECN-RECOLOR" "ECN: colorear por elevación.") ("Duplicados (ECN-DUPLICADOS)" "ECN-DUPLICADOS" "ECN: limpia etiquetas duplicadas.") ("Config. ECN (ECN-CONFIG)" "ECN-CONFIG" "ECN: configurar parámetros.") ("Deshacer ECN (ECN-DESHACER)" "ECN-DESHACER" "ECN: deshace el último coloreo.") ("Listar (ECN-LISTA)" "ECN-LISTA" "ECN: lista curvas por capa/elevación."))
@@ -521,11 +521,17 @@
            (vla-InsertInMenuBar m (vla-get-Count (vla-get-MenuBar acad))))))
     nil))
 
+;;; ¿Se puede usar (command) y preguntar? No mientras hay otro comando
+;;; activo: por ejemplo, cuando MemoPRO_Instalar.lsp se carga con APPLOAD
+;;; y su ventana sigue abierta. Entonces el menú se carga sólo con ActiveX.
+(defun memo:linea-libre () (= 0 (getvar "CMDACTIVE")))
+
 ;;; ZWCAD: menú clásico MemoPRO_ZWCAD.mnu (menú desplegable y barras de
 ;;; herramientas con iconos). Con el menú se carga MemoPRO_ZWCAD.mnl, que
 ;;; carga este sistema en cada dibujo.
-(defun memo:menu-zwcad (/ mnu old)
-  (setq mnu (vl-string-translate "/" "\\" (strcat memo:raiz "/MemoPRO_ZWCAD.mnu")))
+(defun memo:menu-zwcad (/ mnu old libre n)
+  (setq mnu (vl-string-translate "/" "\\" (strcat memo:raiz "/MemoPRO_ZWCAD.mnu"))
+        libre (memo:linea-libre))
   (princ "\n=== MEMO_MENU (ZWCAD) ===")
   (cond
     ((menugroup "MemoPRO_ZW")
@@ -534,19 +540,24 @@
      (princ (strcat "\nNo se encuentra " mnu ". Vuelva a ejecutar INSTALAR.bat.")))
     (T
      (princ (strcat "\nCargando " mnu " ..."))
-     (vl-catch-all-apply 'vla-Load (list (vla-get-MenuGroups (vlax-get-acad-object)) mnu))
-     (if (not (menugroup "MemoPRO_ZW"))
+     (vl-catch-all-apply
+       '(lambda () (vla-Load (vla-get-MenuGroups (vlax-get-acad-object)) mnu) T)
+       nil)
+     (if (and libre (not (menugroup "MemoPRO_ZW")))
        (progn
-         (setq old (getvar "FILEDIA"))
+         (setq old (getvar "FILEDIA") n 0)
          (setvar "FILEDIA" 0)
          (command "_.MENULOAD" mnu)
-         (while (> (getvar "CMDACTIVE") 0) (command ""))
+         (while (and (> (getvar "CMDACTIVE") 0) (< (setq n (1+ n)) 5)) (command ""))
          (setvar "FILEDIA" old)))
-     (if (menugroup "MemoPRO_ZW")
-       (princ "\nMenú cargado.")
-       (progn
-         (princ "\n*** ZWCAD no pudo cargar el menú. Se crea el menú desplegable MemoPRO con ActiveX. ***")
-         (memo:menu-activex)))))
+     (cond
+       ((menugroup "MemoPRO_ZW")
+        (princ "\nMenú cargado."))
+       ((not libre)
+        (princ "\nPara cargar el menú: cierre esta ventana (APPLOAD) y escriba MEMO_MENU."))
+       (T
+        (princ "\n*** ZWCAD no pudo cargar el menú. Se crea el menú desplegable MemoPRO con ActiveX. ***")
+        (memo:menu-activex)))))
   (if (menugroup "MemoPRO_ZW")
     (progn
       (memo:menu-en-barra "MemoPRO_ZW")
@@ -562,8 +573,9 @@
   (if memo:*zw* (memo:menu-zwcad) (memo:menu-autocad))
   (princ))
 
-(defun memo:menu-autocad (/ cuix old)
-  (setq cuix (strcat memo:raiz "/MemoPRO.cuix"))
+(defun memo:menu-autocad (/ cuix old libre)
+  (setq cuix (vl-string-translate "/" "\\" (strcat memo:raiz "/MemoPRO.cuix"))
+        libre (memo:linea-libre))
   (princ "\n=== MEMO_MENU ===")
   (if (not (menugroup "MemoPRO"))
     (progn
@@ -571,24 +583,48 @@
       (if (not (findfile cuix))
         (princ "\nNO se encuentra el archivo del menú. Reinstale con INSTALAR.bat.")
         (progn
-          (setq old (getvar "FILEDIA"))
-          (setvar "FILEDIA" 0)
-          ;; command no se puede usar con apply/vl-catch-all-apply: se llama directo
-          (command "_.CUILOAD" (vl-string-translate "/" "\\" cuix))
-          (setvar "FILEDIA" old)
-          (if (menugroup "MemoPRO")
-            (princ "\nMenú cargado correctamente.")
+          ;; primero con ActiveX (funciona también dentro de otro comando)
+          (vl-catch-all-apply
+            '(lambda () (vla-Load (vla-get-MenuGroups (vlax-get-acad-object)) cuix) T)
+            nil)
+          (if (and libre (not (menugroup "MemoPRO")))
             (progn
-              (princ "\n*** AutoCAD NO pudo cargar el archivo del menú. ***")
-              (princ "\nCopie el mensaje de error que aparece arriba y envíelo.")
-              (princ "\nMientras tanto se crea el menú desplegable MEMO en la barra de menús:")
-              (memo:menu-activex)))))))
+              (setq old (getvar "FILEDIA"))
+              (setvar "FILEDIA" 0)
+              ;; command no se puede usar con apply/vl-catch-all-apply: se llama directo
+              (command "_.CUILOAD" cuix)
+              (setvar "FILEDIA" old)))
+          (cond
+            ((menugroup "MemoPRO")
+             (princ "\nMenú cargado correctamente."))
+            ((not libre)
+             (princ "\nPara cargar el menú: cierre esta ventana (APPLOAD) y escriba MEMO_MENU."))
+            (T
+             (princ "\n*** AutoCAD NO pudo cargar el archivo del menú. ***")
+             (princ "\nCopie el mensaje de error que aparece arriba y envíelo.")
+             (princ "\nMientras tanto se crea el menú desplegable MEMO en la barra de menús:")
+             (memo:menu-activex)))))))
   (if (menugroup "MemoPRO")
     (progn
-      (initget "Si No")
-      (if (/= (getkword "\n¿Mostrar también la barra de menús clásica con el menú MEMO? [Si/No] <Si>: ") "No")
-        (vl-catch-all-apply 'setvar '("MENUBAR" 1)))
-      (command "_.RIBBON")
+      ;; el menú desplegable MemoPRO en la barra de menús clásica (sólo ése:
+      ;; los demás menús del CUIX son sus submenús)
+      (vl-catch-all-apply
+        '(lambda (/ acad m)
+           (setq acad (vlax-get-acad-object)
+                 m (vla-Item (vla-get-Menus (vla-Item (vla-get-MenuGroups acad) "MemoPRO")) "MemoPRO"))
+           (if (= (vla-get-OnMenuBar m) :vlax-false)
+             (vla-InsertInMenuBar m (vla-get-Count (vla-get-MenuBar acad))))
+           T)
+        nil)
+      (if libre
+        (progn
+          (initget "Si No")
+          (if (/= (getkword "\n¿Mostrar también la barra de menús clásica con el menú MEMO? [Si/No] <Si>: ") "No")
+            (vl-catch-all-apply 'setvar '("MENUBAR" 1)))
+          (command "_.RIBBON"))
+        (progn
+          (vl-catch-all-apply 'setvar '("MENUBAR" 1))
+          (princ "\nSe activó la barra de menús clásica (para quitarla: MENUBAR y 0).")))
       (princ "\nMenú MemoPRO cargado. Arriba, en la barra de menús, debe verse el menú MemoPRO.")
       (princ "\nSi las fichas MEMO no aparecen en la cinta:")
       (princ "\n  1. Clic derecho sobre la cinta > Mostrar fichas > marque MEMO Estimaciones, MEMO Topografía y MEMO Dibujo.")
