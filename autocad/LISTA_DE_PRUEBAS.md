@@ -1,4 +1,4 @@
-# Lista de pruebas - MemoPRO 3.2.0
+# Lista de pruebas - MemoPRO 3.2.1
 
 > Archivo generado por `herramientas/construir_bundle.py`, a partir de `catalogo.py`.
 > Imprime esta lista o cópiala a Excel y marca cada prueba.
@@ -6,7 +6,7 @@
 ## 0. Prueba automática (2 minutos, en cada programa)
 
 1. Abre un **dibujo nuevo** (con plantilla vacía) en AutoCAD o en ZWCAD.
-2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.0 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
+2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.1 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
@@ -18,8 +18,10 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
-| Z1 | `INSTALAR.bat` como administrador | Dice *Instalado para AutoCAD en ...* y *Copia para ZWCAD en: ...\AppData\Roaming\MemoPRO* | |
-| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.0 listo en AutoCAD* y las fichas MemoPRO, como antes | |
+| Z1 | Doble clic en `INSTALAR.bat` | Windows pide permiso de administrador (responde Sí). Dice *Instalado para AutoCAD en: C:\Program Files\...* y *Copia para ZWCAD en: ...\AppData\Roaming\MemoPRO* | |
+| Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
+| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.1 listo en AutoCAD* y las fichas MemoPRO, como antes | |
+| Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo | |
 | Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **MemoPRO** arriba y la barra de herramientas **MemoPRO**, y dice *listo en ZWCAD* | |
 | Z4 | ZWCAD: ciérralo, ábrelo y abre otro dibujo | El menú sigue y los comandos funcionan sin volver a usar APPLOAD | |
 | Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *MemoPRO_ZW* | Se pueden mostrar las barras *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*, con sus iconos | |

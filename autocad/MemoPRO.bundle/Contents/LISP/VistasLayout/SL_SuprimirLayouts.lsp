@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.0 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.1 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_VistasLayout/SuprimirLayouts ( SL ).lsp
 ;;; Parches aplicados: prefijo:sl
 

@@ -31,7 +31,7 @@ import catalogo as cat  # noqa: E402
 import iconos
 import compat  # noqa: E402
 
-VERSION = "3.2.0"
+VERSION = "3.2.1"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -623,6 +623,8 @@ CARGADOR = r""";;; =============================================================
     (if (setq pos (vl-string-search ";" txt))
       (setq dirs (cons (substr txt 1 pos) dirs) txt (substr txt (+ pos 2)))
       (setq dirs (cons txt dirs) txt "")))
+  ;; carpeta desde la que se cargó este archivo (MemoPRO.mnl o MemoPRO_Instalar.lsp)
+  (if (= (type memo:*dir-cargador*) 'STR) (setq dirs (cons memo:*dir-cargador* dirs)))
   (if memo:*zw*
     ;; ZWCAD: la copia que deja INSTALAR.bat en %APPDATA%\MemoPRO
     (if (getenv "APPDATA") (setq dirs (cons (strcat (getenv "APPDATA") "/MemoPRO") dirs)))
@@ -1046,17 +1048,16 @@ CARGADOR = r""";;; =============================================================
 
 INSTALADOR = r""";;; =====================================================================
 ;;;  MemoPRO_Instalar.lsp  -  MemoPRO @VERSION@
-;;;  Instalación dentro del programa, SIN el bundle de AutoCAD:
-;;;   - ZWCAD 2018 o posterior (inglés o español);
-;;;   - AutoCAD 2018 o posterior cuando no se puede usar el bundle.
-;;;  Uso (UNA sola vez):
-;;;   1. Ejecute INSTALAR.bat (copia los archivos a %APPDATA%\MemoPRO).
-;;;   2. En ZWCAD (o AutoCAD) escriba APPLOAD y cargue
-;;;      %APPDATA%\MemoPRO\MemoPRO_Instalar.lsp
-;;;      (o arrastre este archivo a la ventana del dibujo).
-;;;  Agrega la carpeta a las rutas de soporte (y, en AutoCAD, a las de
-;;;  confianza), carga el menú y el sistema. Desde entonces MemoPRO se
-;;;  carga solo al abrir cada dibujo (lo carga el menú, con su .mnl).
+;;;  Instala, revisa y repara MemoPRO desde dentro del programa:
+;;;   - ZWCAD 2018 o posterior: instalación (una sola vez);
+;;;   - AutoCAD 2018 o posterior: si el menú o los comandos no cargan.
+;;;  Uso:
+;;;   1. Ejecute INSTALAR.bat.
+;;;   2. Escriba APPLOAD y cargue este archivo (está en %APPDATA%\MemoPRO
+;;;      y en el bundle), o arrástrelo a la ventana del dibujo.
+;;;  Muestra qué hay instalado y qué está cargado, agrega la carpeta a las
+;;;  rutas de soporte (y, en AutoCAD, a las de confianza, para que no pida
+;;;  permiso al cargar), carga los comandos y el menú.
 ;;;  Se puede repetir sin problema (por ejemplo, después de actualizar).
 ;;; =====================================================================
 (vl-load-com)
@@ -1069,13 +1070,32 @@ INSTALADOR = r""";;; ===========================================================
                             (if (= (type nombre) 'STR) nombre "")))
            "*ZWCAD*,*ZWSOFT*"))
 
-;; Carpeta de MemoPRO: la copia de INSTALAR.bat, la que ya está en las
-;; rutas de soporte o la que indique el usuario
-(defun memoi:carpeta (/ d f)
+;; Versión de una copia (MEMO_VERSION.txt)
+(defun memoi:version (d / f v)
+  (if (and (setq f (findfile (strcat d "\\MEMO_VERSION.txt"))) (setq f (open f "r")))
+    (progn (setq v (read-line f)) (close f)))
+  (if v v "?"))
+
+;; Copias que deja INSTALAR.bat, de la preferida a la última.
+;;  AutoCAD: el bundle en Program Files (ubicación de confianza), en
+;;  ProgramData y en el perfil del usuario; después %APPDATA%\MemoPRO.
+;;  ZWCAD: %APPDATA%\MemoPRO.
+(defun memoi:copias (zw / res)
+  (foreach d (append
+               (if (not zw)
+                 (mapcar '(lambda (e)
+                            (if (getenv e)
+                              (strcat (getenv e) "\\Autodesk\\ApplicationPlugins\\MemoPRO.bundle\\Contents")))
+                         '("ProgramFiles" "ProgramData" "APPDATA")))
+               (list (if (getenv "APPDATA") (strcat (getenv "APPDATA") "\\MemoPRO"))))
+    (if (and d (findfile (strcat d "\\MEMO_Cargador.lsp")))
+      (setq res (cons d res))))
+  (reverse res))
+
+;; Si no hay copias de INSTALAR.bat: la que esté en las rutas de soporte o
+;; la que indique el usuario
+(defun memoi:otra-carpeta (/ f)
   (cond
-    ((and (setq d (getenv "APPDATA"))
-          (findfile (strcat d "\\MemoPRO\\MEMO_Cargador.lsp")))
-     (strcat d "\\MemoPRO"))
     ((setq f (findfile "MEMO_Cargador.lsp"))
      (vl-filename-directory f))
     ((setq f (getfiled "MemoPRO: indique dónde está MEMO_Cargador.lsp" "" "lsp" 0))
@@ -1103,32 +1123,71 @@ INSTALADOR = r""";;; ===========================================================
            (not (vl-string-search (strcase (strcat d "\\...")) (strcase tp))))
     (vl-catch-all-apply 'setvar (list "TRUSTEDPATHS" (strcat tp (if (= tp "") "" ";") d "\\...")))))
 
-(defun c:MEMOPRO_INSTALAR (/ zw d)
-  (setq zw (memoi:zwcad-p))
-  (princ (strcat "\n=== Instalación de MemoPRO @VERSION@ en " (if zw "ZWCAD" "AutoCAD") " ==="))
-  (cond
-    ((and (not zw) memo:cargado memo:raiz (wcmatch (strcase memo:raiz) "*APPLICATIONPLUGINS*"))
-     (princ "\nMemoPRO ya está instalado en AutoCAD con INSTALAR.bat (bundle): no hace falta este instalador."))
-    ((not (setq d (memoi:carpeta)))
-     (princ "\nNo se encontró MemoPRO. Ejecute primero INSTALAR.bat (copia los archivos a %APPDATA%\\MemoPRO)."))
-    (T
-     (princ (strcat "\nCarpeta: " d))
-     (if (memoi:rutas (list d (strcat d "\\Iconos") (strcat d "\\Plantillas")))
-       (princ "\nRutas de soporte: listas.")
-       (princ (strcat "\n*** No se pudieron agregar las rutas de soporte. Agréguelas a mano en"
-                      "\n    OPCIONES > Archivos > Rutas de búsqueda de archivos de soporte:"
-                      "\n    " d "\n    " d "\\Iconos\n    " d "\\Plantillas")))
-     (if (not zw) (memoi:confianza d))
-     (setq memo:cargado nil)
-     (load (strcat d "\\MEMO_Cargador.lsp"))
-     (if memo:cargado
-       (progn
-         (c:MEMO_MENU)
-         (princ "\n\nListo. MemoPRO se cargará solo al abrir cada dibujo.")
-         (princ "\nEscriba MEMOPRO para ver todos los comandos.")
-         (princ "\nSi al abrir otro dibujo no aparece 'MemoPRO listo', agregue MEMO_Cargador.lsp")
-         (princ "\nal Conjunto de inicio (APPLOAD > Conjunto de inicio > Contenido)."))
-       (princ "\n*** No se pudo cargar MEMO_Cargador.lsp. ***"))))
+;; Diagnóstico: qué hay instalado y qué está cargado
+(defun memoi:diagnostico (zw copias / g f v)
+  (princ (strcat "\nPrograma: " (if zw "ZWCAD" "AutoCAD") " (versión interna "
+                 (vl-princ-to-string (getvar "ACADVER")) ")"))
+  (if (not zw)
+    (progn
+      (setq v (getvar "SECURELOAD"))
+      (princ (strcat "\nSECURELOAD = " (vl-princ-to-string v)
+                     (if (eq v 2) "  (sólo carga LISP de carpetas de confianza)" "")))
+      (setq v (getvar "APPAUTOLOAD"))
+      (princ (strcat "\nAPPAUTOLOAD = " (vl-princ-to-string v)
+                     (if (and (numberp v) (= 0 (logand v 2)))
+                       "  (AutoCAD no carga los bundles al iniciar: escriba APPAUTOLOAD y ponga 14)"
+                       "")))))
+  (princ "\nCopias de MemoPRO:")
+  (if copias
+    (foreach d copias (princ (strcat "\n   " (memoi:version d) "  " d)))
+    (princ "\n   ninguna en las carpetas de INSTALAR.bat"))
+  (setq g (if zw "MemoPRO_ZW" "MemoPRO")
+        f (vl-catch-all-apply
+            '(lambda () (vla-get-MenuFileName (vla-Item (vla-get-MenuGroups (vlax-get-acad-object)) g)))
+            nil))
+  (princ (strcat "\nMenú " g ": " (if (= (type f) 'STR) (strcat "cargado desde " f) "NO cargado")))
+  (princ (strcat "\nComandos (MEMO_Cargador): "
+                 (if memo:cargado
+                   (strcat "cargados, versión " (vl-princ-to-string memo:version)
+                           ", carpeta " (vl-princ-to-string memo:raiz))
+                   "NO cargados"))))
+
+(defun c:MEMOPRO_INSTALAR (/ zw copias d res)
+  (setq zw (memoi:zwcad-p)
+        copias (memoi:copias zw))
+  (princ (strcat "\n=== MemoPRO @VERSION@: instalación y revisión en " (if zw "ZWCAD" "AutoCAD") " ==="))
+  (memoi:diagnostico zw copias)
+  (setq d (if copias (car copias) (memoi:otra-carpeta)))
+  (if (not d)
+    (princ "\n\nNo se encontró MemoPRO. Ejecute primero INSTALAR.bat.")
+    (progn
+      (princ (strcat "\n\nSe usa la copia de: " d))
+      (if (memoi:rutas (list d (strcat d "\\Iconos") (strcat d "\\Plantillas")))
+        (princ "\nRutas de soporte: listas.")
+        (princ (strcat "\n*** No se pudieron agregar las rutas de soporte. Agréguelas a mano en"
+                       "\n    OPCIONES > Archivos > Rutas de búsqueda de archivos de soporte:"
+                       "\n    " d "\n    " d "\\Iconos\n    " d "\\Plantillas")))
+      (if (not zw)
+        (progn
+          (foreach c (if copias copias (list d)) (memoi:confianza c))
+          (princ "\nCarpetas de confianza: listas (AutoCAD ya no pide permiso para cargar MemoPRO).")))
+      (if (or (not memo:cargado) (/= memo:version "@VERSION@"))
+        (progn
+          (setq memo:cargado nil memo:*dir-cargador* d)
+          (setq res (vl-catch-all-apply 'load (list (strcat d "\\MEMO_Cargador.lsp"))))
+          (if (vl-catch-all-error-p res)
+            (princ (strcat "\n*** Error al cargar MEMO_Cargador.lsp: " (vl-catch-all-error-message res))))))
+      (if memo:cargado
+        (progn
+          (c:MEMO_MENU)
+          (princ "\n\nListo. Escriba MEMOPRO para ver todos los comandos.")
+          (if zw
+            (progn
+              (princ "\nMemoPRO se cargará solo al abrir cada dibujo (lo carga el menú).")
+              (princ "\nSi al abrir otro dibujo no aparece 'MemoPRO listo', agregue MEMO_Cargador.lsp")
+              (princ "\nal Conjunto de inicio (APPLOAD > Conjunto de inicio > Contenido)."))
+            (princ "\nAl volver a abrir AutoCAD debe aparecer 'MemoPRO @VERSION@ listo en AutoCAD'.")))
+        (princ "\n*** No se pudieron cargar los comandos. Presione F2 y envíe una captura de este texto. ***"))))
   (princ))
 
 (c:MEMOPRO_INSTALAR)
@@ -1178,10 +1237,49 @@ def construir_cargador(mapa):
     open(os.path.join(CONT, "MEMO_Cargador.lsp"), "wb").write(texto.encode("cp1252"))
     open(os.path.join(CONT, "MEMO_VERSION.txt"), "w").write(VERSION + "\n")
 
-    mnl = (";;; %s.mnl - AutoCAD lo carga junto con %s.cuix\r\n" % (MENU, MENU) +
-           "(if (and (not memo:cargado) (findfile \"MEMO_Cargador.lsp\"))\r\n"
-           "  (load (findfile \"MEMO_Cargador.lsp\")))\r\n(princ)\r\n")
-    open(os.path.join(CONT, MENU + ".mnl"), "wb").write(mnl.encode("ascii"))
+    open(os.path.join(CONT, MENU + ".mnl"), "wb").write(texto_mnl(MENU, "cuix", "AutoCAD", MENU).encode("ascii"))
+
+
+MNL = r""";;; @ARCHIVO@.mnl - @PROGRAMA@ lo carga junto con @ARCHIVO@.@EXT@ (en cada dibujo).
+;;; Carga MemoPRO aunque su carpeta no este en las rutas de soporte:
+;;; si findfile no encuentra MEMO_Cargador.lsp, lo busca junto al archivo
+;;; del menu (MenuFileName del grupo @GRUPO@).
+(vl-load-com)
+(if (not memo:cargado)
+  (progn
+    (setq memo:*mnl-f* (findfile "MEMO_Cargador.lsp"))
+    (if (not memo:*mnl-f*)
+      (progn
+        (setq memo:*mnl-f*
+          (vl-catch-all-apply
+            '(lambda ()
+               (vla-get-MenuFileName (vla-Item (vla-get-MenuGroups (vlax-get-acad-object)) "@GRUPO@")))
+            nil))
+        (setq memo:*mnl-f*
+          (if (= (type memo:*mnl-f*) 'STR)
+            (findfile (strcat (vl-filename-directory memo:*mnl-f*) "/MEMO_Cargador.lsp"))))))
+    (if memo:*mnl-f*
+      (progn
+        (setq memo:*dir-cargador* (vl-filename-directory memo:*mnl-f*))
+        (setq memo:*mnl-f* (vl-catch-all-apply 'load (list memo:*mnl-f*)))
+        (if (vl-catch-all-error-p memo:*mnl-f*)
+          (princ (strcat "\nMemoPRO: error al cargar MEMO_Cargador.lsp: "
+                         (vl-catch-all-error-message memo:*mnl-f*)))))
+      (princ "\nMemoPRO: no se encuentra MEMO_Cargador.lsp junto al menu @GRUPO@."))
+    (setq memo:*mnl-f* nil)))
+(princ)
+"""
+
+
+def texto_mnl(archivo, ext, programa, grupo):
+    t = (MNL.replace("@ARCHIVO@", archivo).replace("@EXT@", ext)
+         .replace("@PROGRAMA@", programa).replace("@GRUPO@", grupo))
+    if not parentesis_balanceados(t):
+        raise SystemExit("MNL desbalanceado")
+    errores = [(l, m) for l, nivel, m in compat.revisar(t) if nivel == "ERROR"]
+    if errores:
+        raise SystemExit("%s.mnl:\n" % archivo + "\n".join("  L%d: %s" % e for e in errores))
+    return t.replace("\r\n", "\n").replace("\n", "\r\n")
 
 
 # ---------------------------------------------------------------------------
@@ -1253,10 +1351,7 @@ def construir_mnu_zwcad(dueño):
         t.append("%s [%s]" % (ident, _mnu_texto(desc)))
     texto = "\r\n".join(t) + "\r\n"
     open(os.path.join(CONT, MENU_ZW + ".mnu"), "wb").write(texto.encode("cp1252"))
-    mnl = (";;; %s.mnl - ZWCAD lo carga junto con %s.mnu (en cada dibujo)\r\n" % (MENU_ZW, MENU_ZW) +
-           "(if (and (not memo:cargado) (findfile \"MEMO_Cargador.lsp\"))\r\n"
-           "  (load (findfile \"MEMO_Cargador.lsp\")))\r\n(princ)\r\n")
-    open(os.path.join(CONT, MENU_ZW + ".mnl"), "wb").write(mnl.encode("ascii"))
+    open(os.path.join(CONT, MENU_ZW + ".mnl"), "wb").write(texto_mnl(MENU_ZW, "mnu", "ZWCAD", GRUPO_ZW).encode("ascii"))
 
 
 # ---------------------------------------------------------------------------
@@ -1539,6 +1634,8 @@ def construir_leeme(mapa):
          "Escriba MEMO_AYUDA para ver todos los comandos en la línea de comandos.",
          "Escriba MEMO_INFO para ver el programa, la carpeta y los archivos cargados.", "",
          "AutoCAD: INSTALAR.bat copia esta carpeta como bundle y se carga sola.",
+         "  Si los comandos o el menú no cargan: APPLOAD > cargue MemoPRO_Instalar.lsp",
+         "  (revisa, repara y muestra un diagnóstico).",
          "ZWCAD (sólo la primera vez): APPLOAD > cargue %APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp",
          "  (INSTALAR.bat copia ahí esta carpeta). Agrega las rutas de soporte, carga el",
          "  menú MemoPRO y las barras de herramientas; después se carga solo en cada dibujo.", "",
@@ -1568,8 +1665,10 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
-| Z1 | `INSTALAR.bat` como administrador | Dice *Instalado para AutoCAD en ...* y *Copia para ZWCAD en: ...\\AppData\\Roaming\\MemoPRO* | |
+| Z1 | Doble clic en `INSTALAR.bat` | Windows pide permiso de administrador (responde Sí). Dice *Instalado para AutoCAD en: C:\\Program Files\\...* y *Copia para ZWCAD en: ...\\AppData\\Roaming\\MemoPRO* | |
+| Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
 | Z2 | AutoCAD: abre un dibujo | *MemoPRO @VERSION@ listo en AutoCAD* y las fichas MemoPRO, como antes | |
+| Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo | |
 | Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **MemoPRO** arriba y la barra de herramientas **MemoPRO**, y dice *listo en ZWCAD* | |
 | Z4 | ZWCAD: ciérralo, ábrelo y abre otro dibujo | El menú sigue y los comandos funcionan sin volver a usar APPLOAD | |
 | Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *MemoPRO_ZW* | Se pueden mostrar las barras *MemoPRO Estimaciones*, *MemoPRO Topografía* y *MemoPRO Dibujo*, con sus iconos | |

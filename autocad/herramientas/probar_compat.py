@@ -87,6 +87,10 @@ def reglas():
         ["ERROR"])
     ver("lambda que termina en T está bien",
         compat.revisar("(vl-catch-all-apply '(lambda () (f) (vl-catch-all-apply 'g nil) T) nil)"), [])
+    ver("barra invertida sin duplicar es ERROR",
+        [n for _l, n, _m in compat.revisar('(findfile (strcat d "\\MEMO_Cargador.lsp"))')], ["ERROR"])
+    ver("barras duplicadas, / y \\n están bien",
+        compat.revisar('(princ "C:\\\\Datos\\n") (findfile "C:/Datos/x.lsp") (princ "\\"hola\\"")'), [])
     ver("vl-catch-all-apply sin lista es ERROR",
         [n for _l, n, _m in compat.revisar("(vl-catch-all-apply '(lambda () (f)))")], ["ERROR"])
 
@@ -158,11 +162,70 @@ def bundle():
     ver("instalador: rutas de soporte por ActiveX", "vla-put-SupportPath" in inst, True)
     mnl = open(os.path.join(CONT, "MemoPRO_ZWCAD.mnl"), encoding="ascii").read()
     ver("MNL de ZWCAD carga el cargador", "MEMO_Cargador.lsp" in mnl, True)
+    mnl_ac = open(os.path.join(CONT, "MemoPRO.mnl"), encoding="ascii").read()
+    ver("MNL de AutoCAD busca junto al menú", "vla-get-MenuFileName" in mnl_ac and '"MemoPRO"' in mnl_ac, True)
+    ver("MNL de ZWCAD busca junto al menú", "vla-get-MenuFileName" in mnl and '"MemoPRO_ZW"' in mnl, True)
+    ver("cargador usa la carpeta desde la que se cargó", "memo:*dir-cargador*" in cargador, True)
+    for c in ("(defun memoi:diagnostico", "SECURELOAD", "TRUSTEDPATHS", "(defun memoi:copias"):
+        ver("instalador: %s" % c, c in inst, True)
+
+
+def mnl():
+    """MemoPRO.mnl con ActiveX simulado: debe cargar el sistema aunque su
+    carpeta no esté en las rutas de soporte (lo busca junto al menú)."""
+    from minilisp import Sym, T
+    print("MemoPRO.mnl (minilisp, ActiveX simulado):")
+    texto = open(os.path.join(CONT, "MemoPRO.mnl"), encoding="ascii").read()
+
+    def correr(existen=(), soporte=None, menu=None, cargado=False):
+        L = Lisp()
+        cargados = []
+        existen = {e.upper() for e in existen}
+
+        def findfile(ruta):
+            q = ruta.replace("/", "\\").upper()
+            if q in existen:
+                return ruta
+            if q == "MEMO_CARGADOR.LSP" and soporte:
+                return soporte
+            return None
+
+        def item(_coleccion, nombre):
+            if menu is None or nombre.upper() != "MEMOPRO":
+                raise RuntimeError("no existe el grupo")
+            return "GRUPO"
+
+        B = L.builtins
+        B[Sym("FINDFILE")] = findfile
+        B[Sym("VL-FILENAME-DIRECTORY")] = lambda r: r[:max(r.rfind("\\"), r.rfind("/"))]
+        B[Sym("VLAX-GET-ACAD-OBJECT")] = lambda: "ACAD"
+        B[Sym("VLA-GET-MENUGROUPS")] = lambda _a: "GRUPOS"
+        B[Sym("VLA-ITEM")] = item
+        B[Sym("VLA-GET-MENUFILENAME")] = lambda _g: menu
+        B[Sym("LOAD")] = lambda r: cargados.append(r)
+        if cargado:
+            L.glob[Sym("MEMO:CARGADO")] = T
+        for forma in L.leer(texto):
+            L.ev(forma)
+        return cargados, L.get(Sym("MEMO:*DIR-CARGADOR*"))
+
+    c, d = correr(existen=[r"C:\B\Contents\MEMO_Cargador.lsp"], menu=r"C:\B\Contents\MemoPRO.cuix")
+    ver("sin rutas de soporte: lo busca junto al menú", (c, d),
+        ([r"C:\B\Contents/MEMO_Cargador.lsp"], r"C:\B\Contents"))
+    c, d = correr(soporte=r"C:\S\MEMO_Cargador.lsp", menu=r"C:\B\Contents\MemoPRO.cuix")
+    ver("con rutas de soporte: usa findfile", (c, d), ([r"C:\S\MEMO_Cargador.lsp"], r"C:\S"))
+    c, _d = correr(soporte=r"C:\S\MEMO_Cargador.lsp", cargado=True)
+    ver("ya cargado: no vuelve a cargar", c, [])
+    c, _d = correr(menu=r"C:\B\Contents\MemoPRO.cuix")
+    ver("sin cargador junto al menú: no truena", c, [])
+    c, _d = correr()
+    ver("sin menú ni rutas: no truena", c, [])
 
 
 def main():
     reglas()
     biblioteca()
+    mnl()
     bundle()
     print("\n%s" % ("TODO BIEN" if not fallos else "%d FALLO(S)" % fallos))
     sys.exit(1 if fallos else 0)

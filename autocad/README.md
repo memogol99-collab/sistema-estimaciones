@@ -10,7 +10,7 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 1. Descarga [`MemoPRO_bundle.zip`](MemoPRO_bundle.zip) y descomprímelo.
 2. Cierra AutoCAD y ZWCAD.
-3. Clic derecho en **`INSTALAR.bat`** → *Ejecutar como administrador*. Instala el bundle de AutoCAD y deja una copia para ZWCAD en `%APPDATA%\MemoPRO`.
+3. Doble clic en **`INSTALAR.bat`** y responde **Sí** cuando Windows pida permiso de administrador. Instala el bundle de AutoCAD en Program Files (ubicación de confianza: AutoCAD carga los LISP sin preguntar) y deja una copia para ZWCAD en `%APPDATA%\MemoPRO`. Si AutoCAD o ZWCAD están abiertos, espera a que los cierres.
 
 **AutoCAD**
 
@@ -18,6 +18,7 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 5. **Sólo la primera vez**, si tenías el `Memo.cuix` anterior:
    - Escribe `MEMO_QUITAR_ANTERIOR`.
    - Quita los LISP viejos del *Conjunto de inicio* de `APPLOAD`.
+6. **Si los comandos o el menú no cargan:** escribe `APPLOAD` y carga `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp`. Revisa la instalación, la repara y muestra un diagnóstico; si aun así no funciona, presiona F2 y envía una captura de ese texto.
 
 **ZWCAD** (sólo la primera vez)
 
@@ -27,6 +28,15 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 **En ambos:** en un dibujo nuevo ejecuta `MEMO_VERIFICAR`: debe decir *Todo correcto*.
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
+
+## Novedades 3.2.1
+
+* **Carga más segura en AutoCAD** (en AutoCAD 2024 el menú aparecía pero los comandos no cargaban):
+  * `INSTALAR.bat` pide permiso de administrador e instala en Program Files, la ubicación en la que AutoCAD carga los LISP sin preguntar. Antes, con doble clic, se instalaba en el perfil del usuario, donde AutoCAD pide permiso o los bloquea.
+  * `INSTALAR.bat` y `DESINSTALAR.bat` esperan a que AutoCAD y ZWCAD estén cerrados.
+  * `MemoPRO.mnl` (se carga con el menú) busca los comandos junto al archivo del menú, aunque la carpeta no esté en las rutas de soporte.
+  * `MemoPRO_Instalar.lsp` también sirve en AutoCAD para reparar: muestra qué copias hay, desde dónde se cargó el menú, `SECURELOAD` y `APPAUTOLOAD`, agrega las carpetas de MemoPRO a las de confianza y carga los comandos y el menú.
+* El generador se detiene si una ruta en un LISP lleva una barra invertida sin duplicar (`"\MEMO"` en lugar de `"\\MEMO"`).
 
 ## Novedades 3.2
 

@@ -5,15 +5,20 @@ MemoPRO - Instalacion rapida (AutoCAD y ZWCAD, 2018 o posterior)
    (NO dentro de Program Files ni de la carpeta de AutoCAD o ZWCAD).
 2. Clic derecho en el ZIP > Propiedades > Desbloquear (si aparece), antes de descomprimir.
 3. Cierre AutoCAD y ZWCAD.
-4. Clic derecho en INSTALAR.bat > "Ejecutar como administrador".
-   Windows puede avisar "Publicador desconocido": presione Ejecutar.
+4. Doble clic en INSTALAR.bat. Windows puede avisar "Publicador desconocido":
+   presione Ejecutar. Despues pide permiso de administrador: responda Si
+   (asi se instala en Program Files y AutoCAD carga MemoPRO sin preguntar).
 
 AUTOCAD (ingles o espanol)
-5. Abra AutoCAD: apareceran las fichas
+5. Abra AutoCAD: debe decir "MemoPRO ... listo en AutoCAD" y aparecen las fichas
       MemoPRO Estimaciones | MemoPRO Topografia | MemoPRO Dibujo
 6. Solo la primera vez escriba MEMO_QUITAR_ANTERIOR
    y quite los LISP viejos del "Conjunto de inicio" de APPLOAD.
    Si las fichas no aparecen: MEMO_MENU.
+7. Si los comandos o el menu NO cargan: escriba APPLOAD y cargue
+      %APPDATA%\MemoPRO\MemoPRO_Instalar.lsp
+   Revisa la instalacion, la repara y muestra un diagnostico. Si aun asi no
+   funciona, presione F2 y envie una captura de ese texto.
 
 ZWCAD (ingles o espanol) - solo la primera vez
 5. Abra ZWCAD y escriba APPLOAD.

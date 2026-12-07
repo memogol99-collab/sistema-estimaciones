@@ -336,9 +336,33 @@ VALORES_LAYER = {"M": 1, "MAKE": 1, "N": 1, "NEW": 1, "S": 1, "SET": 1, "ON": 1,
                  "TRANSPARENCY": 2, "P": 2, "PLOT": 2, "MAT": 2, "MATERIAL": 2, "D": 2, "DESCRIPTION": 2}
 
 
+# Escapes válidos de AutoLISP en una cadena: \\ \" \e \n \r \t \nnn
+ESCAPES = set('\\"nrte01234567')
+
+
+def _escapes_malos(texto):
+    """Cadenas con una barra invertida sin duplicar ("C:\Datos"): AutoLISP
+    la toma como escape y la ruta queda mal."""
+    res = []
+    for tok in tokens(texto):
+        if tok[0] != TOK_CADENA:
+            continue
+        c, i = tok[1], 0
+        while i < len(c):
+            if c[i] == "\\":
+                if i + 1 < len(c) and c[i + 1] not in ESCAPES:
+                    res.append((linea_de(texto, tok[2]), "ERROR",
+                                "barra invertida sin duplicar en \"%s\" (escriba \\\\ o /)" % c[:50]))
+                    break
+                i += 2
+            else:
+                i += 1
+    return res
+
+
 def revisar(texto, permitidos=()):
     """permitidos: textos de llamadas ya revisadas a mano (se ignoran)."""
-    res = []
+    res = _escapes_malos(texto)
     raiz, nodos = arbol(texto)
     for n in nodos:
         h = n.cabeza()

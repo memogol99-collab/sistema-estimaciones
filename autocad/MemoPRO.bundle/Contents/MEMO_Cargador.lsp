@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  MEMO_Cargador.lsp  -  MemoPRO 3.2.0
+;;;  MEMO_Cargador.lsp  -  MemoPRO 3.2.1
 ;;;  ARCHIVO GENERADO: no editar a mano; edite herramientas/catalogo.py
 ;;;
 ;;;  Un solo cargador para todos los LISP. NO carga los 45 archivos al
@@ -58,6 +58,8 @@
     (if (setq pos (vl-string-search ";" txt))
       (setq dirs (cons (substr txt 1 pos) dirs) txt (substr txt (+ pos 2)))
       (setq dirs (cons txt dirs) txt "")))
+  ;; carpeta desde la que se cargó este archivo (MemoPRO.mnl o MemoPRO_Instalar.lsp)
+  (if (= (type memo:*dir-cargador*) 'STR) (setq dirs (cons memo:*dir-cargador* dirs)))
   (if memo:*zw*
     ;; ZWCAD: la copia que deja INSTALAR.bat en %APPDATA%\MemoPRO
     (if (getenv "APPDATA") (setq dirs (cons (strcat (getenv "APPDATA") "/MemoPRO") dirs)))
@@ -79,10 +81,10 @@
     (setq memo:*mejor* c)))
 
 ;;; Registrar si no hay nada cargado o si lo cargado es una versión anterior
-(if (or (not memo:cargado) (< (memo:ver-num memo:version) (memo:ver-num "3.2.0")))
+(if (or (not memo:cargado) (< (memo:ver-num memo:version) (memo:ver-num "3.2.1")))
   (progn
     (setq memo:*reemplazando* (if memo:cargado memo:version))
-    (setq memo:version "3.2.0" memo:cargado nil)
+    (setq memo:version "3.2.1" memo:cargado nil)
     (setq memo:raiz (if memo:*mejor* (cadr memo:*mejor*)))
     (if (not memo:raiz)
       (progn

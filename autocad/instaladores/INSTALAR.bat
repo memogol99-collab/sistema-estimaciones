@@ -13,20 +13,36 @@ if not exist "%ORIGEN%\PackageContents.xml" (
   exit /b 1
 )
 
+rem --- Permisos de administrador: AutoCAD solo carga sin preguntar los LISP
+rem     que estan en Program Files. Si no los tiene, Windows los pide.
 net session >nul 2>&1
-if %errorlevel%==0 (
-  set "DESTINO=%ProgramFiles%\Autodesk\ApplicationPlugins"
-  echo Ejecutando como administrador: se instala en Program Files
-  echo ^(ubicacion de confianza: AutoCAD no mostrara avisos de seguridad^).
-) else (
-  set "DESTINO=%APPDATA%\Autodesk\ApplicationPlugins"
-  echo Sin permisos de administrador: se instala en su perfil de usuario.
-  echo Si hay una copia anterior en Program Files NO se podra borrar.
-  echo Recomendado: cierre esta ventana y use clic derecho ^> Ejecutar como administrador.
-)
+if %errorlevel%==0 goto admin
+if /i "%~1"=="/usuario" goto usuario
+echo Pidiendo permisos de administrador (responda Si en la ventana de Windows)...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Start-Process -FilePath '%~f0' -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
+if not errorlevel 1 exit /b 0
+echo No se dieron permisos de administrador.
+:usuario
+set "DESTINO=%APPDATA%\Autodesk\ApplicationPlugins"
+echo Se instala en su perfil de usuario. Al abrir AutoCAD le pedira permiso
+echo para cargar los LISP de MemoPRO: elija "Cargar siempre".
+goto seguir
+:admin
+set "DESTINO=%ProgramFiles%\Autodesk\ApplicationPlugins"
+echo Ejecutando como administrador: se instala en Program Files
+echo ^(ubicacion de confianza: AutoCAD no mostrara avisos de seguridad^).
+:seguir
 echo.
-echo Cierre AutoCAD y ZWCAD antes de continuar.
-pause
+rem --- AutoCAD y ZWCAD deben estar cerrados
+:cerrados
+set "ABIERTO="
+tasklist /FI "IMAGENAME eq acad.exe" 2>nul | find /I "acad.exe" >nul && set "ABIERTO=AutoCAD"
+tasklist /FI "IMAGENAME eq ZWCAD.exe" 2>nul | find /I "zwcad.exe" >nul && set "ABIERTO=ZWCAD"
+if defined ABIERTO (
+  echo %ABIERTO% esta abierto. Guarde sus dibujos, cierrelo y presione una tecla.
+  pause >nul
+  goto cerrados
+)
 
 echo Quitando copias anteriores (MemoPRO y MEMO_SISTEMA)...
 set "QUEDAN="
@@ -46,40 +62,41 @@ for %%D in ("%APPDATA%\Autodesk\ApplicationPlugins" "%ProgramFiles%\Autodesk\App
 if defined QUEDAN (
   echo.
   echo   Queda una copia anterior que requiere permisos de administrador.
-  echo   Ejecute INSTALAR.bat con clic derecho ^> Ejecutar como administrador.
+  echo   Vuelva a ejecutar INSTALAR.bat y responda Si cuando Windows pida permiso.
   echo.
 )
 if not exist "%DESTINO%" mkdir "%DESTINO%"
 xcopy "%ORIGEN%" "%DESTINO%\MemoPRO.bundle\" /E /I /Q /Y >nul
-if errorlevel 1 (
-  echo ERROR al copiar los archivos.
+if not exist "%DESTINO%\MemoPRO.bundle\Contents\MEMO_Cargador.lsp" (
+  echo ERROR al copiar los archivos a %DESTINO%\MemoPRO.bundle
   pause
   exit /b 1
 )
 echo.
 echo Instalado para AutoCAD en: %DESTINO%\MemoPRO.bundle
 
-rem --- Copia para ZWCAD (y para AutoCAD sin bundle): no necesita administrador
+rem --- Copia para ZWCAD (y para reparar AutoCAD): no necesita administrador
 set "ZWDEST=%APPDATA%\MemoPRO"
 if exist "%ZWDEST%" rmdir /s /q "%ZWDEST%" 2>nul
 xcopy "%ORIGEN%\Contents" "%ZWDEST%\" /E /I /Q /Y >nul
-if errorlevel 1 (
-  echo ERROR al copiar a %ZWDEST%
-) else (
+if exist "%ZWDEST%\MEMO_Cargador.lsp" (
   echo Copia para ZWCAD en:       %ZWDEST%
+) else (
+  echo ERROR al copiar a %ZWDEST%
 )
 echo.
 echo ---------------------------- AUTOCAD ----------------------------
-echo   1. Abra AutoCAD. Apareceran las fichas MemoPRO Estimaciones, MemoPRO Topografia y MemoPRO Dibujo.
-echo   2. Escriba una sola vez:  MEMO_QUITAR_ANTERIOR   (descarga los menus viejos MEMO y MEMO_SISTEMA)
-echo   3. Quite los LISP viejos de APPLOAD ^> Conjunto de inicio ^(Startup Suite^) si los tenia ahi.
-echo   4. En un dibujo nuevo escriba MEMO_VERIFICAR: debe decir "Todo correcto".
+echo   1. Abra AutoCAD: debe decir "MemoPRO ... listo en AutoCAD" y aparecen las
+echo      fichas MemoPRO Estimaciones, MemoPRO Topografia y MemoPRO Dibujo.
+echo   2. Una sola vez: MEMO_QUITAR_ANTERIOR y quite los LISP viejos de APPLOAD ^> Conjunto de inicio.
+echo   3. Si los comandos o el menu no cargan: escriba APPLOAD y cargue
+echo      %ZWDEST%\MemoPRO_Instalar.lsp  ^(revisa y repara^).
 echo.
 echo ---------------------------- ZWCAD ------------------------------
 echo   Solo la primera vez (las actualizaciones ya no lo necesitan):
 echo   1. Abra ZWCAD y escriba APPLOAD
 echo   2. Cargue el archivo:  %ZWDEST%\MemoPRO_Instalar.lsp
-echo      (o arrastrelo a la ventana del dibujo)
+echo      ^(o arrastrelo a la ventana del dibujo^)
 echo   3. Aparece el menu MemoPRO arriba. Escriba MEMOPRO para ver todos los comandos.
 echo.
 pause
