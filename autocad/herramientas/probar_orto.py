@@ -2,6 +2,8 @@
 """
 Prueba del recorte de ortofotos (en_prueba/ORTO_Ortofotos.lsp) sin AutoCAD.
 
+0) Que AutoCAD lo pueda cargar: paréntesis y formas especiales (setq, if,
+   defun, lambda, cond...) bien armadas; minilisp es más tolerante.
 1) Las funciones de cálculo del LISP REAL, con minilisp: números, ventana de
    píxeles, polígono recortado, archivo de mundo, colocación desde el
    GeoTransform o el archivo de mundo y lectura de lo que dice gdalinfo.
@@ -14,6 +16,7 @@ Prueba del recorte de ortofotos (en_prueba/ORTO_Ortofotos.lsp) sin AutoCAD.
 """
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -47,6 +50,29 @@ def lisp():
     B[Sym("CADDDR")] = lambda l: l[3] if l and len(l) > 3 else None
     L.cargar(LSP)
     return L
+
+
+# ---------------------------------------------------------------- estructura
+# minilisp es tolerante (un ")" de más lo ignora); AutoCAD no: un paréntesis
+# de más o un (if a b c d) da "error de sintaxis" al cargar. Esto lo revisa
+# como lo haría AutoCAD, antes de probar las cuentas.
+def estructura():
+    import lispestricto
+    print("Estructura del archivo (como la lee AutoCAD)")
+    texto = open(LSP, encoding="utf-8").read()
+    p = lispestricto.estructura(texto)
+    ver("paréntesis y formas especiales (setq, if, defun, lambda, cond...)", not p, "; ".join(p))
+    if not p:
+        p = lispestricto.llamadas(texto)
+        ver("número de argumentos de cada llamada y variables declaradas", not p, "; ".join(p))
+    nombres = re.findall(r"(?im)^\(defun (c:\w+)", texto)
+    ver("comandos IORTO y RORTO definidos", {"c:IORTO", "c:RORTO"} <= set(nombres), nombres)
+    try:
+        texto.encode("cp1252")
+        ok = True
+    except UnicodeEncodeError as e:
+        ok = e
+    ver("se puede guardar en Windows-1252 (acentos en AutoCAD)", ok is True, ok)
 
 
 # ---------------------------------------------------------------- funciones
@@ -296,6 +322,7 @@ def con_gdal(L, tmp):
 
 
 def main():
+    estructura()
     L = lisp()
     puras(L)
     if hay_gdal():

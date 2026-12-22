@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  ORTO_Ortofotos.lsp  -  MemoPRO (EN PRUEBA)  v1.0  2026-12-22
+;;;  ORTO_Ortofotos.lsp  -  MemoPRO (EN PRUEBA)  v1.1  2026-12-22
 ;;;
 ;;;  IORTO  Importa una ortofoto (JP2, TIF, ECW, SID, JPG, PNG...) en su
 ;;;         lugar y a su escala: toma la georreferencia del archivo de
@@ -239,7 +239,7 @@
         bs (if (>= bandas 3) '("-b" "1" "-b" "2" "-b" "3") '("-b" "1"))
         r (cond
             ((= ext ".tif")
-             (append '("-of" "GTiff" "-co" "COMPRESS=LZW" "-co" "PREDICTOR=2" "-co" "BIGTIFF=IF_SAFER"
+             (append '("-of" "GTiff" "-co" "COMPRESS=LZW" "-co" "BIGTIFF=NO"   ; AutoCAD no lee BigTIFF
                        "--config" "GDAL_TIFF_INTERNAL_MASK" "YES")
                      (if (null ullr) '("-co" "PROFILE=BASELINE"))
                      bs (list "-mask" al)))
@@ -258,7 +258,7 @@
 ;;  2) el polígono como máscara (fuera = transparente), píxel por píxel
 ;;  3) el archivo final con las opciones del formato
 ;; bin: carpeta de GDAL; env: o4w_env.bat o nil; tmp: carpeta temporal
-(defun orto:linea-recorte (bin env src tmp ventana opciones salida log / cfg xs ys p1 p2)
+(defun orto:linea-recorte (bin env src tmp ventana opciones salida bitacora / cfg xs ys p1 p2)
   (setq cfg '("--config" "GDAL_NUM_THREADS" "ALL_CPUS")
         xs (itoa (nth 2 ventana)) ys (itoa (nth 3 ventana))
         p1 (orto:q (strcat tmp "paso1.vrt")) p2 (orto:q (strcat tmp "paso2.vrt")))
@@ -268,15 +268,15 @@
     (orto:q (strcat bin "gdal_translate.exe")) " "
     (orto:unir (append cfg (list "-of" "VRT" "-srcwin" (itoa (nth 0 ventana)) (itoa (nth 1 ventana)) xs ys
                                  "-a_ullr" "0" ys xs "0" (orto:q src) p1)) " ")
-    " 2>>" (orto:q log) " && "
+    " 2>>" (orto:q bitacora) " && "
     (orto:q (strcat bin "gdalwarp.exe")) " "
     (orto:unir (append cfg (list "-overwrite" "-of" "VRT" "-r" "near" "-te" "0" "0" xs ys "-ts" xs ys
                                  "-cutline" (orto:q (strcat tmp "poligono.csv"))
                                  "-wo" "CUTLINE_ALL_TOUCHED=TRUE" "-dstalpha" p1 p2)) " ")
-    " 2>>" (orto:q log) " && "
+    " 2>>" (orto:q bitacora) " && "
     (orto:q (strcat bin "gdal_translate.exe")) " "
     (orto:unir (append cfg '("--config" "GDAL_PAM_ENABLED" "NO") opciones (list p2 (orto:q salida))) " ")
-    " 2>>" (orto:q log)))
+    " 2>>" (orto:q bitacora)))
 
 (defun orto:linea-info (bin env src salida)
   (strcat (if env (strcat "call " (orto:q env) " >nul 2>&1 & ") "")
@@ -324,6 +324,12 @@
 (defun orto:normalizar (ruta / r)
   (setq r (orto:fso-llamar 'GetAbsolutePathName (list ruta)))
   (if (= (type r) 'STR) r ruta))
+
+;; ¿Es el mismo archivo? (sin distinguir mayúsculas ni / de \)
+(defun orto:misma-ruta-p (a b)
+  (and a b
+       (= (strcase (vl-string-translate "/" "\\" (orto:normalizar a)))
+          (strcase (vl-string-translate "/" "\\" (orto:normalizar b))))))
 
 (defun orto:megas (ruta / fso f n)
   (setq n (vl-catch-all-apply
@@ -412,16 +418,30 @@
 (defun orto:env (bin / f)
   (if (orto:existe (setq f (strcat bin "o4w_env.bat"))) f))
 
-;; Corre una línea con cmd.exe y espera. estilo: 0 oculta, 1 visible.
-(defun orto:ejecutar (linea estilo / wsh r)
+;; Corre una línea con cmd.exe y espera a que termine. estilo: 0 oculta, 1 visible.
+;; Devuelve el código de salida (0 = bien), T si terminó sin código conocido o
+;; nil si Windows no dejó correrla.
+(defun orto:ejecutar (linea estilo / wsh r fin)
   (setq wsh (vl-catch-all-apply 'vlax-create-object (list "WScript.Shell")))
-  (if (and wsh (not (vl-catch-all-error-p wsh)))
-    (progn
-      (setq r (vl-catch-all-apply 'vlax-invoke-method
-                (list wsh 'Run (strcat "cmd.exe /s /c \"" linea "\"") estilo :vlax-true)))
-      (vlax-release-object wsh)
-      (not (vl-catch-all-error-p r)))
-    (progn (princ "\nWindows no deja ejecutar programas desde AutoCAD (WScript.Shell).") nil)))
+  (cond
+    ((and wsh (not (vl-catch-all-error-p wsh)))
+     (setq r (vl-catch-all-apply 'vlax-invoke-method
+               (list wsh 'Run (strcat "cmd.exe /s /c \"" linea "\"") estilo :vlax-true)))
+     (vlax-release-object wsh)
+     (cond ((vl-catch-all-error-p r) nil)
+           ((= (type r) 'VARIANT) (if (numberp (setq r (vlax-variant-value r))) r T))
+           ((numberp r) r)
+           (T T)))
+    ;; sin WScript.Shell: startapp (no espera) y una marca de fin con el resultado
+    ((progn
+       (setq fin (strcat (orto:temp) "fin.txt"))
+       (orto:borrar fin)
+       (startapp "cmd.exe" (strcat "/s /c \"" linea " && (>" (orto:q fin) " echo 0) || (>" (orto:q fin) " echo 1)\"")))
+     (princ "\n  (Esperando a que termine; ESC deja de esperar.)")
+     (while (not (orto:existe fin)) (command "_.DELAY" 250))
+     (command "_.DELAY" 250)
+     (if (= (vl-string-trim " " (cond ((car (orto:leer-lineas fin))) (""))) "0") 0 1))
+    (T (princ "\nWindows no deja ejecutar programas desde AutoCAD.") nil)))
 
 ;; gdalinfo -> (ancho alto bandas alfa tipo gt) o nil (y muestra el error)
 (defun orto:info (bin src / sal l r)
@@ -558,8 +578,8 @@
     (progn (princ (strcat "\nAutoCAD no pudo insertar la imagen: " (vl-catch-all-error-message o))) nil)
     (progn (orto:colocar (vlax-vla-object->ename o) ins u v z) (vlax-vla-object->ename o))))
 
-;; Pone la imagen e debajo de ref en el orden de dibujo (o al fondo)
-(defun orto:al-fondo (e ref / dic s r)
+;; Orden de dibujo: e justo encima de ref, o al fondo si ref es nil
+(defun orto:orden-dibujo (e ref / dic s r)
   (setq dic (vl-catch-all-apply 'vla-GetExtensionDictionary (list (orto:espacio-de e))))
   (if (not (vl-catch-all-error-p dic))
     (progn
@@ -569,10 +589,12 @@
       (if (not (vl-catch-all-error-p s))
         (setq r (vl-catch-all-apply 'vlax-invoke
                   (if ref
-                    (list s 'MoveBelow (list (vlax-ename->vla-object e)) (vlax-ename->vla-object ref))
+                    (list s 'MoveAbove (list (vlax-ename->vla-object e)) (vlax-ename->vla-object ref))
                     (list s 'MoveToBottom (list (vlax-ename->vla-object e)))))))))
   (if (or (vl-catch-all-error-p dic) (vl-catch-all-error-p s) (vl-catch-all-error-p r))
-    (vl-cmdf "_.DRAWORDER" e "" "_Back")))
+    (if ref
+      (vl-cmdf "_.DRAWORDER" e "" "_Above" ref "")
+      (vl-cmdf "_.DRAWORDER" e "" "_Back"))))
 
 ;; Recorta la vista de la imagen al polígono (WCS)
 (defun orto:clip (e pts / obj l arr r os)
@@ -644,8 +666,8 @@
 ;;; Recorte (lo usan RORTO e IORTO). e = IMAGE; src = su archivo.
 ;;; Devuelve la imagen recortada (ename) o nil.
 ;;; ---------------------------------------------------------------------
-(defun orto:recortar (e src / ed z ins u v w h bin inf nb pts win xs ys loc sal fmt out cmp tmp log
-                        ni ullr lin ne)
+(defun orto:recortar (e src / ed z ins u v w h bin inf nb pts win xs ys loc sal fmt out cmp tmp bitacora
+                        ni ullr lin rc x ne)
   (setq ed (entget e)
         z (cadddr (assoc 10 ed))
         ins (list (cadr (assoc 10 ed)) (caddr (assoc 10 ed)))
@@ -674,6 +696,10 @@
                        (rtos (/ (* 100.0 xs ys) (* (float w) h)) 2 1) " % de la ortofoto)."))
         (cond
           ((null (setq sal (orto:pedir-salida src))) nil)
+          ((or (orto:misma-ruta-p (car sal) src)
+               (orto:misma-ruta-p (car (orto:mundos (car sal))) (car (orto:mundos src))))
+           (princ "\nEse nombre pisaría la ortofoto original o su archivo de mundo; guarde el recorte con otro nombre.")
+           nil)
           (T
            (setq out (car sal) fmt (cadr sal))
            (if (= fmt ".jp2")
@@ -683,9 +709,9 @@
            (if (= fmt ".jpg")
              (princ "\nAviso: el JPG pierde algo de calidad; para conservarla use TIF, PNG o JP2."))
            (if (and (= fmt ".tif") (> (* (float xs) ys (if (>= nb 3) 3 1)) 3.5e9))
-             (princ "\nAviso: el recorte es muy grande para un TIF normal (más de 4 GB); conviene JP2."))
-           (setq tmp (orto:temp) log (strcat tmp "gdal.log"))
-           (foreach f (list log (strcat tmp "paso1.vrt") (strcat tmp "paso2.vrt") (strcat tmp "poligono.csv"))
+             (princ "\nAviso: el recorte es muy grande para TIF (AutoCAD no lee TIF de más de 4 GB); conviene JP2."))
+           (setq tmp (orto:temp) bitacora (strcat tmp "gdal.log"))
+           (foreach f (list bitacora (strcat tmp "paso1.vrt") (strcat tmp "paso2.vrt") (strcat tmp "poligono.csv"))
              (orto:borrar f))
            (cond
              ((not (orto:borrar out))
@@ -697,15 +723,17 @@
               (setq ni (orto:punto (list (nth 0 win) (nth 4 win)) ins u v)
                     ullr (if (orto:norte-p u v) (orto:ullr ni u v xs ys))
                     lin (orto:linea-recorte bin (orto:env bin) src tmp win
-                                            (orto:opciones fmt nb cmp ullr) out log))
+                                            (orto:opciones fmt nb cmp ullr) out bitacora))
               (orto:escribir-lineas (strcat tmp "ultimo_recorte.txt") (list (strcat "cmd.exe /s /c \"" lin "\"")))
               (princ "\nRecortando con GDAL (con ortofotos grandes puede tardar unos minutos)...")
-              (orto:ejecutar lin 1)
+              (setq rc (orto:ejecutar lin 1))
               (cond
-                ((not (orto:existe out))
-                 (princ "\nGDAL no generó el archivo. Mensaje:")
-                 (foreach x (orto:leer-lineas log) (if (/= x "") (princ (strcat "\n  " x))))
+                ((or (null rc) (and (numberp rc) (/= rc 0)) (not (orto:existe out)))
+                 (princ "\nNo se pudo hacer el recorte.")
+                 (if (setq x (vl-remove-if '(lambda (s) (= s "")) (orto:leer-lineas bitacora)))
+                   (progn (princ " GDAL dice:") (foreach s x (princ (strcat "\n  " s)))))
                  (princ (strcat "\n  (La línea completa quedó en " tmp "ultimo_recorte.txt)"))
+                 (orto:borrar out)   ; lo que haya quedado a medias
                  nil)
                 ((progn   ; archivo de mundo (.tfw, .j2w...) para QGIS y para IORTO
                    (orto:escribir-lineas (car (orto:mundos out)) (mapcar 'orto:num (orto:mundo ni u v ys)))
@@ -713,12 +741,17 @@
                  (princ (strcat "\nEl archivo quedó guardado en " out)) nil)
                 (T
                  (foreach pr '(Layer Brightness Contrast Fade)
-                   (vl-catch-all-apply 'vlax-put-property
-                     (list (vlax-ename->vla-object ne) pr (vlax-get-property (vlax-ename->vla-object e) pr))))
+                   (vl-catch-all-apply
+                     '(lambda (de a p) (vlax-put-property a p (vlax-get-property de p)))
+                     (list (vlax-ename->vla-object e) (vlax-ename->vla-object ne) pr)))
                  (if (= fmt ".png")
                    (vl-catch-all-apply 'vla-put-Transparency (list (vlax-ename->vla-object ne) :vlax-true)))
-                 (orto:clip ne (mapcar '(lambda (p) (orto:punto p ni u v)) loc))
-                 (orto:al-fondo ne e)
+                 ;; contorno del recorte, sin salirse de la imagen nueva
+                 (orto:clip ne (mapcar '(lambda (p)
+                                          (orto:punto (list (max 0.0 (min xs (car p))) (max 0.0 (min ys (cadr p))))
+                                                      ni u v))
+                                       loc))
+                 (orto:orden-dibujo ne e)
                  (setq ed (entget ne))
                  (if (not (and (= (fix (+ 0.5 (cadr (assoc 13 ed)))) xs) (= (fix (+ 0.5 (caddr (assoc 13 ed)))) ys)))
                    (princ "\nAviso: AutoCAD lee el archivo nuevo con otro tamaño; revise su posición."))
@@ -794,13 +827,13 @@
              (setq col (list (cond ((getpoint "\nPunto de inserción (esquina inferior izquierda) <0,0>: "))
                                    ('(0.0 0.0 0.0))))
                    col (list (list (car (trans (car col) 1 0)) (cadr (trans (car col) 1 0)))
-                             (progn (initget 6) (cond ((getdist "\nTamaño de un píxel en unidades del dibujo <1>: ")) (1.0)))))
+                             (progn (initget 6) (cond ((getdist "\nTamaño de un píxel en unidades del dibujo <1>: ")) (1.0))))
                    col (list (car col) (list (cadr col) 0.0) (list 0.0 (cadr col)))
                    origen nil)))
           (orto:colocar e (car col) (cadr col) (caddr col) 0.0)
           (vl-catch-all-apply 'vla-Add (list (vla-get-Layers doc) "ORTOFOTO"))
           (vl-catch-all-apply 'vla-put-Layer (list (vlax-ename->vla-object e) "ORTOFOTO"))
-          (orto:al-fondo e nil)
+          (orto:orden-dibujo e nil)
           (orto:zoom e)
           (princ (strcat "\nOrtofoto insertada en la capa ORTOFOTO"
                          (if origen (strcat ", en su lugar según " origen) "")
@@ -812,5 +845,5 @@
   (vla-EndUndoMark doc)
   (princ))
 
-(princ "\nMemoPRO ortofotos (EN PRUEBA): IORTO importa una ortofoto en su lugar; RORTO la recorta con un polígono y guarda sólo lo recortado.")
+(princ "\nMemoPRO ortofotos v1.1 (EN PRUEBA): IORTO importa una ortofoto en su lugar; RORTO la recorta con un polígono y guarda sólo lo recortado.")
 (princ)
