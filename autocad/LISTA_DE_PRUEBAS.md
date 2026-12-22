@@ -1,4 +1,4 @@
-# Lista de pruebas - MemoPRO 3.2.4
+# Lista de pruebas - MemoPRO 3.2.5
 
 > Archivo generado por `herramientas/construir_bundle.py`, a partir de `catalogo.py`.
 > Imprime esta lista o cópiala a Excel y marca cada prueba.
@@ -6,11 +6,27 @@
 ## 0. Prueba automática (2 minutos, en cada programa)
 
 1. Abre un **dibujo nuevo** (con plantilla vacía) en AutoCAD o en ZWCAD.
-2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.4 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
+2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.5 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2: AutoCAD y ZWCAD, en inglés y en español (probar primero)
+## 1. Lo nuevo en 3.2.5: malla de puntos desde PUNTOS (probar primero)
+
+`MALLA-PUNTOS` (`MLL`) ahora interpola también desde **puntos con elevación**, con una red de triángulos como la de CivilCAD.
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| 1 | Dibujo con puntos topográficos (de `ICE` o `IXYZ`): `MLL` → *Interpolar desde: Puntos con elevacion* → No (polígono) → 2 esquinas → Enter (todos los puntos) | Dice *Triangulando...* y *Red: ... triángulos con ... puntos*; la malla queda sólo dentro del contorno de los puntos | |
+| 2 | Revisa 3 o 4 puntos de la malla junto a puntos medidos | Su Z es casi la del punto medido; entre puntos la Z cambia en línea recta | |
+| 3 | Compara con la superficie de CivilCAD o Civil 3D hecha con los mismos puntos | Las Z coinciden (1 o 2 cm de diferencia por el redondeo) | |
+| 4 | Puntos con un hueco grande sin datos: `MEMO_CONFIG` → *Malla desde puntos: lado máximo de los triángulos* = 20 → `MLL` | Ya no hay malla sobre el hueco | |
+| 5 | Batimetría con Z negativas: *Coloreo* + *Batimetria* | Varios colores, lo más hondo azul oscuro; la leyenda muestra las cotas reales (antes todo salía de un color) | |
+| 6 | `MLL` → *Curvas de nivel* | Igual que en la 3.2.4 (*Metodo: ENTRECURVAS*) | |
+| 7 | Vuelve a abrir `MLL` en el mismo dibujo | El cuadro trae marcada la última opción (Puntos o Curvas) | |
+| 8 | Malla de más de 50000 puntos: responde N a la advertencia | Dice *Cancelado* y no crea puntos (antes los creaba igual) | |
+| 9 | Una nube grande (10 000 puntos o más) | Anota cuánto tarda en tu equipo | |
+
+## 1a. Versión 3.2: AutoCAD y ZWCAD, en inglés y en español
 
 Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en español**, **AutoCAD en inglés**, **ZWCAD en español** y **ZWCAD en inglés**. En la columna OK anota cuál probaste (por ejemplo *ACAD-ES, ZW-EN*).
 
@@ -22,7 +38,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
 | Z1c | Con una copia vieja en `%APPDATA%\Autodesk\ApplicationPlugins\MEMO_SISTEMA.bundle` (o `MemoPRO.bundle`): `INSTALAR.bat` | La borra antes de pedir permiso de administrador. Al abrir AutoCAD ya no sale *MEMO SISTEMA 2.5.2 listo* ni *se reemplazó la versión...* | |
 | Z1d | Con una carpeta vieja que tenga `MEMO_Cargador.lsp` dentro de `C:\Program Files\Autodesk\AutoCAD 20xx\Support`: `INSTALAR.bat` | Al final dice *ATENCION: hay copias viejas ... dentro de AutoCAD* con esa carpeta (o el `.bundle` completo) y **no** la borra | |
-| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.4 listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
+| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.5 listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
 | Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de MemoPRO instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\MemoPRO` (misma versión) no sale ese aviso | |
 | Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú MemoPRO queda en la barra de menús | |
 | Z2c | AutoCAD: ficha *MemoPRO* | Paneles en el orden del menú Memo original (Textos, Secciones, Hatch, Estimaciones, Bacheo, Vistas / Layout, Nube de Puntos, Topografía, Batimetría, Bloques, MEMO), cada uno con los comandos que tenía ese grupo | |
@@ -57,7 +73,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z24 | `PERFIL`: Cancelar en el cuadro, o Enter sin elegir líneas | Sale sin mensajes de error (en ZWCAD también) | |
 | Z25 | `EXR` y `EA` en ZWCAD con Excel instalado | Llenan Excel igual que en AutoCAD | |
 
-## 1a. Versión 3.0 y 3.1: MemoPRO, bacheo y áreas
+## 1b. Versión 3.0 y 3.1: MemoPRO, bacheo y áreas
 
 ### Instalación con el nombre nuevo
 
@@ -109,7 +125,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 19 | `CAS` sobre un círculo | "CIRCULO =PI*r²" (antes salía como RECTANGULO) | |
 | 20 | `HA2`, `AM2`, `QA`, `HAPREF`, `AHINFO` | Ya no existen (todo está en MAREA) | |
 
-## 1b. Lo nuevo en 2.5
+## 1c. Versión 2.5
 
 ### Menú
 
@@ -133,7 +149,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 11 | `MEMO_CONFIG` → *patrón del tipo BASE* = `*BASE*,*BAS-*` | Las capas "BAS-..." se reconocen como BASE | |
 | 12 | `MEMO_CONFIG` → *tipos que son RELLENO* agrega SUBBASE | En RESUMEN, SUBBASE suma al relleno | |
 
-## 1c. Versión 2.4: EA
+## 1d. Versión 2.4: EA
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -147,7 +163,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 8 | Un texto "AREA..." en el membrete o en la capa NOTAS | Se ignora | |
 | 9 | `MEMO_CONFIG` → *EA: decimales* = 3 → `EA-HA` | El área se escribe con 3 decimales (12.500) aunque DIMZIN suprima ceros | |
 
-## 1d. Versión 2.3: malla de puntos
+## 1e. Versión 2.3: malla de puntos desde curvas
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -160,7 +176,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 7 | Batimetría con curva de nivel 0: `MEMO_CONFIG` → *usar curvas con elevación 0* = `SI` | La curva 0 se toma en cuenta (antes se ignoraba siempre) | |
 | 8 | Compara el tiempo con la versión anterior en el mismo dibujo | Igual o más rápido (en las pruebas fue unas 9 veces más rápido) | |
 
-## 1e. Versión 2.2
+## 1f. Versión 2.2
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -178,7 +194,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 12 | `MEMO_CONFIG` → *Tablas: tomar datos del portapapeles* = `PREGUNTAR` → `COP` | Vuelve a preguntar antes de usar lo copiado | |
 | 13 | `MEMO_CONFIG` → *Un solo Deshacer...* = `NO` → abre otro dibujo → `COP` → `U` | Deshace paso por paso, como antes (sirve si algún comando se comportara raro) | |
 
-## 1f. Versión 2.1
+## 1g. Versión 2.1
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -306,7 +322,7 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | `PCC` | Clasifica puntos y textos de CivilCAD en capas. | |
 | `CCN` | Colorea curvas de nivel existentes por intervalos (no modifica geometría). | |
 | `ECN` | Asigna elevación a curvas de nivel y las etiqueta (menú principal). | |
-| `MALLA-PUNTOS` | Genera malla de puntos interpolando entre curvas de nivel, con coloreo y etiquetas. | |
+| `MALLA-PUNTOS` | Genera malla de puntos desde puntos con elevación (red de triángulos) o desde curvas de nivel, con coloreo y etiquetas. | |
 | `CLIPIT` | Recorta una imagen con una polilínea cerrada (rectángulo o polígono). | |
 | `UPPA` | UPP con referencia a objetos automática (nodo, punto medio, intersección). | |
 | `EXPORTAR-PUNTOS` | Exporta puntos a CSV. | |

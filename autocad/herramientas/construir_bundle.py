@@ -31,7 +31,7 @@ import catalogo as cat  # noqa: E402
 import iconos
 import compat  # noqa: E402
 
-VERSION = "3.2.4"
+VERSION = "3.2.5"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -124,6 +124,137 @@ def parentesis_balanceados(s):
 # ---------------------------------------------------------------------------
 # Parches (correcciones mínimas y documentadas)
 # ---------------------------------------------------------------------------
+def ansi_crlf(t):
+    """Texto de un parche como queda en el archivo: CRLF y Windows-1252 visto como latin-1."""
+    return t.replace("\n", "\r\n").encode("cp1252").decode("latin-1")
+
+
+# MALLA-PUNTOS: interpolar desde PUNTOS (red de triángulos) o desde CURVAS.
+# Cada texto viejo debe aparecer exactamente una vez (después de los parches
+# quitar-mp y malla-entrecurvas).
+MALLA_PUNTOS_TIN = [
+    # opción recordada mientras el dibujo esté abierto
+    ('(setq *mp-def-csv-nom*     "MALLA_PUNTOS")\n',
+     '(setq *mp-def-csv-nom*     "MALLA_PUNTOS")\n'
+     '(setq *mp-def-datos*      "PUNTOS")    ; PUNTOS o CURVAS (recuerda la última mientras el dibujo esté abierto)\n'),
+    # cuadro: Interpolar desde (o) Puntos con elevación ( ) Curvas de nivel
+    ('  (write-line "      label = \\"Malla de Puntos\\";" f)\n',
+     '  (write-line "      label = \\"Malla de Puntos\\";" f)\n'
+     '  (write-line "      : row {" f)\n'
+     '  (write-line "        : text { label = \\"Interpolar desde:\\"; width = 18; fixed_width = true; }" f)\n'
+     '  (write-line "        : radio_row { key = \\"rr_datos\\";" f)\n'
+     '  (write-line "          : radio_button { key = \\"rb_puntos\\"; label = \\"Puntos con elevacion\\"; }" f)\n'
+     '  (write-line "          : radio_button { key = \\"rb_curvas\\"; label = \\"Curvas de nivel\\"; }" f)\n'
+     '  (write-line "        }" f)\n'
+     '  (write-line "      }" f)\n'),
+    ('    (if (= (get_tile "eb_csv_nom") "") "MALLA_PUNTOS" (get_tile "eb_csv_nom"))\n',
+     '    (if (= (get_tile "eb_csv_nom") "") "MALLA_PUNTOS" (get_tile "eb_csv_nom"))\n'
+     '    (if (= (get_tile "rb_curvas") "1") "CURVAS" "PUNTOS")\n'),
+    ('(defun mp:dlg-inicializar ()\n',
+     '(defun mp:dlg-inicializar ()\n'
+     '  (set_tile (if (= *mp-def-datos* "CURVAS") "rb_curvas" "rb_puntos") "1")\n'),
+    # ayuda
+    ('      "1. Configure las distancias de la malla (X/Y).\\n"\n',
+     '      "1. Elija de donde interpolar:\\n"\n'
+     '      "   - PUNTOS con elevacion: red de triangulos (TIN), como\\n"\n'
+     '      "     CivilCAD. La malla pasa por los puntos medidos.\\n"\n'
+     '      "   - CURVAS de nivel: entre la curva cercana y la siguiente.\\n"\n'
+     '      "   Configure las distancias de la malla (X/Y).\\n"\n'),
+    ('      "  - O indicar el area de la malla (No).\\n\\n"\n',
+     '      "  - O indicar el area de la malla (No).\\n"\n'
+     '      "  - Con PUNTOS, al final seleccione los puntos\\n"\n'
+     '      "    (Enter = todos los puntos visibles).\\n\\n"\n'),
+    ('      "  MP / MLL       -> alias\\n"\n',
+     '      "  MLL            -> alias\\n"\n'),
+    ('      "NOTAS:\\n"\n',
+     '      "NOTAS:\\n"\n'
+     '      "  - PUNTOS: objetos PUNTO con Z (de ICE o IXYZ). Fuera del\\n"\n'
+     '      "    contorno de los puntos no se pone malla. MEMO_CONFIG >\\n"\n'
+     '      "    lado maximo quita triangulos largos sobre huecos.\\n"\n'),
+    # comando
+    ('  resp-poly resp-poly-ok old-pdmode old-pdsize)\n',
+     '  resp-poly resp-poly-ok old-pdmode old-pdsize\n'
+     '  datos-modo red-info)\n'),
+    ('    (if old-pdsize (setvar "PDSIZE" old-pdsize))\n    (if (not (wcmatch (strcase msg)',
+     '    (if old-pdsize (setvar "PDSIZE" old-pdsize))\n    (mpt:liberar)\n    (if (not (wcmatch (strcase msg)'),
+    ('  (setq csv-nom          (nth 16 cfg))\n',
+     '  (setq csv-nom          (nth 16 cfg))\n'
+     '  (setq datos-modo (if (= (nth 17 cfg) "CURVAS") "CURVAS" "PUNTOS"))\n'
+     '  (setq *mp-def-datos* datos-modo)\n'),
+    ('MALLA DE PUNTOS v4.7 + MEMO (entre curvas)', 'MALLA DE PUNTOS v4.7 + MEMO (puntos o curvas)'),
+    ('  (princ (strcat "\\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))\n',
+     '  (princ (strcat "\\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))\n'
+     '  (princ (strcat "\\n  Interpolar desde: "\n'
+     '    (if (= datos-modo "CURVAS") "CURVAS DE NIVEL" "PUNTOS con elevación (red de triángulos)")))\n'),
+    # 5) puntos: red de triángulos; curvas: como antes
+    (';; 5) Buscar curvas y preparar capas\n', ';; 5) Puntos o curvas, y capas de color\n'),
+    ('  (if ok\n    (progn\n      (princ "\\nBuscando curvas con elevacion...")\n',
+     '  (if (and ok (= datos-modo "PUNTOS"))\n'
+     '    (progn\n'
+     '      (setq red-info (mpt:desde-dibujo pt-layer))\n'
+     '      (if (not red-info)\n'
+     '        (setq ok nil)\n'
+     '        (progn\n'
+     '          (setq contour-count (car red-info))\n'
+     '          (if color-on\n'
+     '            (progn\n'
+     '              (setq min-z (cadr red-info) max-z (caddr red-info))\n'
+     '              (princ (strcat "\\nRango cotas: " (rtos min-z 2 2) " a " (rtos max-z 2 2)))\n'
+     '              (princ (strcat "\\nCalculando " (itoa num-capas) " rangos de color..."))\n'
+     '              (setq capas-resultado\n'
+     '                (mp-generar-capas min-z max-z num-capas batimetria color-prefijo))\n'
+     '              (setq capas-info (car capas-resultado))\n'
+     '              (setq color-intervalo (cadr capas-resultado))\n'
+     '              (princ (strcat "  Intervalo/rango: " (rtos color-intervalo 2 3)))\n'
+     '            )\n'
+     '          )\n'
+     '        )\n'
+     '      )\n'
+     '    )\n'
+     '  )\n'
+     '  (if (and ok (= datos-modo "CURVAS"))\n'
+     '    (progn\n'
+     '      (princ "\\nBuscando curvas con elevacion...")\n'),
+    # BATIMETRIA: sólo la escala de colores (mp-rgb-ccn) se invierte
+    ('                  (if batimetria\n'
+     '                    (progn\n'
+     '                      (setq tmp-z min-z)\n'
+     '                      (setq min-z (- max-z))\n'
+     '                      (setq max-z (- tmp-z))\n'
+     '                    )\n'
+     '                  )\n',
+     '                  ;; MemoPRO: BATIMETRIA sólo invierte la escala de colores; antes invertía\n'
+     '                  ;; también este rango (no la Z de cada punto) y todo salía de un color\n'),
+    # 6) Z de cada punto de la malla
+    ('(setq gz (mpi:elevacion pt prepared-curves power))',
+     '(setq gz (if red-info (mpt:z pt) (mpi:elevacion pt prepared-curves power)))'),
+    # No a la advertencia de muchos puntos: no generar
+    ('      (princ "\\nGenerando puntos...")\n',
+     '      (if ok (progn\n'
+     '      (princ "\\nGenerando puntos...")\n'),
+    ('        (if color-on capas-info nil)\n      )\n',
+     '        (if color-on capas-info nil)\n'
+     '        datos-modo\n'
+     '      )\n'
+     '      ))\n'),
+    ('      (princ (strcat "\\n  Curvas utilizadas: " (itoa contour-count)))\n',
+     '      (if red-info\n'
+     '        (princ (strcat "\\n  Puntos utilizados: " (itoa contour-count)\n'
+     '                       " (" (itoa (nth 3 red-info)) " triángulos)"))\n'
+     '        (princ (strcat "\\n  Curvas utilizadas: " (itoa contour-count)))\n'
+     '      )\n'),
+    ('  (setq *mp:cfg* nil)\n  (setvar "CMDECHO" old-cmdecho)\n',
+     '  (setq *mp:cfg* nil)\n  (mpt:liberar)\n  (setvar "CMDECHO" old-cmdecho)\n'),
+    # cuadro de resultados
+    ('                       export-file color-on num-capas capas-info\n',
+     '                       export-file color-on num-capas capas-info datos-modo\n'),
+    ('      (write-line "      : text { label = \\"Curvas utilizadas:\\"; width = 25; }" file)\n',
+     '      (write-line (strcat "      : text { label = \\""\n'
+     '                          (if (= datos-modo "CURVAS") "Curvas utilizadas:" "Puntos utilizados:")\n'
+     '                          "\\"; width = 25; }") file)\n'),
+]
+
+
 def aplicar_parches(texto, parches, nombre, bitacora):
     for p in parches:
         if p.startswith("prefijo:"):
@@ -219,6 +350,18 @@ def aplicar_parches(texto, parches, nombre, bitacora):
             texto = reemplazar(texto, "MALLA DE PUNTOS POR INTERPOLACION IDW - v4.7", "MALLA DE PUNTOS v4.7 + MEMO (entre curvas)", nombre)
             bitacora.append("  - interpolación ENTRE CURVAS (lineal entre la curva más cercana y la del otro lado) con índice espacial; IDW opcional")
             bitacora.append("  - redondeo correcto de elevaciones negativas (batimetría)")
+        elif p == "malla-puntos-tin":
+            # MALLA-PUNTOS también desde PUNTOS con elevación (red de triángulos)
+            anexo, _ = leer_fuente("@fuente/MEMO_MallaTIN.lsp")
+            texto = anexo + "\r\n" + texto
+            for viejo, nuevo_ in MALLA_PUNTOS_TIN:
+                v, w = ansi_crlf(viejo), ansi_crlf(nuevo_)
+                if texto.count(v) != 1:
+                    raise SystemExit("Parche malla-puntos-tin fallido (%d veces): %r" % (texto.count(v), viejo[:70]))
+                texto = texto.replace(v, w)
+            bitacora.append("  - interpola también desde PUNTOS con elevación: red de triángulos (TIN de Delaunay) y plano de cada triángulo; opción Puntos / Curvas en el cuadro")
+            bitacora.append("  - BATIMETRIA sólo invierte la escala de colores (antes invertía también el rango y todos los puntos salían de un color)")
+            bitacora.append("  - al responder No a la advertencia de muchos puntos ya no genera la malla")
         elif p == "rs-libre":
             # RS: sin rejilla de 0.1 m; largo y ancho exactos (al centímetro)
             texto = reemplazar(texto, "(setvar \"SNAPUNIT\" '(0.1 0.1))",
@@ -1827,7 +1970,23 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2: AutoCAD y ZWCAD, en inglés y en español (probar primero)
+## 1. Lo nuevo en 3.2.5: malla de puntos desde PUNTOS (probar primero)
+
+`MALLA-PUNTOS` (`MLL`) ahora interpola también desde **puntos con elevación**, con una red de triángulos como la de CivilCAD.
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| 1 | Dibujo con puntos topográficos (de `ICE` o `IXYZ`): `MLL` → *Interpolar desde: Puntos con elevacion* → No (polígono) → 2 esquinas → Enter (todos los puntos) | Dice *Triangulando...* y *Red: ... triángulos con ... puntos*; la malla queda sólo dentro del contorno de los puntos | |
+| 2 | Revisa 3 o 4 puntos de la malla junto a puntos medidos | Su Z es casi la del punto medido; entre puntos la Z cambia en línea recta | |
+| 3 | Compara con la superficie de CivilCAD o Civil 3D hecha con los mismos puntos | Las Z coinciden (1 o 2 cm de diferencia por el redondeo) | |
+| 4 | Puntos con un hueco grande sin datos: `MEMO_CONFIG` → *Malla desde puntos: lado máximo de los triángulos* = 20 → `MLL` | Ya no hay malla sobre el hueco | |
+| 5 | Batimetría con Z negativas: *Coloreo* + *Batimetria* | Varios colores, lo más hondo azul oscuro; la leyenda muestra las cotas reales (antes todo salía de un color) | |
+| 6 | `MLL` → *Curvas de nivel* | Igual que en la 3.2.4 (*Metodo: ENTRECURVAS*) | |
+| 7 | Vuelve a abrir `MLL` en el mismo dibujo | El cuadro trae marcada la última opción (Puntos o Curvas) | |
+| 8 | Malla de más de 50000 puntos: responde N a la advertencia | Dice *Cancelado* y no crea puntos (antes los creaba igual) | |
+| 9 | Una nube grande (10 000 puntos o más) | Anota cuánto tarda en tu equipo | |
+
+## 1a. Versión 3.2: AutoCAD y ZWCAD, en inglés y en español
 
 Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en español**, **AutoCAD en inglés**, **ZWCAD en español** y **ZWCAD en inglés**. En la columna OK anota cuál probaste (por ejemplo *ACAD-ES, ZW-EN*).
 
@@ -1874,7 +2033,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z24 | `PERFIL`: Cancelar en el cuadro, o Enter sin elegir líneas | Sale sin mensajes de error (en ZWCAD también) | |
 | Z25 | `EXR` y `EA` en ZWCAD con Excel instalado | Llenan Excel igual que en AutoCAD | |
 
-## 1a. Versión 3.0 y 3.1: MemoPRO, bacheo y áreas
+## 1b. Versión 3.0 y 3.1: MemoPRO, bacheo y áreas
 
 ### Instalación con el nombre nuevo
 
@@ -1926,7 +2085,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 19 | `CAS` sobre un círculo | "CIRCULO =PI*r²" (antes salía como RECTANGULO) | |
 | 20 | `HA2`, `AM2`, `QA`, `HAPREF`, `AHINFO` | Ya no existen (todo está en MAREA) | |
 
-## 1b. Lo nuevo en 2.5
+## 1c. Versión 2.5
 
 ### Menú
 
@@ -1950,7 +2109,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 11 | `MEMO_CONFIG` → *patrón del tipo BASE* = `*BASE*,*BAS-*` | Las capas "BAS-..." se reconocen como BASE | |
 | 12 | `MEMO_CONFIG` → *tipos que son RELLENO* agrega SUBBASE | En RESUMEN, SUBBASE suma al relleno | |
 
-## 1c. Versión 2.4: EA
+## 1d. Versión 2.4: EA
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -1964,7 +2123,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 8 | Un texto "AREA..." en el membrete o en la capa NOTAS | Se ignora | |
 | 9 | `MEMO_CONFIG` → *EA: decimales* = 3 → `EA-HA` | El área se escribe con 3 decimales (12.500) aunque DIMZIN suprima ceros | |
 
-## 1d. Versión 2.3: malla de puntos
+## 1e. Versión 2.3: malla de puntos desde curvas
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -1977,7 +2136,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 7 | Batimetría con curva de nivel 0: `MEMO_CONFIG` → *usar curvas con elevación 0* = `SI` | La curva 0 se toma en cuenta (antes se ignoraba siempre) | |
 | 8 | Compara el tiempo con la versión anterior en el mismo dibujo | Igual o más rápido (en las pruebas fue unas 9 veces más rápido) | |
 
-## 1e. Versión 2.2
+## 1f. Versión 2.2
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -1995,7 +2154,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 12 | `MEMO_CONFIG` → *Tablas: tomar datos del portapapeles* = `PREGUNTAR` → `COP` | Vuelve a preguntar antes de usar lo copiado | |
 | 13 | `MEMO_CONFIG` → *Un solo Deshacer...* = `NO` → abre otro dibujo → `COP` → `U` | Deshace paso por paso, como antes (sirve si algún comando se comportara raro) | |
 
-## 1f. Versión 2.1
+## 1g. Versión 2.1
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|

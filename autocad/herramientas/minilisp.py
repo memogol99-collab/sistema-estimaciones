@@ -50,8 +50,12 @@ class Lisp:
                 lst = []
                 while toks[pos] != ")":
                     if toks[pos] == ".":
+                        # (a . b) -> ("DOT", a, b); (a b . c) -> (a . (b . c))
                         pos += 1
-                        lst = ("DOT", lst, uno())
+                        resto = uno()
+                        for x in reversed(lst):
+                            resto = ("DOT", x, resto)
+                        lst = resto
                         continue
                     lst.append(uno())
                 pos += 1
@@ -281,7 +285,7 @@ class Lisp:
             Sym("EQUAL"): lambda a, c, fz=0: b(a == c or (isinstance(a, (int, float)) and isinstance(c, (int, float)) and abs(a - c) <= fz)),
             Sym("EQ"): lambda a, c: b(a is c or a == c),
             Sym("DISTANCE"): lambda p, q: math.dist(p[:2] if len(p) < 3 or len(q) < 3 else p, q[:2] if len(p) < 3 or len(q) < 3 else q),
-            Sym("STRCASE"): lambda s, *r: s.upper(),
+            Sym("STRCASE"): lambda s, *r: s.lower() if r and r[0] is not None else s.upper(),
             Sym("NUMBERP"): lambda a: b(isinstance(a, (int, float))),
             Sym("PRINC"): lambda *a: a[0] if a else None,
             Sym("ITOA"): str, Sym("RTOS"): lambda v, *a: "%.*f" % (a[1] if len(a) > 1 else 4, v),
@@ -358,6 +362,7 @@ class Lisp:
             Sym("CHR"): chr, Sym("ASCII"): lambda s: ord(s[0]) if s else 0,
             Sym("NUMBERP"): lambda a: b(isinstance(a, (int, float))),
             Sym("ZEROP"): lambda a: b(a == 0), Sym("MINUSP"): lambda a: b(a < 0),
+            Sym("LISTP"): lambda a: b(a is None or isinstance(a, (list, tuple))),
         })
 
         def vl_sort(l, f):
@@ -371,6 +376,54 @@ class Lisp:
             return sorted(lst(l), key=functools.cmp_to_key(cmp)) or None
 
         B[Sym("VL-SORT")] = vl_sort
+
+        def vl_sort_i(l, f):
+            # Devuelve las posiciones en orden (conserva los repetidos)
+            datos = lst(l)
+            if f in ("<", ">"):
+                return sorted(range(len(datos)), key=lambda i: datos[i], reverse=(f == ">")) or None
+            import functools
+            return sorted(range(len(datos)), key=functools.cmp_to_key(
+                lambda i, j: -1 if self.aplicar(f, [datos[i], datos[j]]) is not None
+                else (1 if self.aplicar(f, [datos[j], datos[i]]) is not None else 0))) or None
+
+        B[Sym("VL-SORT-I")] = vl_sort_i
+
+        # Arreglos (safearray) de una dimensión, como los de AutoCAD:
+        # tipo 3 = entero largo, 5 = real. Fuera de rango -> error.
+        class Arreglo:
+            def __init__(self, tipo, lim):
+                if not par(lim):
+                    raise RuntimeError("vlax-make-safearray: límites (inferior . superior)")
+                self.tipo, self.lo = tipo, lim[1]
+                self.datos = [0 if tipo == 3 else 0.0] * (lim[2] - lim[1] + 1)
+
+            def _i(self, i):
+                if not isinstance(i, int) or not (0 <= i - self.lo < len(self.datos)):
+                    raise RuntimeError("safearray: índice fuera de rango: %r" % (i,))
+                return i - self.lo
+
+            def poner(self, i, v):
+                if self.tipo == 3 and not (isinstance(v, int) and not isinstance(v, bool)):
+                    raise RuntimeError("safearray de enteros: valor no entero %r" % (v,))
+                if self.tipo == 5 and not isinstance(v, (int, float)):
+                    raise RuntimeError("safearray de reales: valor no numérico %r" % (v,))
+                self.datos[self._i(i)] = float(v) if self.tipo == 5 else v
+                return v
+
+        def sa_fill(a, l):
+            l = lst(l)
+            if len(l) > len(a.datos):
+                raise RuntimeError("vlax-safearray-fill: demasiados valores")
+            for k, v in enumerate(l):
+                a.poner(a.lo + k, v)
+            return a
+
+        B[Sym("VLAX-MAKE-SAFEARRAY")] = lambda t, lim: Arreglo(t, lim)
+        B[Sym("VLAX-SAFEARRAY-GET-ELEMENT")] = lambda a, i: a.datos[a._i(i)]
+        B[Sym("VLAX-SAFEARRAY-PUT-ELEMENT")] = lambda a, i, v: a.poner(i, v)
+        B[Sym("VLAX-SAFEARRAY-FILL")] = sa_fill
+        B[Sym("VLAX-SAFEARRAY->LIST")] = lambda a: list(a.datos) or None
 
         # Errores atrapados (vl-catch-all-apply) y sin ActiveX: en las
         # pruebas no hay AutoCAD, así que vlax-get-acad-object falla y el

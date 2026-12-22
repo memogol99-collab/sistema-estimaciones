@@ -31,6 +31,17 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.5
+
+* **Malla de puntos desde puntos** (`MALLA-PUNTOS` / `MLL`). El cuadro tiene la opción nueva *Interpolar desde*:
+  * **Puntos con elevación** (marcada al abrir el cuadro): arma la red de triángulos (TIN de Delaunay, como CivilCAD o Civil 3D) con los objetos PUNTO que tienen Z, por ejemplo los de `ICE` o `IXYZ`. Cada punto de la malla toma la Z del plano del triángulo que lo contiene: la malla pasa exacto por los puntos medidos y entre ellos cambia en línea recta.
+  * **Curvas de nivel**: igual que antes.
+  * Después de las esquinas (o del polígono de recorte) se seleccionan los puntos; con Enter usa todos los de las capas visibles. No usa los de la malla anterior (capa `MALLA_PUNTOS`) ni los de Z = 0, salvo con `MEMO_CONFIG` → *usar curvas y puntos con elevación 0* = `SI`. Los puntos repetidos se juntan con su Z promedio.
+  * Fuera del contorno de los puntos no pone malla. Para quitar los triángulos largos que cruzan huecos sin datos: `MEMO_CONFIG` → *Malla desde puntos: lado máximo de los triángulos* (0 = sin límite).
+  * El cuadro recuerda la última opción mientras el dibujo esté abierto.
+* **Batimetría con color**: todos los puntos salían de un solo color (se invertía el rango de cotas, pero no la Z de cada punto). Ahora *Batimetría* sólo invierte la escala de colores: lo más hondo sale azul oscuro.
+* Si a la advertencia de muchos puntos se responde *No*, ya no genera la malla (antes decía *Cancelado* y la generaba igual).
+
 ## Novedades 3.2.4
 
 * **El menú queda como el menú *Memo* de antes.** La cinta tiene una sola ficha, **MemoPRO**, con los grupos del menú original en el mismo orden: Textos, Secciones, Hatch, Estimaciones, Bacheo, Vistas / Layout, Nube de Puntos, Topografía, Batimetría y Bloques, y al final MEMO.

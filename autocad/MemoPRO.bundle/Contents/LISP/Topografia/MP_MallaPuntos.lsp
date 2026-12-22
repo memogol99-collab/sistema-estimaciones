@@ -1,6 +1,494 @@
-;;; MemoPRO 3.2.4 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.5 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp
-;;; Parches aplicados: quitar-mp, malla-entrecurvas
+;;; Parches aplicados: quitar-mp, malla-entrecurvas, malla-puntos-tin
+
+;;; =====================================================================
+;;;  MEMO_MallaTIN.lsp - Malla desde PUNTOS con elevación (red de triángulos)
+;;;  (se agrega al inicio de MP_MallaPuntos.lsp al construir el bundle)
+;;;
+;;;  Con los puntos (POINT con Z) se arma la red de triángulos de Delaunay
+;;;  (TIN), como CivilCAD o Civil 3D. La Z de cada punto de la malla es la
+;;;  del plano del triángulo que lo contiene: pasa exactamente por los
+;;;  puntos medidos y entre ellos cambia en línea recta. Fuera del contorno
+;;;  de los puntos (su envolvente) no se pone punto: no se inventa terreno.
+;;;
+;;;  La triangulación es la de Delaunator (barrido desde el centro,
+;;;  O(n log n)), pasada a AutoLISP con arreglos (safearray):
+;;;    Delaunator - ISC License - Copyright (c) Mapbox
+;;;    Permission to use, copy, modify, and/or distribute this software for
+;;;    any purpose with or without fee is hereby granted, provided that the
+;;;    above copyright notice and this permission notice appear in all
+;;;    copies.
+;;;    THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL
+;;;    WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED
+;;;    WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE
+;;;    AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL
+;;;    DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR
+;;;    PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+;;;    TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+;;;    PERFORMANCE OF THIS SOFTWARE.
+;;;  Las coordenadas se pasan a enteros (décimas de milímetro, relativas a la
+;;;  esquina de los datos): así la orientación de tres puntos sale exacta y
+;;;  la red no se rompe con puntos alineados (transectos) o en cuadrícula.
+;;;
+;;;  MEMO_CONFIG:
+;;;   MALLA_LADO_MAX    lado máximo de los triángulos; 0 = sin límite. Quita
+;;;                     los triángulos largos que cruzan zonas sin datos.
+;;;   MALLA_CURVA_CERO  SI = también usa puntos con Z = 0 (batimetría)
+;;; =====================================================================
+(vl-load-com)
+
+;;; Estado de la red mientras dura el comando (mpt:liberar lo borra)
+(setq mpt:*x* nil mpt:*y* nil mpt:*z* nil          ; puntos: X Y enteros, Z
+      mpt:*x0* 0.0 mpt:*y0* 0.0 mpt:*u* 1.0         ; esquina y unidad de los enteros
+      mpt:*xm* 0.0 mpt:*ym* 0.0                     ; X Y enteros máximos
+      mpt:*t* nil mpt:*h* nil mpt:*nt* 0            ; triángulos, aristas vecinas, cuántas
+      mpt:*hprev* nil mpt:*hnext* nil mpt:*htri* nil mpt:*hhash* nil  ; casco al triangular
+      mpt:*nh* 1 mpt:*cx* 0.0 mpt:*cy* 0.0 mpt:*inicio* 0
+      mpt:*saltados* 0 mpt:*ultimo* 0 mpt:*lado2* 0.0 mpt:*capas* nil)
+
+;;; --- arreglos (safearray): acceso directo por índice ------------------
+;; tipo: 3 = entero largo (vbLong), 5 = real (vbDouble)
+(defun mpt:arreglo (tipo n) (vlax-make-safearray tipo (cons 0 (max 0 (1- n)))))
+(defun mpt:lista (n v / r) (repeat n (setq r (cons v r))) r)
+(defun mpt:px (i) (vlax-safearray-get-element mpt:*x* i))
+(defun mpt:py (i) (vlax-safearray-get-element mpt:*y* i))
+(defun mpt:pz (i) (vlax-safearray-get-element mpt:*z* i))
+(defun mpt:gt (i) (vlax-safearray-get-element mpt:*t* i))
+(defun mpt:gh (a i) (vlax-safearray-get-element a i))
+(defun mpt:sh (a i v) (vlax-safearray-put-element a i v))
+
+(defun mpt:cfg (k) (if memo:cfg (memo:cfg k) ""))
+(defun mpt:cfg-num (k) (if memo:cfg-num (memo:cfg-num k) 0.0))
+
+;;; --- geometría --------------------------------------------------------
+;; (ay-cy)(bx-cx) - (ax-cx)(by-cy): negativo si a b c van contra reloj.
+;; Con coordenadas enteras menores de 4e7 el resultado es exacto.
+(defun mpt:orient (ax ay bx by cx cy)
+  (- (* (- ay cy) (- bx cx)) (* (- ax cx) (- by cy))))
+
+;; Orientación de (qx qy) con los puntos a y b (lo de arriba, con a y b por
+;; su número; es lo que más se repite, por eso lee los arreglos directo)
+(defun mpt:orient-i (qx qy a b / bx by)
+  (setq bx (vlax-safearray-get-element mpt:*x* b) by (vlax-safearray-get-element mpt:*y* b))
+  (- (* (- qy by) (- (vlax-safearray-get-element mpt:*x* a) bx))
+     (* (- qx bx) (- (vlax-safearray-get-element mpt:*y* a) by))))
+
+;; T si el punto m está claramente dentro del círculo del triángulo i j k
+;; (horario). Casi sobre el círculo (cuatro puntos concíclicos, como en una
+;; cuadrícula) cuenta como fuera: esa arista no se voltea.
+(defun mpt:ilegal (i j k m / x y px py dx dy ex ey fx fy ap bp cp)
+  (setq x mpt:*x* y mpt:*y*
+        px (vlax-safearray-get-element x m) py (vlax-safearray-get-element y m)
+        dx (- (vlax-safearray-get-element x i) px) dy (- (vlax-safearray-get-element y i) py)
+        ex (- (vlax-safearray-get-element x j) px) ey (- (vlax-safearray-get-element y j) py)
+        fx (- (vlax-safearray-get-element x k) px) fy (- (vlax-safearray-get-element y k) py)
+        ap (+ (* dx dx) (* dy dy)) bp (+ (* ex ex) (* ey ey)) cp (+ (* fx fx) (* fy fy)))
+  (< (+ (- (* dx (- (* ey cp) (* bp fy))) (* dy (- (* ex cp) (* bp fx)))) (* ap (- (* ex fy) (* ey fx))))
+     (* -1e-12 (+ (* (abs dx) (+ (abs (* ey cp)) (abs (* bp fy))))
+                  (* (abs dy) (+ (abs (* ex cp)) (abs (* bp fx))))
+                  (* ap (+ (abs (* ex fy)) (abs (* ey fx))))))))
+
+;; (r2 cx cy) del círculo por a b c, o nil si están alineados
+(defun mpt:circulo (ax ay bx by cx cy / dx dy ex ey bl cl d u w)
+  (setq dx (- bx ax) dy (- by ay) ex (- cx ax) ey (- cy ay)
+        d (- (* dx ey) (* dy ex)))
+  (if (/= d 0.0)
+    (progn
+      (setq bl (+ (* dx dx) (* dy dy)) cl (+ (* ex ex) (* ey ey))
+            d (/ 0.5 d)
+            u (* (- (* ey bl) (* dy cl)) d)
+            w (* (- (* dx cl) (* ex bl)) d))
+      (list (+ (* u u) (* w w)) (+ ax u) (+ ay w)))))
+
+(defun mpt:d2 (a b / dx dy)
+  (setq dx (- (mpt:px a) (mpt:px b)) dy (- (mpt:py a) (mpt:py b)))
+  (+ (* dx dx) (* dy dy)))
+
+;; Índice del punto más cerca de (x0 y0) sin contar "salvo"
+(defun mpt:mas-cerca (n x0 y0 salvo / i d dmin r dx dy)
+  (setq i 0 dmin nil r nil)
+  (while (< i n)
+    (if (/= i salvo)
+      (progn
+        (setq dx (- (mpt:px i) x0) dy (- (mpt:py i) y0) d (+ (* dx dx) (* dy dy)))
+        (if (and (or (null dmin) (< d dmin)) (or (< salvo 0) (> d 0.0)))
+          (setq dmin d r i))))
+    (setq i (1+ i)))
+  r)
+
+;;; --- triangulación (Delaunator) ----------------------------------------
+;; Ángulo aproximado desde el centro, para buscar en el casco
+(defun mpt:clave (px py / dx dy s p)
+  (setq dx (- px mpt:*cx*) dy (- py mpt:*cy*) s (+ (abs dx) (abs dy))
+        p (if (> s 0.0) (/ dx s) 0.0))
+  (rem (fix (* (/ (if (> dy 0.0) (- 3.0 p) (+ 1.0 p)) 4.0) mpt:*nh*)) mpt:*nh*))
+
+(defun mpt:unir (a b)
+  (mpt:sh mpt:*h* a b)
+  (if (/= b -1) (mpt:sh mpt:*h* b a)))
+
+(defun mpt:agregar (i0 i1 i2 a b c / tt)
+  (setq tt mpt:*nt*)
+  (mpt:sh mpt:*t* tt i0)
+  (mpt:sh mpt:*t* (+ tt 1) i1)
+  (mpt:sh mpt:*t* (+ tt 2) i2)
+  (mpt:unir tt a)
+  (mpt:unir (+ tt 1) b)
+  (mpt:unir (+ tt 2) c)
+  (setq mpt:*nt* (+ tt 3))
+  tt)
+
+;; Arista volteada del otro lado del casco (raro): corrige la referencia
+(defun mpt:arreglar-casco (bl a / e fin)
+  (setq e mpt:*inicio* fin nil)
+  (while (not fin)
+    (if (= (mpt:gh mpt:*htri* e) bl)
+      (progn (mpt:sh mpt:*htri* e a) (setq fin T))
+      (progn
+        (setq e (mpt:gh mpt:*hprev* e))
+        (if (= e mpt:*inicio*) (setq fin T))))))
+
+;; Voltea aristas hasta que cumplan Delaunay (pila en lugar de recursión)
+(defun mpt:legalizar (a / tr he pila b a0 ar al b0 bl p0 p1 hbl fin)
+  (setq fin nil ar 0 tr mpt:*t* he mpt:*h*)
+  (while (not fin)
+    (setq b (vlax-safearray-get-element he a)
+          a0 (- a (rem a 3))
+          ar (+ a0 (rem (+ a 2) 3)))
+    (if (= b -1)
+      (if pila (setq a (car pila) pila (cdr pila)) (setq fin T))
+      (progn
+        (setq b0 (- b (rem b 3))
+              al (+ a0 (rem (+ a 1) 3))
+              bl (+ b0 (rem (+ b 2) 3))
+              p0 (vlax-safearray-get-element tr ar)
+              p1 (vlax-safearray-get-element tr bl))
+        (if (mpt:ilegal p0 (vlax-safearray-get-element tr a) (vlax-safearray-get-element tr al) p1)
+          (progn
+            (vlax-safearray-put-element tr a p1)
+            (vlax-safearray-put-element tr b p0)
+            (setq hbl (vlax-safearray-get-element he bl))
+            (if (= hbl -1) (mpt:arreglar-casco bl a))
+            (mpt:unir a hbl)
+            (mpt:unir b (vlax-safearray-get-element he ar))
+            (mpt:unir ar bl)
+            (setq pila (cons (+ b0 (rem (+ b 1) 3)) pila)))
+          (if pila (setq a (car pila) pila (cdr pila)) (setq fin T))))))
+  ar)
+
+;; Agrega el punto i (afuera del casco actual) con sus triángulos
+(defun mpt:insertar (i px py / start e q tt nn j key fin)
+  (setq key (mpt:clave px py) j 0 fin nil)
+  (while (and (not fin) (< j mpt:*nh*))
+    (setq start (mpt:gh mpt:*hhash* (rem (+ key j) mpt:*nh*)))
+    (if (and (/= start -1) (/= start (mpt:gh mpt:*hnext* start)))
+      (setq fin T)
+      (setq j (1+ j))))
+  (if (not fin) (setq start mpt:*inicio*))
+  (setq start (mpt:gh mpt:*hprev* start) e start fin nil)
+  ;; primera arista del casco que el punto ve
+  (while (not fin)
+    (setq q (mpt:gh mpt:*hnext* e))
+    (if (>= (mpt:orient-i px py e q) 0.0)
+      (progn
+        (setq e q)
+        (if (= e start) (setq e -1 fin T)))
+      (setq fin T)))
+  (if (/= e -1)
+    (progn
+      (setq tt (mpt:agregar e i (mpt:gh mpt:*hnext* e) -1 -1 (mpt:gh mpt:*htri* e)))
+      (mpt:sh mpt:*htri* i (mpt:legalizar (+ tt 2)))
+      (mpt:sh mpt:*htri* e tt)
+      ;; hacia adelante por el casco
+      (setq nn (mpt:gh mpt:*hnext* e) fin nil)
+      (while (not fin)
+        (setq q (mpt:gh mpt:*hnext* nn))
+        (if (< (mpt:orient-i px py nn q) 0.0)
+          (progn
+            (setq tt (mpt:agregar nn i q (mpt:gh mpt:*htri* i) -1 (mpt:gh mpt:*htri* nn)))
+            (mpt:sh mpt:*htri* i (mpt:legalizar (+ tt 2)))
+            (mpt:sh mpt:*hnext* nn nn)
+            (setq nn q))
+          (setq fin T)))
+      ;; hacia atrás
+      (if (= e start)
+        (progn
+          (setq fin nil)
+          (while (not fin)
+            (setq q (mpt:gh mpt:*hprev* e))
+            (if (< (mpt:orient-i px py q e) 0.0)
+              (progn
+                (setq tt (mpt:agregar q i e -1 (mpt:gh mpt:*htri* e) (mpt:gh mpt:*htri* q)))
+                (mpt:legalizar (+ tt 2))
+                (mpt:sh mpt:*htri* q tt)
+                (mpt:sh mpt:*hnext* e e)
+                (setq e q))
+              (setq fin T)))))
+      ;; casco nuevo
+      (setq mpt:*inicio* e)
+      (mpt:sh mpt:*hprev* i e)
+      (mpt:sh mpt:*hnext* e i)
+      (mpt:sh mpt:*hprev* nn i)
+      (mpt:sh mpt:*hnext* i nn)
+      (mpt:sh mpt:*hhash* (mpt:clave px py) i)
+      (mpt:sh mpt:*hhash* (mpt:clave (mpt:px e) (mpt:py e)) e))
+    (setq mpt:*saltados* (1+ mpt:*saltados*))))
+
+;; Triangula los n puntos de mpt:*x* mpt:*y*. Devuelve cuántos triángulos
+;; hizo (0 si los puntos están alineados).
+(defun mpt:triangular (n / i i0 i1 i2 ax ay bx by cxx cyy xmn ymn xmx ymx dmin c k
+                         px py xp yp dists ids)
+  (setq mpt:*nt* 0 mpt:*saltados* 0
+        mpt:*t* (mpt:arreglo 3 (* 3 (max 1 (- (* 2 n) 5))))
+        mpt:*h* (mpt:arreglo 3 (* 3 (max 1 (- (* 2 n) 5)))))
+  (if (>= n 3)
+    (progn
+      (setq i 0 xmn 1e99 ymn 1e99 xmx -1e99 ymx -1e99)
+      (while (< i n)
+        (setq px (mpt:px i) py (mpt:py i)
+              xmn (min xmn px) xmx (max xmx px) ymn (min ymn py) ymx (max ymx py) i (1+ i)))
+      (setq cxx (/ (+ xmn xmx) 2.0) cyy (/ (+ ymn ymx) 2.0)
+            ;; semilla: el punto más cerca del centro, el más cerca de él...
+            i0 (mpt:mas-cerca n cxx cyy -1) ax (mpt:px i0) ay (mpt:py i0)
+            i1 (mpt:mas-cerca n ax ay i0) bx (mpt:px i1) by (mpt:py i1)
+            ;; ... y el que forma con ellos el círculo más chico
+            i 0 dmin nil i2 nil)
+      (while (< i n)
+        (if (and (/= i i0) (/= i i1)
+                 (setq c (mpt:circulo ax ay bx by (mpt:px i) (mpt:py i)))
+                 (or (null dmin) (< (car c) dmin)))
+          (setq dmin (car c) i2 i))
+        (setq i (1+ i)))
+      (if i2
+        (progn
+          (if (< (mpt:orient ax ay bx by (mpt:px i2) (mpt:py i2)) 0.0)
+            (setq k i1 i1 i2 i2 k bx (mpt:px i1) by (mpt:py i1)))
+          (setq c (mpt:circulo ax ay bx by (mpt:px i2) (mpt:py i2))
+                mpt:*cx* (cadr c) mpt:*cy* (caddr c)
+                i 0 dists nil)
+          ;; los demás, por distancia al centro de ese círculo
+          (while (< i n)
+            (setq px (- (mpt:px i) mpt:*cx*) py (- (mpt:py i) mpt:*cy*)
+                  dists (cons (+ (* px px) (* py py)) dists) i (1+ i)))
+          (setq ids (vl-sort-i (reverse dists) '<) dists nil
+                mpt:*nh* (max 1 (fix (+ 0.999999 (sqrt n))))
+                mpt:*hprev* (mpt:arreglo 3 n)
+                mpt:*hnext* (mpt:arreglo 3 n)
+                mpt:*htri* (mpt:arreglo 3 n)
+                mpt:*hhash* (mpt:arreglo 3 mpt:*nh*)
+                mpt:*inicio* i0)
+          (vlax-safearray-fill mpt:*hhash* (mpt:lista mpt:*nh* -1))
+          (mpt:sh mpt:*hnext* i0 i1) (mpt:sh mpt:*hprev* i2 i1)
+          (mpt:sh mpt:*hnext* i1 i2) (mpt:sh mpt:*hprev* i0 i2)
+          (mpt:sh mpt:*hnext* i2 i0) (mpt:sh mpt:*hprev* i1 i0)
+          (mpt:sh mpt:*htri* i0 0) (mpt:sh mpt:*htri* i1 1) (mpt:sh mpt:*htri* i2 2)
+          (mpt:sh mpt:*hhash* (mpt:clave ax ay) i0)
+          (mpt:sh mpt:*hhash* (mpt:clave bx by) i1)
+          (mpt:sh mpt:*hhash* (mpt:clave (mpt:px i2) (mpt:py i2)) i2)
+          (mpt:agregar i0 i1 i2 -1 -1 -1)
+          (setq k 0 xp nil yp nil)
+          (foreach i ids
+            (setq px (mpt:px i) py (mpt:py i))
+            (if (and (not (and xp (= px xp) (= py yp)))
+                     (progn (setq xp px yp py) T)
+                     (/= i i0) (/= i i1) (/= i i2))
+              (mpt:insertar i px py))
+            (if (= (rem (setq k (1+ k)) 5000) 0)
+              (princ (strcat "\r  Triangulando: " (itoa k) " de " (itoa n) " puntos..."))))
+          (setq mpt:*hprev* nil mpt:*hnext* nil mpt:*htri* nil mpt:*hhash* nil)))))
+  (/ mpt:*nt* 3))
+
+;;; --- ubicar un punto e interpolar ---------------------------------------
+;; ¿(qx qy) dentro del triángulo tt (o sobre su borde)?
+(defun mpt:dentro-p (qx qy tt / a b c)
+  (setq a (mpt:gt tt) b (mpt:gt (+ tt 1)) c (mpt:gt (+ tt 2)))
+  (and (>= (mpt:orient-i qx qy a b) 0.0) (>= (mpt:orient-i qx qy b c) 0.0)
+       (>= (mpt:orient-i qx qy c a) 0.0)))
+
+(defun mpt:buscar-todos (qx qy / tt r)
+  (setq tt 0 r nil)
+  (while (and (not r) (< tt mpt:*nt*))
+    (if (mpt:dentro-p qx qy tt) (setq r tt))
+    (setq tt (+ tt 3)))
+  r)
+
+;; Triángulo (índice de su primera arista) que contiene (qx qy), o nil si
+;; queda fuera de la red. Camina desde el último triángulo visitado: los
+;; puntos de la malla van en orden, así que casi siempre está al lado.
+;; Las coordenadas van redondeadas a la unidad de la red: así la
+;; orientación es exacta y el recorrido no se queda dando vueltas.
+(defun mpt:localizar (qx qy / tt k a b h fin pasos r)
+  (setq tt mpt:*ultimo* pasos 0 fin nil r nil)
+  (while (not fin)
+    (setq k 0 h nil)
+    (while (and (< k 3) (not h))
+      (setq a (vlax-safearray-get-element mpt:*t* (+ tt k))
+            b (vlax-safearray-get-element mpt:*t* (+ tt (rem (+ k 1) 3))))
+      (if (< (mpt:orient-i qx qy a b) 0.0) (setq h (+ tt k)) (setq k (1+ k))))
+    (cond
+      ((null h) (setq r tt fin T))                               ; adentro
+      ((= (setq h (mpt:gh mpt:*h* h)) -1) (setq fin T))          ; fuera de la red
+      ((> (setq pasos (1+ pasos)) (+ 50 mpt:*nt*))               ; no debería pasar
+       (setq r (mpt:buscar-todos qx qy) fin T))
+      (T (setq tt (- h (rem h 3))))))
+  (setq mpt:*ultimo* (if r r tt))
+  r)
+
+;; ¿Algún lado del triángulo a b c es mayor que MALLA_LADO_MAX?
+(defun mpt:largo-p (a b c)
+  (and (> mpt:*lado2* 0.0)
+       (or (> (mpt:d2 a b) mpt:*lado2*) (> (mpt:d2 b c) mpt:*lado2*) (> (mpt:d2 c a) mpt:*lado2*))))
+
+;; Z de la red en el punto pt (x y) del dibujo, o nil fuera de ella
+(defun mpt:z (pt / qx qy tt a b c wa wb wc w)
+  (setq qx (/ (- (car pt) mpt:*x0*) mpt:*u*) qy (/ (- (cadr pt) mpt:*y0*) mpt:*u*))
+  (if (and mpt:*nt* (> mpt:*nt* 0)
+           (> qx -0.5) (> qy -0.5) (< qx (+ mpt:*xm* 0.5)) (< qy (+ mpt:*ym* 0.5))
+           (setq tt (mpt:localizar (float (fix (+ qx 0.5))) (float (fix (+ qy 0.5))))))
+    (progn
+      (setq a (mpt:gt tt) b (mpt:gt (+ tt 1)) c (mpt:gt (+ tt 2)))
+      (if (not (mpt:largo-p a b c))
+        (progn
+          (setq wa (mpt:orient-i qx qy b c)
+                wb (mpt:orient (mpt:px a) (mpt:py a) qx qy (mpt:px c) (mpt:py c))
+                wc (mpt:orient (mpt:px a) (mpt:py a) (mpt:px b) (mpt:py b) qx qy)
+                w (+ wa wb wc))
+          (if (/= w 0.0)
+            (/ (+ (* wa (mpt:pz a)) (* wb (mpt:pz b)) (* wc (mpt:pz c))) w)
+            (/ (+ (mpt:pz a) (mpt:pz b) (mpt:pz c)) 3.0)))))))
+
+;;; --- preparar la red ------------------------------------------------------
+;; Lado típico (mediana de una muestra) y más largo de la red, en unidades
+;; del dibujo
+(defun mpt:lados (/ tt paso a b c l1 l2 l3 mayor muestra)
+  (setq tt 0 mayor 0.0 muestra nil paso (* 3 (max 1 (/ mpt:*nt* 1200))))
+  (while (< tt mpt:*nt*)
+    (setq a (mpt:gt tt) b (mpt:gt (+ tt 1)) c (mpt:gt (+ tt 2))
+          l1 (mpt:d2 a b) l2 (mpt:d2 b c) l3 (mpt:d2 c a)
+          mayor (max mayor l1 l2 l3))
+    (if (= (rem tt paso) 0) (setq muestra (cons l1 (cons l2 (cons l3 muestra)))))
+    (setq tt (+ tt 3)))
+  (list (* mpt:*u* (sqrt (nth (nth (/ (length muestra) 2) (vl-sort-i muestra '<)) muestra)))
+        (* mpt:*u* (sqrt mayor))))
+
+;; datos: lista de (capa x y z). Deja fuera los puntos de la capa de la
+;; malla (son de una malla anterior) y los de Z = 0 (salvo cero = T); junta
+;; los repetidos (misma X,Y) promediando su Z, y arma la red.
+;; Devuelve (puntos zmin zmax triángulos lado-típico lado-mayor) o nil.
+(defun mpt:preparar (datos capa-malla cero lado-max / pts de-malla ceros x0 y0 x1 y1 m u
+                       lx ly lz rx ry rz claves xx yy z gx gy gs cuenta rep n zmin zmax ntri lados)
+  (setq de-malla 0 ceros 0 x0 1e99 y0 1e99 x1 -1e99 y1 -1e99 zmin 1e99 zmax -1e99)
+  (foreach d datos
+    (cond
+      ((and capa-malla (= (strcase (car d)) (strcase capa-malla))) (setq de-malla (1+ de-malla)))
+      ((and (not cero) (equal (cadddr d) 0.0 1e-9)) (setq ceros (1+ ceros)))
+      (T
+       (setq pts (cons (cdr d) pts)
+             x0 (min x0 (cadr d)) x1 (max x1 (cadr d))
+             y0 (min y0 (caddr d)) y1 (max y1 (caddr d))
+             zmin (min zmin (cadddr d)) zmax (max zmax (cadddr d))))))
+  (if (> de-malla 0)
+    (princ (strcat "\n  " (itoa de-malla) " puntos de la capa " capa-malla " (malla anterior): no se usan.")))
+  (if (> ceros 0)
+    (princ (strcat "\n  " (itoa ceros) " puntos con Z = 0: no se usan (para usarlos: MEMO_CONFIG > MALLA_CURVA_CERO = SI).")))
+  (setq m (length pts) mpt:*nt* 0)
+  (cond
+    ((< m 3)
+     (princ (strcat "\nERROR: se necesitan al menos 3 puntos con elevación (hay " (itoa m) ")."))
+     nil)
+    (T
+     ;; enteros relativos a la esquina: décimas de milímetro (más grueso si
+     ;; el área pasa de 4 km, para que la orientación siga exacta)
+     (setq u (max 0.0001 (/ (max (- x1 x0) (- y1 y0)) 4e7))
+           mpt:*x0* x0 mpt:*y0* y0 mpt:*u* u)
+     (foreach p pts
+       (setq lx (cons (float (fix (+ 0.5 (/ (- (car p) x0) u)))) lx)
+             ly (cons (float (fix (+ 0.5 (/ (- (cadr p) y0) u)))) ly)
+             lz (cons (float (caddr p)) lz)))
+     (setq rx (mpt:arreglo 5 m) ry (mpt:arreglo 5 m) rz (mpt:arreglo 5 m))
+     (vlax-safearray-fill rx lx)
+     (vlax-safearray-fill ry ly)
+     (vlax-safearray-fill rz lz)
+     ;; repetidos: misma clave tras ordenar
+     (setq claves (mapcar '(lambda (a b) (+ (* a 4.1e7) b)) lx ly)
+           lx nil ly nil lz nil gx nil rep 0)
+     (foreach i (vl-sort-i claves '<)
+       (setq xx (vlax-safearray-get-element rx i) yy (vlax-safearray-get-element ry i)
+             z (vlax-safearray-get-element rz i))
+       (if (and gx (= xx gx) (= yy gy))
+         (setq gs (+ gs z) cuenta (1+ cuenta) rep (1+ rep))
+         (progn
+           (if gx (setq lx (cons gx lx) ly (cons gy ly) lz (cons (/ gs cuenta) lz)))
+           (setq gx xx gy yy gs z cuenta 1))))
+     (setq lx (cons gx lx) ly (cons gy ly) lz (cons (/ gs cuenta) lz)
+           rx nil ry nil rz nil claves nil
+           n (length lx)
+           mpt:*xm* (float (fix (+ 0.5 (/ (- x1 x0) u))))       ; X Y enteros más grandes
+           mpt:*ym* (float (fix (+ 0.5 (/ (- y1 y0) u))))
+           mpt:*x* (mpt:arreglo 5 n) mpt:*y* (mpt:arreglo 5 n)
+           mpt:*z* (mpt:arreglo 5 n))
+     (vlax-safearray-fill mpt:*x* lx)
+     (vlax-safearray-fill mpt:*y* ly)
+     (vlax-safearray-fill mpt:*z* lz)
+     (setq lx nil ly nil lz nil)
+     (if (> rep 0)
+       (princ (strcat "\n  " (itoa rep) " puntos repetidos (misma X,Y): se promedió su Z.")))
+     (princ (strcat "\nTriangulando " (itoa n) " puntos..."))
+     (setq ntri (if (>= n 3) (mpt:triangular n) 0)
+           mpt:*ultimo* 0
+           mpt:*lado2* (if (and lado-max (> lado-max 0.0)) (expt (/ lado-max u) 2) 0.0))
+     (cond
+       ((< n 3)
+        (princ "\nERROR: se necesitan al menos 3 puntos en lugares distintos.")
+        nil)
+       ((= ntri 0)
+        (princ "\nERROR: los puntos están todos en una línea; no forman triángulos.")
+        nil)
+       (T
+        (setq lados (mpt:lados))
+        (if (> mpt:*saltados* 0)
+          (princ (strcat "\n  " (itoa mpt:*saltados*) " puntos casi encimados de otro: no se usan.")))
+        (princ (strcat "\r  Red: " (itoa ntri) " triángulos con " (itoa n) " puntos; lado típico "
+                       (rtos (car lados) 2 2) ", el más largo " (rtos (cadr lados) 2 2) "."))
+        (if (> mpt:*lado2* 0.0)
+          (princ (strcat "\n  Sin malla en triángulos con un lado mayor de " (rtos lado-max 2 2)
+                         " (MEMO_CONFIG > MALLA_LADO_MAX)."))
+          (princ "\n  La malla cubre el contorno de los puntos; para quitar triángulos largos sobre zonas sin datos: MEMO_CONFIG > MALLA_LADO_MAX."))
+        (list n zmin zmax ntri (car lados) (cadr lados)))))))
+
+;; Libera la memoria de la red
+(defun mpt:liberar ()
+  (setq mpt:*x* nil mpt:*y* nil mpt:*z* nil mpt:*t* nil mpt:*h* nil mpt:*nt* 0))
+
+;; ¿Capa encendida y sin congelar? (con memoria por capa)
+(defun mpt:capa-visible-p (lay / r v)
+  (if (setq r (assoc (strcase lay) mpt:*capas*))
+    (cdr r)
+    (progn
+      (setq r (tblsearch "LAYER" lay)
+            v (and r (>= (cdr (assoc 62 r)) 0) (= 0 (logand 1 (cdr (assoc 70 r))))))
+      (setq mpt:*capas* (cons (cons (strcase lay) v) mpt:*capas*))
+      v)))
+
+;; Pide los puntos (POINT con Z) y arma la red; devuelve lo de mpt:preparar
+(defun mpt:desde-dibujo (capa-malla / ss todos i d datos ocultos)
+  (princ "\nSeleccione los puntos con elevación (objetos PUNTO), o Enter para usar todos los visibles:")
+  (setq ss (ssget '((0 . "POINT"))) mpt:*capas* nil i 0 ocultos 0)
+  (if (null ss) (setq ss (ssget "X" '((0 . "POINT") (410 . "Model"))) todos T))
+  (if ss
+    (while (< i (sslength ss))
+      (setq d (entget (ssname ss i)))
+      (if (and todos (not (mpt:capa-visible-p (cdr (assoc 8 d)))))
+        (setq ocultos (1+ ocultos))
+        (setq datos (cons (cons (cdr (assoc 8 d)) (cdr (assoc 10 d))) datos)))
+      (setq i (1+ i))))
+  (if (> ocultos 0) (princ (strcat "\n  " (itoa ocultos) " puntos en capas apagadas o congeladas: no se usan.")))
+  (if datos
+    (mpt:preparar datos capa-malla (= (strcase (mpt:cfg "MALLA_CURVA_CERO")) "SI") (mpt:cfg-num "MALLA_LADO_MAX"))
+    (progn
+      (princ "\nERROR: no hay puntos (POINT) para interpolar. Impórtelos con ICE o IXYZ.")
+      nil)))
 
 ;;; =====================================================================
 ;;;  MEMO_MallaInterp.lsp - Interpolación ENTRE curvas de nivel
@@ -333,6 +821,7 @@
 (setq *mp-def-leyenda*     nil)
 (setq *mp-def-csv*         nil)
 (setq *mp-def-csv-nom*     "MALLA_PUNTOS")
+(setq *mp-def-datos*      "PUNTOS")    ; PUNTOS o CURVAS (recuerda la última mientras el dibujo esté abierto)
 
 ;; ============================================================
 ;; DCL INTEGRADO - Escribir dialogo de configuracion a temp file
@@ -346,6 +835,13 @@
   ;; --- SECCION MALLA ---
   (write-line "    : boxed_column {" f)
   (write-line "      label = \"Malla de Puntos\";" f)
+  (write-line "      : row {" f)
+  (write-line "        : text { label = \"Interpolar desde:\"; width = 18; fixed_width = true; }" f)
+  (write-line "        : radio_row { key = \"rr_datos\";" f)
+  (write-line "          : radio_button { key = \"rb_puntos\"; label = \"Puntos con elevacion\"; }" f)
+  (write-line "          : radio_button { key = \"rb_curvas\"; label = \"Curvas de nivel\"; }" f)
+  (write-line "        }" f)
+  (write-line "      }" f)
   (write-line "      : row {" f)
   (write-line "        : text { label = \"Distancia X:\"; width = 18; fixed_width = true; }" f)
   (write-line "        : edit_box { key = \"eb_dx\"; edit_width = 10; }" f)
@@ -555,11 +1051,13 @@
     (= (get_tile "tgl_leyenda") "1")
     (= (get_tile "tgl_csv") "1")
     (if (= (get_tile "eb_csv_nom") "") "MALLA_PUNTOS" (get_tile "eb_csv_nom"))
+    (if (= (get_tile "rb_curvas") "1") "CURVAS" "PUNTOS")
   )
 )
 
 ;; Inicializar valores del dialogo con las variables globales
 (defun mp:dlg-inicializar ()
+  (set_tile (if (= *mp-def-datos* "CURVAS") "rb_curvas" "rb_puntos") "1")
   (set_tile "eb_dx" (rtos *mp-def-dx* 2 2))
   (set_tile "eb_dy" (rtos *mp-def-dy* 2 2))
   (if *mp-def-color-on*
@@ -618,7 +1116,11 @@
     (strcat
       "MALLA-PUNTOS v4.7\n"
       "======================\n\n"
-      "1. Configure las distancias de la malla (X/Y).\n"
+      "1. Elija de donde interpolar:\n"
+      "   - PUNTOS con elevacion: red de triangulos (TIN), como\n"
+      "     CivilCAD. La malla pasa por los puntos medidos.\n"
+      "   - CURVAS de nivel: entre la curva cercana y la siguiente.\n"
+      "   Configure las distancias de la malla (X/Y).\n"
       "2. Active COLOREO para puntos por rango de cota Z.\n"
       "   - Elija numero de capas (5/10/15/20/personalizado).\n"
       "   - El prefijo nombra las capas (ej: MP_COTA_1, MP_COTA_2...).\n"
@@ -632,12 +1134,17 @@
       "DESPUES del dialogo:\n"
       "  - Puede seleccionar poligonos de recorte (Si).\n"
       "  - Puede DIBUJAR un poligono de recorte (Dibujar).\n"
-      "  - O indicar el area de la malla (No).\n\n"
+      "  - O indicar el area de la malla (No).\n"
+      "  - Con PUNTOS, al final seleccione los puntos\n"
+      "    (Enter = todos los puntos visibles).\n\n"
       "COMANDOS:\n"
       "  MALLA-PUNTOS   -> comando principal\n"
-      "  MP / MLL       -> alias\n"
+      "  MLL            -> alias\n"
       "  EXPORTAR-PUNTOS / EXP -> exportar CSV\n\n"
       "NOTAS:\n"
+      "  - PUNTOS: objetos PUNTO con Z (de ICE o IXYZ). Fuera del\n"
+      "    contorno de los puntos no se pone malla. MEMO_CONFIG >\n"
+      "    lado maximo quita triangulos largos sobre huecos.\n"
       "  - Las curvas deben estar en capas: CVL_CURV_D / CVL_CURV_G\n"
       "  - Las curvas deben tener elevacion asignada (DXF 38).\n"
       "  - Los puntos se muestran como circulo con punto central\n"
@@ -995,7 +1502,7 @@
 ;; DIALOGO DE RESULTADOS (DCL temporal)
 ;; ============================================================
 (defun mp-show-dialog (count total-pts contour-count use-poly poly-count elapsed
-                       export-file color-on num-capas capas-info
+                       export-file color-on num-capas capas-info datos-modo
                        / dcl_file dcl_id time-str)
   (setq time-str (mp-format-time elapsed))
   (setq dcl_file (strcat (getvar "TEMPPREFIX") "mp_result.dcl"))
@@ -1018,7 +1525,9 @@
       (write-line "      : text { key = \"total\"; width = 15; }" file)
       (write-line "    }" file)
       (write-line "    : row {" file)
-      (write-line "      : text { label = \"Curvas utilizadas:\"; width = 25; }" file)
+      (write-line (strcat "      : text { label = \""
+                          (if (= datos-modo "CURVAS") "Curvas utilizadas:" "Puntos utilizados:")
+                          "\"; width = 25; }") file)
       (write-line "      : text { key = \"curves\"; width = 15; }" file)
       (write-line "    }" file)
       (write-line "    : row {" file)
@@ -1135,7 +1644,8 @@
   leyenda-on csv-on csv-nom export-file export-opt
   lista-previas idx poly-idx dcl-id ruta-dcl
   old-osmode lay-ent lay-name lay-data draw-ok ent-new
-  resp-poly resp-poly-ok old-pdmode old-pdsize)
+  resp-poly resp-poly-ok old-pdmode old-pdsize
+  datos-modo red-info)
 
   (setq ok T)
   (setq start-time (getvar "DATE"))
@@ -1155,6 +1665,7 @@
     (if old-filedia (setvar "FILEDIA" old-filedia))
     (if old-pdmode (setvar "PDMODE" old-pdmode))
     (if old-pdsize (setvar "PDSIZE" old-pdsize))
+    (mpt:liberar)
     (if (not (wcmatch (strcase msg)
               "*CANCEL*,*EXIT*,*QUIT*,*INTERRUPCION*,*BREAK*,*ABORT*"))
       (princ (strcat "\n[ERROR] " msg))
@@ -1243,6 +1754,8 @@
   (setq leyenda-on       (nth 14 cfg))
   (setq csv-on           (nth 15 cfg))
   (setq csv-nom          (nth 16 cfg))
+  (setq datos-modo (if (= (nth 17 cfg) "CURVAS") "CURVAS" "PUNTOS"))
+  (setq *mp-def-datos* datos-modo)
 
   (if (not mp-dx) (setq mp-dx 0.50))
   (if (not mp-dy) (setq mp-dy 0.50))
@@ -1271,9 +1784,11 @@
 
   (princ "\n")
   (princ "============================================================\n")
-  (princ "      MALLA DE PUNTOS v4.7 + MEMO (entre curvas)\n")
+  (princ "      MALLA DE PUNTOS v4.7 + MEMO (puntos o curvas)\n")
   (princ "============================================================\n")
   (princ (strcat "\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))
+  (princ (strcat "\n  Interpolar desde: "
+    (if (= datos-modo "CURVAS") "CURVAS DE NIVEL" "PUNTOS con elevación (red de triángulos)")))
   (if color-on
     (progn
       (princ (strcat "\n  Coloreo: SI (" (itoa num-capas) " capas, prefijo: " color-prefijo ")"))
@@ -1486,9 +2001,32 @@
   )
 
   ;; ============================================================
-  ;; 5) Buscar curvas y preparar capas
+  ;; 5) Puntos o curvas, y capas de color
   ;; ============================================================
-  (if ok
+  (if (and ok (= datos-modo "PUNTOS"))
+    (progn
+      (setq red-info (mpt:desde-dibujo pt-layer))
+      (if (not red-info)
+        (setq ok nil)
+        (progn
+          (setq contour-count (car red-info))
+          (if color-on
+            (progn
+              (setq min-z (cadr red-info) max-z (caddr red-info))
+              (princ (strcat "\nRango cotas: " (rtos min-z 2 2) " a " (rtos max-z 2 2)))
+              (princ (strcat "\nCalculando " (itoa num-capas) " rangos de color..."))
+              (setq capas-resultado
+                (mp-generar-capas min-z max-z num-capas batimetria color-prefijo))
+              (setq capas-info (car capas-resultado))
+              (setq color-intervalo (cadr capas-resultado))
+              (princ (strcat "  Intervalo/rango: " (rtos color-intervalo 2 3)))
+            )
+          )
+        )
+      )
+    )
+  )
+  (if (and ok (= datos-modo "CURVAS"))
     (progn
       (princ "\nBuscando curvas con elevacion...")
       (setq ss-cont (ssget "X" (list (cons 0 "LWPOLYLINE"))))
@@ -1537,13 +2075,8 @@
                   (setq all-elevs (mapcar 'car contour-data))
                   (setq min-z (apply 'min all-elevs))
                   (setq max-z (apply 'max all-elevs))
-                  (if batimetria
-                    (progn
-                      (setq tmp-z min-z)
-                      (setq min-z (- max-z))
-                      (setq max-z (- tmp-z))
-                    )
-                  )
+                  ;; MemoPRO: BATIMETRIA sólo invierte la escala de colores; antes invertía
+                  ;; también este rango (no la Z de cada punto) y todo salía de un color
                   (princ (strcat "\nRango cotas: " (rtos min-z 2 2) " a " (rtos max-z 2 2)))
                   (princ (strcat "\nCalculando " (itoa num-capas) " rangos de color..."))
                   (setq capas-resultado
@@ -1632,6 +2165,7 @@
         )
       )
 
+      (if ok (progn
       (princ "\nGenerando puntos...")
       (setq count 0 total-pts 0 j 0 point-list nil)
 
@@ -1656,7 +2190,7 @@
           (if inside-poly
             (progn
               (setq pt (list gx gy))
-              (setq gz (mpi:elevacion pt prepared-curves power))
+              (setq gz (if red-info (mpt:z pt) (mpi:elevacion pt prepared-curves power)))
               (if gz
                 (progn
                   (setq gz
@@ -1759,7 +2293,11 @@
       (princ "\n============================================================")
       (princ (strcat "\n  Puntos generados: " (itoa count)))
       (princ (strcat "\n  Puntos evaluados: " (itoa total-pts)))
-      (princ (strcat "\n  Curvas utilizadas: " (itoa contour-count)))
+      (if red-info
+        (princ (strcat "\n  Puntos utilizados: " (itoa contour-count)
+                       " (" (itoa (nth 3 red-info)) " triángulos)"))
+        (princ (strcat "\n  Curvas utilizadas: " (itoa contour-count)))
+      )
       (if color-on
         (progn
           (princ (strcat "\n  Coloreo: SI (" (itoa num-capas) " rangos, capa: " pt-layer ")"))
@@ -1786,7 +2324,9 @@
         export-file color-on
         (if color-on num-capas 0)
         (if color-on capas-info nil)
+        datos-modo
       )
+      ))
     )
   )
 
@@ -1802,6 +2342,7 @@
   (if old-pdsize (setvar "PDSIZE" old-pdsize))
 
   (setq *mp:cfg* nil)
+  (mpt:liberar)
   (setvar "CMDECHO" old-cmdecho)
   (setvar "FILEDIA" old-filedia)
   (princ)

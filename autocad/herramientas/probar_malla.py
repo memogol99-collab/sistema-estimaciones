@@ -1,24 +1,57 @@
 # -*- coding: utf-8 -*-
 """
-Prueba automática de la interpolación de MALLA-PUNTOS (sin AutoCAD).
+Prueba automática de MALLA-PUNTOS (sin AutoCAD).
 
 Ejecuta el código AutoLISP REAL del bundle (MP_MallaPuntos.lsp) con el
-intérprete minilisp.py sobre terrenos sintéticos cuya elevación exacta se
-conoce, y compara el método nuevo (ENTRECURVAS) con el anterior (IDW).
+intérprete minilisp.py:
+
+1. Curvas: terrenos sintéticos cuya elevación exacta se conoce; compara el
+   método nuevo (ENTRECURVAS) con el anterior (IDW).
+2. Puntos: la red de triángulos (TIN). Revisa con aritmética exacta que sea
+   de Delaunay (ningún punto dentro del círculo de un triángulo vecino), que
+   cubra justo el contorno de los puntos, que un plano salga exacto y los
+   casos especiales (repetidos, alineados, Z = 0, capa de la malla, lado
+   máximo). Si está scipy, compara además los triángulos con los de scipy.
+3. El comando completo con un AutoCAD simulado (cuadro, selección, puntos
+   creados): desde puntos, desde puntos con batimetría y color, desde curvas,
+   No a la advertencia de muchos puntos y puntos alineados.
 
     python herramientas/probar_malla.py
 """
 import math
 import os
+import random
 import sys
+import tempfile
+import time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-from minilisp import Lisp, Sym  # noqa: E402
+from minilisp import Lisp, Sym, T  # noqa: E402
 
 MALLA = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Topografia", "MP_MallaPuntos.lsp")
 
+FALLAS = []
 
+
+def chk(cond, msg):
+    print("   %s %s" % ("ok   " if cond else "FALLA", msg))
+    if not cond:
+        FALLAS.append(msg)
+
+
+def nuevo_lisp(cfg=None):
+    L = Lisp()
+    L.cargar(MALLA)
+    cfg = cfg or {}
+    L.glob[Sym("MEMO:CFG")] = lambda k: cfg.get(k, "")
+    L.glob[Sym("MEMO:CFG-NUM")] = lambda k: float(cfg.get(k, 0) or 0)
+    return L
+
+
+# ---------------------------------------------------------------------------
+# 1. Curvas
+# ---------------------------------------------------------------------------
 def circulo(r, n=72):
     return [[r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n)] for i in range(n)]
 
@@ -48,15 +81,12 @@ CASOS = [
 ]
 
 
-def main():
-    L = Lisp()
-    L.cargar(MALLA)
-    L.glob[Sym("MEMO:CFG")] = lambda k: ""
-    L.glob[Sym("MEMO:CFG-NUM")] = lambda k: 0.0
-    fallos = 0
-    for nombre, curvas, exacta, puntos, tolerancia in CASOS:
-        L.llamar("mpi:preparar", curvas)
-        prep = L.llamar("mp-prepare-curves", curvas)
+def curvas():
+    print("\n1. DESDE CURVAS")
+    L = nuevo_lisp()
+    for nombre, cv, exacta, puntos, tolerancia in CASOS:
+        L.llamar("mpi:preparar", cv)
+        prep = L.llamar("mp-prepare-curves", cv)
         print("== %s (%d puntos)" % (nombre, len(puntos)))
         for metodo, fn in (("ENTRECURVAS", lambda p: L.llamar("mpi:entre-curvas", p)),
                            ("IDW anterior", lambda p: L.llamar("mpi:idw", p, prep, 2))):
@@ -65,11 +95,444 @@ def main():
             huecos = sum(r is None for r in res)
             medio = sum(err) / len(err) if err else float("inf")
             print("   %-13s error medio %.3f m   máx %.3f m   puntos sin valor %d" % (metodo, medio, max(err or [0]), huecos))
-            if metodo == "ENTRECURVAS" and (medio > tolerancia or huecos):
-                fallos += 1
-                print("   ** FALLA: se esperaba error medio <= %.3f y 0 puntos sin valor" % tolerancia)
-    print("\nRESULTADO:", "OK" if not fallos else "%d caso(s) fallaron" % fallos)
-    return 1 if fallos else 0
+            if metodo == "ENTRECURVAS":
+                chk(medio <= tolerancia and not huecos,
+                    "ENTRECURVAS: error medio <= %.3f y 0 puntos sin valor" % tolerancia)
+
+
+# ---------------------------------------------------------------------------
+# 2. Puntos: red de triángulos
+# ---------------------------------------------------------------------------
+def casco(P):
+    """Contorno (casco convexo) en sentido contrario al reloj, sin puntos alineados."""
+    P = sorted(set(P))
+    if len(P) < 3:
+        return P
+
+    def cr(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, up = [], []
+    for p in P:
+        while len(lo) >= 2 and cr(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
+        lo.append(p)
+    for p in reversed(P):
+        while len(up) >= 2 and cr(up[-2], up[-1], p) <= 0:
+            up.pop()
+        up.append(p)
+    return lo[:-1] + up[:-1]
+
+
+def dist_contorno(H, x, y):
+    """> 0 dentro del contorno H, < 0 fuera (distancia al borde más cercano)."""
+    d = 1e99
+    for i in range(len(H)):
+        (ax, ay), (bx, by) = H[i], H[(i + 1) % len(H)]
+        d = min(d, ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / math.hypot(bx - ax, by - ay))
+    return d
+
+
+def red(L):
+    g = lambda n: L.glob.get(Sym(n.upper()))
+    nt = g("mpt:*nt*")
+    P = [(int(x), int(y)) for x, y in zip(g("mpt:*x*").datos, g("mpt:*y*").datos)]
+    return g("mpt:*t*").datos[:nt], g("mpt:*h*").datos[:nt], P
+
+
+def revisar_red(L):
+    """Errores de la red armada (con enteros de Python: exacto)."""
+    t, h, P = red(L)
+    err = []
+
+    def orient(a, b, c):
+        return (a[1] - c[1]) * (b[0] - c[0]) - (a[0] - c[0]) * (b[1] - c[1])
+    suma = 0
+    for k in range(0, len(t), 3):
+        o = orient(P[t[k]], P[t[k + 1]], P[t[k + 2]])
+        if o <= 0:
+            err.append("triángulo degenerado o al revés")
+        suma += o
+    H = casco(P)
+    area = abs(sum(H[i][0] * H[i - 1][1] - H[i - 1][0] * H[i][1] for i in range(len(H)))) / 2
+    if suma / 2 != area:
+        err.append("los triángulos no cubren justo el contorno (%g de %g)" % (suma / 2, area))
+    sig = lambda e: e - 2 if e % 3 == 2 else e + 1
+    for e in range(len(t)):
+        o = h[e]
+        if o != -1 and (h[o] != e or t[e] != t[sig(o)] or t[sig(e)] != t[o]):
+            err.append("vecinos mal enlazados")
+            break
+    if len(set(t)) + L.glob[Sym("MPT:*SALTADOS*")] != len(P):
+        err.append("puntos que no quedaron en la red")
+    malas = 0
+    for e in range(len(t)):
+        o = h[e]
+        if o == -1 or o < e:
+            continue
+        a0 = e - e % 3
+        p0, pr, pl = P[t[a0 + (e + 2) % 3]], P[t[e]], P[t[a0 + (e + 1) % 3]]
+        p1 = P[t[(o - o % 3) + (o + 2) % 3]]
+        dx, dy, ex, ey, fx, fy = (p0[0] - p1[0], p0[1] - p1[1], pr[0] - p1[0], pr[1] - p1[1], pl[0] - p1[0], pl[1] - p1[1])
+        ap, bp, cp = dx * dx + dy * dy, ex * ex + ey * ey, fx * fx + fy * fy
+        if dx * (ey * cp - bp * fy) - dy * (ex * cp - bp * fx) + ap * (ex * fy - ey * fx) < 0:
+            malas += 1
+    if malas:
+        err.append("%d aristas no cumplen Delaunay" % malas)
+    return err, len(t) // 3
+
+
+def preparar(L, pts, capas=None, capa_malla="MALLA_PUNTOS", cero=None, lado=0.0):
+    datos = [[(capas[i] if capas else "TOPO"), float(x), float(y), float(z)] for i, (x, y, z) in enumerate(pts)]
+    return L.llamar("mpt:preparar", datos, capa_malla, cero, lado)
+
+
+def puntos():
+    print("\n2. DESDE PUNTOS: RED DE TRIÁNGULOS")
+    L = nuevo_lisp()
+    z = lambda x, y: L.llamar("mpt:z", [float(x), float(y)])
+    rnd = random.Random(7)
+    try:
+        import numpy
+        from scipy.spatial import Delaunay
+    except ImportError:
+        Delaunay = None
+    # formas de nube de puntos
+    nubes = [
+        ("al azar, 600 puntos", [(rnd.uniform(0, 300), rnd.uniform(0, 200), rnd.uniform(10, 20)) for _ in range(600)]),
+        ("cuadrícula 20 x 20 (cuatro puntos en un círculo)", [(x * 5.0, y * 5.0, 1 + 0.1 * x + 0.3 * y) for x in range(20) for y in range(20)]),
+        ("6 transectos de 120 puntos (batimetría)", [(x * 0.5, y * 20.0 + rnd.uniform(-0.01, 0.01), rnd.uniform(-5, -1)) for y in range(6) for x in range(120)]),
+        ("6 transectos exactos (alineados)", [(x * 0.5, y * 20.0, -1.0 - y) for y in range(6) for x in range(120)]),
+        ("UTM, 400 puntos", [(560000 + rnd.uniform(0, 800), 2110000 + rnd.uniform(0, 600), rnd.uniform(1, 50)) for _ in range(400)]),
+        ("círculo de 64 y su centro", [(100 + 50 * math.cos(2 * math.pi * k / 64), 100 + 50 * math.sin(2 * math.pi * k / 64), 5.0) for k in range(64)] + [(100, 100, 9.0)]),
+    ]
+    for nombre, pts in nubes:
+        t0 = time.time()
+        r = preparar(L, pts)
+        err, ntri = revisar_red(L) if r else (["no armó la red"], 0)
+        chk(not err, "%s: %d triángulos, de Delaunay y cubre el contorno (%.1f s) %s" % (nombre, ntri, time.time() - t0, "; ".join(err)))
+        if Delaunay is not None and nombre.startswith("al azar"):
+            t, _, P = red(L)
+            A = {frozenset(t[k:k + 3]) for k in range(0, len(t), 3)}
+            B = {frozenset(map(int, s)) for s in Delaunay(numpy.array(P, dtype=float)).simplices}
+            chk(A == B, "%s: mismos triángulos que scipy" % nombre)
+    if Delaunay is None:
+        print("   (sin scipy: se omite la comparación con scipy)")
+
+    # plano: exacto (al redondeo de 0.1 mm de las coordenadas) y nada fuera del contorno
+    plano = lambda x, y: 12.5 + 0.03 * x - 0.07 * y
+    pts = [(x, y, plano(x, y)) for x, y in ((rnd.uniform(0, 200), rnd.uniform(0, 100)) for _ in range(300))]
+    r = preparar(L, pts)
+    chk(r and r[0] == 300 and abs(r[1] - min(p[2] for p in pts)) < 1e-9 and abs(r[2] - max(p[2] for p in pts)) < 1e-9,
+        "devuelve cuántos puntos y el rango de Z")
+    H = casco([(p[0], p[1]) for p in pts])
+    peor = malos = dentro = fuera = 0
+    for j in range(0, 101, 2):
+        for i in range(-10, 211, 2):
+            v, d = z(i, j), dist_contorno(H, i, j)
+            if abs(d) < 0.002:
+                continue
+            if d > 0:
+                dentro += 1
+                malos += v is None
+                peor = max(peor, abs(v - plano(i, j)) if v is not None else 0)
+            else:
+                fuera += 1
+                malos += v is not None
+    chk(malos == 0, "malla sólo dentro del contorno de los puntos (%d nodos dentro, %d fuera)" % (dentro, fuera))
+    chk(peor < 1e-5, "un plano sale exacto (error máx %.1e)" % peor)
+    chk(all(abs(z(x, y) - zz) < 1e-5 for x, y, zz in pts[:60]), "en cada punto medido da su propia Z")
+    dif = 0
+    for _ in range(200):
+        x, y = rnd.uniform(-5, 205), rnd.uniform(-5, 105)
+        u = L.glob[Sym("MPT:*U*")]
+        b = L.llamar("mpt:buscar-todos", float(int((x - L.glob[Sym("MPT:*X0*")]) / u + .5)), float(int((y - L.glob[Sym("MPT:*Y0*")]) / u + .5)))
+        dif += (z(x, y) is None) != (b is None)
+    chk(dif == 0, "el recorrido entre triángulos encuentra lo mismo que revisar todos (200 puntos al azar)")
+
+    cono = lambda x, y: 100 - 0.1 * math.hypot(x, y)
+    preparar(L, [(x, y, cono(x, y)) for x, y in ((rnd.uniform(-100, 100), rnd.uniform(-100, 100)) for _ in range(800))])
+    e = [abs(v - cono(x, y)) for x in range(-80, 81, 5) for y in range(-80, 81, 5) for v in [z(x, y)] if v is not None]
+    chk(len(e) > 900 and sum(e) / len(e) < 0.02, "cono con 800 puntos: error medio %.3f m" % (sum(e) / len(e)))
+
+    r = preparar(L, [(0, 0, 10), (0, 0, 12), (10, 0, 10), (0, 10, 10), (10, 10, 10)])
+    chk(r and r[0] == 4 and abs(z(0, 0) - 11) < 1e-9, "puntos repetidos: se juntan con la Z promedio")
+    r = preparar(L, [(0, 0, 5), (10, 0, 5), (0, 10, 5), (10, 10, 0), (5, 5, 99)], capas=["A", "A", "A", "A", "malla_puntos"])
+    chk(r and r[0] == 3, "sin los de Z = 0 ni los de la capa de la malla anterior")
+    r = preparar(L, [(0, 0, 5), (10, 0, 5), (0, 10, 5), (10, 10, 0)], cero=T)
+    chk(r and r[0] == 4 and abs(z(10, 10)) < 1e-9, "con MALLA_CURVA_CERO = SI usa los de Z = 0")
+    chk(preparar(L, [(0, 0, 1), (1, 1, 2)]) is None, "menos de 3 puntos: aviso y nada")
+    chk(preparar(L, [(0, 0, 1), (0, 0, 2), (0, 0, 3)]) is None, "3 puntos en el mismo lugar: aviso y nada")
+    chk(preparar(L, [(i, 2 * i, i + 1) for i in range(10)]) is None and z(1, 2) is None, "todos alineados: aviso y nada")
+    g1 = [(rnd.uniform(0, 20), rnd.uniform(0, 20), 5) for _ in range(40)]
+    g2 = [(rnd.uniform(80, 100), rnd.uniform(0, 20), 5) for _ in range(40)]
+    preparar(L, g1 + g2)
+    chk(z(50, 10) is not None, "dos grupos sin lado máximo: hay malla en el hueco entre ellos")
+    preparar(L, g1 + g2, lado=15.0)
+    chk(z(50, 10) is None and z(10, 10) is not None and z(90, 10) is not None,
+        "con lado máximo 15: sin malla en el hueco, sí sobre cada grupo")
+
+
+# ---------------------------------------------------------------------------
+# 3. El comando completo con un AutoCAD simulado
+# ---------------------------------------------------------------------------
+class Ename:
+    def __init__(self, i):
+        self.i = i
+
+
+def dot(a, b):
+    return ("DOT", a, b)
+
+
+def campo(datos, codigo):
+    for e in datos:
+        if isinstance(e, tuple) and e[0] == "DOT" and e[1] == codigo:
+            return e[2]
+        if isinstance(e, list) and e and e[0] == codigo:
+            return e[1:]
+    return None
+
+
+class CAD:
+    """Lo mínimo de AutoCAD que usa MALLA-PUNTOS: entidades, capas, selección,
+    variables, preguntas en la línea de comandos y cuadros de diálogo."""
+    RADIOS = (("rb_puntos", "rb_curvas"), ("rb_5", "rb_10", "rb_15", "rb_20", "rb_custom"))
+
+    def __init__(self, L, carpeta):
+        self.L, self.ents, self.capas = L, [], {"0": (7, 0)}
+        self.respuestas, self.selecciones, self.salida, self.dcl = [], [], [], {}
+        self.cuadro, self.inicial, self.resultado, self.tiles, self.acciones = {}, None, None, {}, {}
+        for k, v in dict(CMDECHO=1, FILEDIA=1, CMDACTIVE=0, DATE=2460000.5, PDMODE=0, PDSIZE=0.0, OSMODE=0,
+                         TEMPPREFIX=carpeta + os.sep, DWGPREFIX=carpeta + os.sep, TEXTSTYLE="Standard", CLAYER="0").items():
+            L.glob[Sym("*SYSVAR-%s*" % k)] = v
+        B = L.builtins
+        B[Sym("ENTMAKE")] = self.entmake
+        B[Sym("ENTGET")] = lambda e: [dot(-1, e)] + self.ents[e.i][1]
+        B[Sym("ENTDEL")] = self.entdel
+        B[Sym("SSGET")] = self.ssget
+        B[Sym("SSLENGTH")] = len
+        B[Sym("SSNAME")] = lambda ss, i: ss[i] if i < len(ss) else None
+        B[Sym("TBLSEARCH")] = self.tblsearch
+        B[Sym("GETSTRING")] = lambda *a: self.respuestas.pop(0)
+        B[Sym("GETPOINT")] = lambda *a: self.respuestas.pop(0)
+        B[Sym("GETCORNER")] = lambda *a: self.respuestas.pop(0)
+        B[Sym("COMMAND")] = B[Sym("VL-CMDF")] = lambda *a: None
+        B[Sym("OPEN")] = lambda ruta, modo: open(ruta, modo.lower(), encoding="latin-1")
+        B[Sym("WRITE-LINE")] = lambda s, f=None: (f.write(s + "\n") if f else self.salida.append(s)) and s
+        B[Sym("CLOSE")] = lambda f: f.close()
+        B[Sym("PRINC")] = lambda *a: (self.salida.append(a[0]) if a and isinstance(a[0], str) else None, a[0] if a else None)[1]
+        B[Sym("ALERT")] = lambda m: self.salida.append(m)
+
+        def salir(*a):
+            raise RuntimeError("exit")
+        B[Sym("EXIT")] = salir
+        B[Sym("LOAD_DIALOG")] = self.load_dialog
+        B[Sym("NEW_DIALOG")] = self.new_dialog
+        B[Sym("SET_TILE")] = self.set_tile
+        B[Sym("GET_TILE")] = lambda k: self.tiles.get(k, "0" if k.startswith(("rb_", "tgl_")) else "")
+        B[Sym("MODE_TILE")] = lambda *a: None
+        B[Sym("ACTION_TILE")] = lambda k, x: self.acciones.__setitem__(k, x)
+        B[Sym("START_DIALOG")] = self.start_dialog
+        B[Sym("DONE_DIALOG")] = lambda v=None: setattr(self, "hecho", 1 if v is None else v)
+        B[Sym("UNLOAD_DIALOG")] = lambda *a: None
+
+    # entidades y capas
+    def capa(self, nombre, color=7, flags=0):
+        self.capas[nombre.upper()] = (color, flags)
+
+    def entmake(self, d):
+        if campo(d, 0) == "LAYER":
+            self.capa(campo(d, 2), campo(d, 62) or 7, campo(d, 70) or 0)
+        else:
+            self.ents.append([Ename(len(self.ents)), list(d), True])
+        return d
+
+    def entdel(self, e):
+        self.ents[e.i][2] = not self.ents[e.i][2]
+        return e
+
+    def punto(self, capa, x, y, z):
+        self.entmake([dot(0, "POINT"), dot(8, capa), [10, float(x), float(y), float(z)]])
+
+    def vivas(self, tipo=None, capa=None):
+        return [d for _, d, v in self.ents if v and (tipo is None or campo(d, 0) == tipo)
+                and (capa is None or campo(d, 8).upper() == capa.upper())]
+
+    def tblsearch(self, tabla, nombre):
+        c = self.capas.get(nombre.upper()) if tabla.upper() == "LAYER" else None
+        return [dot(0, "LAYER"), dot(2, nombre), dot(62, c[0]), dot(70, c[1])] if c else None
+
+    def ssget(self, *a):
+        def pasa(d, filtro):
+            for p in filtro or []:
+                k, v = p[1], p[2]
+                valor = campo(d, k) if k != 410 else (campo(d, 410) or "Model")
+                if valor is None or str(valor).upper() not in [x.strip().upper() for x in str(v).split(",")]:
+                    return False
+            return True
+        if a and isinstance(a[0], str) and a[0].upper().lstrip("_") == "X":
+            filtro, cand = (a[1] if len(a) > 1 else None), [e for e in self.ents if e[2]]
+        else:
+            filtro, f = (a[0] if a else None), (self.selecciones.pop(0) if self.selecciones else None)
+            if f is None:
+                return None          # Enter: nada seleccionado
+            cand = [e for e in self.ents if e[2] and f(e[1])]
+        return [e[0] for e in cand if pasa(e[1], filtro)] or None
+
+    # cuadros de diálogo
+    def load_dialog(self, ruta):
+        self.dcl[os.path.basename(ruta)] = open(ruta, encoding="latin-1").read()
+        return 5
+
+    def new_dialog(self, nombre, *_):
+        self.actual, self.tiles, self.acciones = nombre, {}, {}
+        return T
+
+    def set_tile(self, k, v):
+        for g in self.RADIOS:
+            if k in g and v == "1":
+                for o in g:
+                    self.tiles[o] = "0"
+        self.tiles[k] = v
+        return v
+
+    def start_dialog(self):
+        if self.actual != "mp_config":
+            self.resultado = dict(self.tiles)
+            return 1
+        self.inicial = dict(self.tiles)          # lo que puso mp:dlg-inicializar
+        for k, v in self.cuadro.items():          # lo que "cambia el usuario"
+            self.set_tile(k, v)
+        self.hecho = None
+        self.L.ev(self.L.leer(self.acciones["btn_ok"])[0])
+        return self.hecho
+
+    def texto(self):
+        return "".join(s for s in self.salida if isinstance(s, str))
+
+
+def rgb(tc):
+    return (tc >> 16, (tc >> 8) & 255, tc & 255)
+
+
+def comando():
+    print("\n3. EL COMANDO COMPLETO (AutoCAD simulado)")
+    carpeta = tempfile.mkdtemp(prefix="malla_")
+    rnd = random.Random(11)
+    plano = lambda x, y: 12.0 + 0.02 * x + 0.05 * y
+
+    def preparar_dibujo(cfg=None, z=plano, n=200):
+        L = nuevo_lisp(cfg)
+        cad = CAD(L, carpeta)
+        cad.capa("TOPO")
+        cad.capa("APAGADA", -7)
+        cad.capa("MALLA_PUNTOS")
+        pts = [(rnd.uniform(5, 195), rnd.uniform(5, 95)) for _ in range(n)]
+        for x, y in pts:
+            cad.punto("TOPO", x, y, z(x, y))
+        for k in range(5):
+            cad.punto("APAGADA", 50 + k, 300, 999.0)       # capa apagada: no se usa
+            cad.punto("MALLA_PUNTOS", 10 * k, 10, 555.0)   # malla anterior: no se usa y se borra
+        return L, cad, pts
+
+    def correr(L, cad):
+        try:
+            L.llamar("c:MALLA-PUNTOS")
+            return True
+        except Exception as e:          # noqa: BLE001
+            print("   ERROR al correr: %r" % e)
+            return False
+
+    # A) desde puntos, opción por omisión
+    L, cad, pts = preparar_dibujo()
+    cad.cuadro = {"eb_dx": "10", "eb_dy": "10"}
+    cad.respuestas = ["", [0.0, 0.0], [200.0, 100.0]]     # sin polígono; esquinas
+    cad.selecciones = [None]                              # Enter: todos los puntos visibles
+    chk(correr(L, cad), "A) desde puntos: corre completo")
+    s = cad.texto()
+    chk('key = "rb_puntos"' in cad.dcl.get("mp_config.dcl", "") and cad.inicial.get("rb_puntos") == "1",
+        "A) el cuadro trae 'Interpolar desde' con Puntos marcado")
+    chk("Puntos utilizados: 200 (" in s and "5 puntos en capas apagadas" in s and "5 puntos de la capa MALLA_PUNTOS" in s,
+        "A) usa los 200 puntos visibles; avisa de los de la capa apagada y de la malla anterior")
+    malla = cad.vivas("POINT", "MALLA_PUNTOS")
+    H = casco([(x, y) for x, y in pts])
+    esperados = [(i, j) for j in range(0, 101, 10) for i in range(0, 201, 10) if dist_contorno(H, i, j) > 1e-6]
+    chk(len(malla) == len(esperados) and all(campo(d, 10)[2] != 555.0 for d in malla),
+        "A) %d puntos de malla: los nodos dentro del contorno (se esperaban %d); la malla anterior se borró" % (len(malla), len(esperados)))
+    chk(all(abs(campo(d, 10)[2] - plano(*campo(d, 10)[:2])) <= 0.0051 for d in malla), "A) Z del plano, redondeada a 2 decimales")
+    chk("Puntos utilizados:" in cad.dcl.get("mp_result.dcl", "") and cad.resultado.get("curves") == "200",
+        "A) el cuadro final dice 'Puntos utilizados: 200'")
+    chk(L.glob.get(Sym("MPT:*X*")) is None, "A) al terminar libera la memoria de la red")
+
+    # B) desde puntos con color y batimetría (Z negativas)
+    prof = lambda x, y: -2.0 - 0.05 * x - 0.02 * y
+    L, cad, pts = preparar_dibujo(z=prof)
+    cad.cuadro = {"eb_dx": "10", "eb_dy": "10", "tgl_color": "1", "rb_10": "1", "tgl_bati": "1"}
+    cad.respuestas = ["", [0.0, 0.0], [200.0, 100.0]]
+    cad.selecciones = [lambda d: campo(d, 8) == "TOPO"]   # selecciona sólo los de TOPO
+    chk(correr(L, cad), "B) desde puntos con color y batimetría: corre completo")
+    malla = cad.vivas("POINT", "MALLA_PUNTOS")
+    colores = {campo(d, 420) for d in malla}
+    hondo = min(malla, key=lambda d: campo(d, 10)[2])
+    bajo = max(malla, key=lambda d: campo(d, 10)[2])
+    chk(len(colores) >= 8, "B) los puntos salen de %d colores (antes, con batimetría, de uno solo)" % len(colores))
+    chk(rgb(campo(hondo, 420)) == (11, 9, 68) and rgb(campo(bajo, 420)) == (36, 18, 0),
+        "B) lo más hondo azul oscuro y lo menos hondo café (escala invertida)")
+
+    # C) desde curvas, y el cuadro recuerda la opción
+    L = nuevo_lisp()
+    cad = CAD(L, carpeta)
+    cad.capa("CVL_CURV_D")
+    for x in range(30, 301, 30):
+        cad.entmake([dot(0, "LWPOLYLINE"), dot(8, "CVL_CURV_D"), dot(38, 0.05 * x), dot(70, 0),
+                     [10, float(x), 0.0], [10, float(x), 200.0]])
+    cad.cuadro = {"eb_dx": "10", "eb_dy": "10", "rb_curvas": "1"}
+    cad.respuestas = ["", [0.0, 0.0], [300.0, 200.0]]
+    chk(correr(L, cad), "C) desde curvas: corre completo")
+    s = cad.texto()
+    malla = cad.vivas("POINT", "MALLA_PUNTOS")
+    dentro = [d for d in malla if 30 <= campo(d, 10)[0] <= 300]
+    chk("Curvas utilizadas: 10" in s and "Curvas utilizadas:" in cad.dcl.get("mp_result.dcl", ""),
+        "C) dice 'Curvas utilizadas: 10'")
+    chk(len(malla) == 31 * 21 and all(abs(campo(d, 10)[2] - 0.05 * campo(d, 10)[0]) <= 0.0061 for d in dentro),
+        "C) malla completa con la Z entre curvas (%d puntos)" % len(malla))
+    cad.cuadro = {"eb_dx": "10", "eb_dy": "10"}
+    cad.respuestas = ["", [0.0, 0.0], [300.0, 200.0]]
+    correr(L, cad)
+    chk(cad.inicial.get("rb_curvas") == "1" and cad.inicial.get("rb_puntos") == "0",
+        "C) la siguiente vez el cuadro ya trae Curvas marcado")
+
+    # D) No a la advertencia de muchos puntos: no genera nada
+    L, cad, pts = preparar_dibujo()
+    L.glob[Sym("*MP-MAX-PTS*")] = 5
+    cad.cuadro = {"eb_dx": "10", "eb_dy": "10"}
+    cad.respuestas = ["", [0.0, 0.0], [200.0, 100.0], "N"]
+    cad.selecciones = [None]
+    chk(correr(L, cad), "D) No a la advertencia: corre sin error")
+    malla = cad.vivas("POINT", "MALLA_PUNTOS")
+    chk("Cancelado." in cad.texto() and len(malla) == 5 and all(campo(d, 10)[2] == 555.0 for d in malla),
+        "D) no crea malla y deja la anterior como estaba")
+
+    # E) puntos alineados: aviso, nada más
+    L = nuevo_lisp()
+    cad = CAD(L, carpeta)
+    cad.capa("TOPO")
+    for k in range(20):
+        cad.punto("TOPO", 5.0 * k, 2.0 * k, 10.0 + k)
+    cad.cuadro = {"eb_dx": "10", "eb_dy": "10"}
+    cad.respuestas = ["", [0.0, 0.0], [100.0, 50.0]]
+    cad.selecciones = [None]
+    chk(correr(L, cad), "E) puntos alineados: corre sin error")
+    chk("todos en una l" in cad.texto() and not cad.vivas("POINT", "MALLA_PUNTOS") and L.glob.get(Sym("MPT:*X*")) is None,
+        "E) avisa que están alineados, no crea malla y libera la memoria")
+
+
+def main():
+    curvas()
+    puntos()
+    comando()
+    print("\nRESULTADO:", "OK" if not FALLAS else "%d prueba(s) fallaron" % len(FALLAS))
+    return 1 if FALLAS else 0
 
 
 if __name__ == "__main__":
