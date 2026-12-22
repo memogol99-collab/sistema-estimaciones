@@ -1,0 +1,314 @@
+# -*- coding: utf-8 -*-
+"""
+Prueba del recorte de ortofotos (en_prueba/ORTO_Ortofotos.lsp) sin AutoCAD.
+
+1) Las funciones de cálculo del LISP REAL, con minilisp: números, ventana de
+   píxeles, polígono recortado, archivo de mundo, colocación desde el
+   GeoTransform o el archivo de mundo y lectura de lo que dice gdalinfo.
+2) Si hay GDAL (gdal_translate, gdalwarp, gdalinfo) y python-gdal con numpy:
+   crea ortofotos de prueba, corre la MISMA línea de comandos que arma el
+   LISP (sólo se cambia cmd.exe por bash) y compara píxel por píxel con la
+   original, la máscara del polígono y la georreferencia.
+
+    python3 herramientas/probar_orto.py
+"""
+import math
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+from minilisp import Lisp, Sym  # noqa: E402
+
+LSP = os.path.join(os.path.dirname(AQUI), "en_prueba", "ORTO_Ortofotos.lsp")
+FALLAS = []
+
+
+def ver(desc, ok, detalle=""):
+    print(("  ok    " if ok else "  FALLA ") + desc + ("" if ok else "  -> " + str(detalle)))
+    if not ok:
+        FALLAS.append(desc)
+
+
+def cerca(a, b, tol=1e-6):
+    if isinstance(a, (list, tuple)):
+        return len(a) == len(b) and all(cerca(x, y, tol) for x, y in zip(a, b))
+    return abs(a - b) <= tol * max(1.0, abs(b))
+
+
+def lisp():
+    L = Lisp()
+    B = L.builtins
+    B[Sym("STRCASE")] = lambda s, low=None: s.lower() if low else s.upper()
+    B[Sym("VL-FILENAME-EXTENSION")] = lambda r: os.path.splitext(r.replace("\\", "/"))[1] or None
+    B[Sym("CADDDR")] = lambda l: l[3] if l and len(l) > 3 else None
+    L.cargar(LSP)
+    return L
+
+
+# ---------------------------------------------------------------- funciones
+def puras(L):
+    print("Funciones de cálculo del LISP")
+    f = lambda *a: L.llamar(*a)  # noqa: E731
+    for txt, val in (("575000.12", 575000.12), ("-0.25", -0.25), ("1.2345e-05", 1.2345e-05),
+                     ("0,25", 0.25), (" 3.1E+07 ", 3.1e7), ("2121000", 2121000.0)):
+        ver("orto:numero %r" % txt, cerca(f("ORTO:NUMERO", txt), val), f("ORTO:NUMERO", txt))
+    for x, txt in ((575000.125, "575000.125"), (0.25, "0.25"), (-0.25, "-0.25"), (5, "5"),
+                   (1e-05, "0.00001"), (-0.0, "0"), (2120775.0, "2120775")):
+        ver("orto:num %r" % x, f("ORTO:NUM", x) == txt, f("ORTO:NUM", x))
+    ver("archivos de mundo de .jp2", f("ORTO:MUNDOS", "C:\\o\\ORTO 2024.jp2") ==
+        ["C:\\o\\ORTO 2024.j2w", "C:\\o\\ORTO 2024.jp2w", "C:\\o\\ORTO 2024.wld"], f("ORTO:MUNDOS", "C:\\o\\ORTO 2024.jp2"))
+    ver("archivos de mundo de .TIF", f("ORTO:MUNDOS", "x.TIF")[0] == "x.tfw", f("ORTO:MUNDOS", "x.TIF"))
+    ver("archivos de mundo de .jpeg", f("ORTO:MUNDOS", "x.jpeg")[0] == "x.jgw", f("ORTO:MUNDOS", "x.jpeg"))
+
+    # colocación: archivo de mundo <-> GeoTransform, con giro
+    a = math.radians(30)
+    gt = [1000.0, 0.4 * math.cos(a), 0.4 * math.sin(a), 2000.0, 0.4 * math.sin(a), -0.4 * math.cos(a)]
+    h = 900
+    ins, u, v = f("ORTO:DESDE-GT", gt, h)
+    ul = f("ORTO:PUNTO", [0, h], ins, u, v)
+    ver("GeoTransform -> esquina superior izquierda", cerca(ul, [gt[0], gt[3]]), ul)
+    m = f("ORTO:MUNDO", ins, u, v, h)
+    ver("archivo de mundo: centro del primer píxel",
+        cerca(m[4:], [gt[0] + gt[1] / 2 + gt[2] / 2, gt[3] + gt[4] / 2 + gt[5] / 2]), m)
+    ver("archivo de mundo -> misma colocación", cerca(f("ORTO:DESDE-MUNDO", m, h), [ins, u, v]),
+        f("ORTO:DESDE-MUNDO", m, h))
+    ver("con giro no se guarda georreferencia interna", f("ORTO:NORTE-P", u, v) is None)
+    ver("sin giro sí", f("ORTO:NORTE-P", [0.25, 0.0], [0.0, 0.25]) is not None)
+
+    # ventana de píxeles
+    ins, u, v, w, h = [575000.0, 2120775.0], [0.25, 0.0], [0.0, 0.25], 1200, 900
+    r = f("ORTO:VENTANA", [[575050.3, 2120800.1], [575210.7, 2120790.4], [575150.0, 2120980.5]], ins, u, v, w, h)
+    ver("ventana de un triángulo", r[:5] == [201, 78, 642, 761, 61], r[:5])
+    r = f("ORTO:VENTANA", [[574990.0, 2120700.0], [575100.0, 2120760.0], [575120.0, 2120850.0]], ins, u, v, w, h)
+    ver("polígono que se sale: se recorta al borde", r is not None and min(min(p) for p in r[5]) >= -1e-9, r)
+    ver("polígono fuera de la imagen", f("ORTO:VENTANA", [[0, 0], [10, 0], [10, 10]], ins, u, v, w, h) is None)
+    r = f("ORTO:VENTANA", [[574000.0, 2120000.0], [576000.0, 2120000.0], [576000.0, 2122000.0], [574000.0, 2122000.0]],
+          ins, u, v, w, h)
+    ver("polígono que cubre todo = imagen completa", r[:5] == [0, 0, 1200, 900, 0], r[:5])
+    ver("polígono exacto en píxeles enteros (sin píxel de más)",
+        f("ORTO:VENTANA", [[575000.0 + 0.25 * 10, 2120775.0 + 0.25 * 20], [575000.0 + 0.25 * 30, 2120775.0 + 0.25 * 20],
+                           [575000.0 + 0.25 * 30, 2120775.0 + 0.25 * 50]], ins, u, v, w, h)[:5] == [10, 850, 20, 30, 20])
+    lin = f("ORTO:CSV", [[0.0, 0.0], [10.5, 0.0], [10.5, 3.25]])
+    ver("polígono CSV/WKT", lin == ["id,WKT", '1,"POLYGON ((0 0,10.5 0,10.5 3.25,0 0))"'], lin)
+
+
+# ---------------------------------------------------------------- con GDAL
+def hay_gdal():
+    if not all(shutil.which(x) for x in ("gdal_translate", "gdalwarp", "gdalinfo")):
+        return False
+    try:
+        import numpy  # noqa: F401
+        from osgeo import gdal  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def bash(linea_windows):
+    """La línea que arma el LISP para cmd.exe, corrida en bash (bin = "")."""
+    i = linea_windows.find('"gdal')
+    linea = linea_windows[i:]
+    for exe in ("gdal_translate", "gdalwarp", "gdalinfo"):
+        linea = linea.replace('"%s.exe"' % exe, exe)
+    return subprocess.run(["bash", "-c", linea], capture_output=True, text=True)
+
+
+def con_gdal(L, tmp):
+    import numpy as np
+    from osgeo import gdal, ogr, osr
+    gdal.UseExceptions()
+    f = lambda *a: L.llamar(*a)  # noqa: E731
+    print("Recorte con GDAL (la línea de comandos del LISP)")
+    rng = np.random.default_rng(7)
+    W, H = 1200, 900
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(32613)
+
+    def crear(nombre, bandas, alfa=False):
+        ruta = os.path.join(tmp, nombre)
+        opc = [] if alfa or bandas != 4 else ["ALPHA=UNSPECIFIED"]      # RGBI: la 4a banda NO es transparencia
+        d = gdal.GetDriverByName("GTiff").Create(ruta, W, H, bandas, gdal.GDT_Byte, opc)
+        d.SetGeoTransform((575000.0, 0.25, 0.0, 2121000.0, 0.0, -0.25))
+        d.SetProjection(srs.ExportToWkt())
+        for b in range(bandas):
+            a = rng.integers(0, 256, (H, W), dtype=np.uint8)
+            if alfa and b == bandas - 1:
+                a[:] = 255
+                a[:200, :] = 0
+                d.GetRasterBand(b + 1).SetColorInterpretation(gdal.GCI_AlphaBand)
+            d.GetRasterBand(b + 1).WriteArray(a)
+        d = None
+        return ruta
+
+    src = {"rgb": crear("rgb.tif", 3), "rgba": crear("rgba.tif", 4, alfa=True), "gris": crear("gris.tif", 1),
+           "rgbi": crear("rgbi.tif", 4)}
+    src["jp2"] = os.path.join(tmp, "ORTOFOTO GENERAL 2024.jp2")      # con espacios, como la de la red
+    gdal.Translate(src["jp2"], src["rgb"], format="JP2OpenJPEG", creationOptions=["REVERSIBLE=YES", "QUALITY=100"])
+
+    # lo que dice gdalinfo, leído por el LISP
+    infos = {}
+    for k, s in src.items():
+        sal = os.path.join(tmp, "info_%s.txt" % k)
+        bash(f("ORTO:LINEA-INFO", "", None, s, sal))
+        infos[k] = f("ORTO:INFO-DE-LINEAS", open(sal).read().splitlines())
+    ver("gdalinfo JP2: tamaño, 3 bandas, georreferencia",
+        infos["jp2"] == [1200, 900, 3, None, "Byte", [575000.0, 0.25, 0.0, 2121000.0, 0.0, -0.25]], infos["jp2"])
+    ver("gdalinfo RGBA: 3 bandas + transparencia", infos["rgba"][2:5] == [3, Sym("T"), "Byte"], infos["rgba"])
+    ver("gdalinfo gris: 1 banda", infos["gris"][2] == 1, infos["gris"])
+    ver("gdalinfo RGBI: 4 bandas sin transparencia", infos["rgbi"][2:4] == [4, None], infos["rgbi"])
+    girada = os.path.join(tmp, "girada.tif")
+    gdal.Translate(girada, src["rgb"], creationOptions=["TFW=YES"])
+    d = gdal.Open(girada, gdal.GA_Update)
+    gt_g = (575000.123, 0.2165, -0.125, 2121000.0, 0.125, 3.1e-07)
+    d.SetGeoTransform(gt_g)
+    d = None
+    gdal.Translate(os.path.join(tmp, "girada2.tif"), girada, creationOptions=["TFW=YES"])
+    sal = os.path.join(tmp, "info_g.txt")
+    bash(f("ORTO:LINEA-INFO", "", None, girada, sal))
+    ig = f("ORTO:INFO-DE-LINEAS", open(sal).read().splitlines())
+    ver("gdalinfo girada (GeoTransform con exponente)", ig and cerca(ig[5], list(gt_g)), ig)
+    m = f("ORTO:MUNDO-DE-LINEAS", open(os.path.join(tmp, "girada2.tfw")).read().splitlines())
+    ver("archivo .tfw de GDAL = misma colocación que su GeoTransform",
+        cerca(f("ORTO:DESDE-MUNDO", m, H), f("ORTO:DESDE-GT", list(gt_g), H)), (m, gt_g))
+    png = os.path.join(tmp, "sin_georef.png")
+    gdal.Translate(png, src["rgb"], format="PNG", creationOptions=["WORLDFILE=NO"])
+    for x in os.listdir(tmp):
+        if x.startswith("sin_georef.png.aux"):
+            os.remove(os.path.join(tmp, x))
+    bash(f("ORTO:LINEA-INFO", "", None, png, sal))
+    ver("gdalinfo PNG sin georreferencia", f("ORTO:INFO-DE-LINEAS", open(sal).read().splitlines())[5] is None)
+
+    pent = [[575050.3, 2120800.1], [575210.7, 2120790.4], [575260.2, 2120900.9], [575150.0, 2120980.5], [575020.0, 2120920.0]]
+    borde = [[574990.0, 2120700.0], [575100.0, 2120760.0], [575120.0, 2120850.0]]
+    norte = ([575000.0, 2120775.0], [0.25, 0.0], [0.0, 0.25])
+    a = math.radians(30)
+    s = 0.4
+    gir = ([1000.0, 2000.0], [s * math.cos(a), s * math.sin(a)], [-s * math.sin(a), s * math.cos(a)])
+
+    def dib(c, b):
+        return f("ORTO:PUNTO", [c, b], *gir)
+    pgir = [dib(100.2, 100.7), dib(700.4, 150.1), dib(900.9, 600.3), dib(300.5, 800.8)]
+    casos = [
+        ("JP2 -> TIF sin pérdida", "jp2", norte, pent, ".tif", None),
+        ("JP2 -> JP2 sin pérdida", "jp2", norte, pent, ".jp2", None),
+        ("JP2 -> JP2 comprimido", "jp2", norte, pent, ".jp2", Sym("T")),
+        ("JP2 -> PNG", "jp2", norte, pent, ".png", None),
+        ("JP2 -> JPG", "jp2", norte, pent, ".jpg", None),
+        ("TIF que se sale del borde", "rgb", norte, borde, ".tif", None),
+        ("TIF RGBA (transparencia de origen)", "rgba", norte, pent, ".tif", None),
+        ("TIF gris -> TIF", "gris", norte, pent, ".tif", None),
+        ("TIF gris -> PNG", "gris", norte, pent, ".png", None),
+        ("TIF RGBI -> TIF (sólo RGB)", "rgbi", norte, pent, ".tif", None),
+        ("girada 30° -> TIF", "rgb", gir, pgir, ".tif", None),
+        ("girada 30° -> JP2", "jp2", gir, pgir, ".jp2", None),
+    ]
+    for n, (nombre, k, (ins, u, v), pts, ext, cmp) in enumerate(casos):
+        inf = infos[k]
+        win = f("ORTO:VENTANA", pts, ins, u, v, inf[0], inf[1])
+        c0, r0, xs, ys, b0, loc = win
+        trab = os.path.join(tmp, "t%d" % n) + "/"
+        os.makedirs(trab)
+        with open(trab + "poligono.csv", "w") as fh:
+            fh.write("\n".join(f("ORTO:CSV", loc)) + "\n")
+        ni = f("ORTO:PUNTO", [c0, b0], ins, u, v)
+        ullr = f("ORTO:ULLR", ni, u, v, xs, ys) if f("ORTO:NORTE-P", u, v) else None
+        out = trab + "SALIDA RECORTE" + ext
+        linea = f("ORTO:LINEA-RECORTE", "", None, src[k], trab, win, f("ORTO:OPCIONES", ext, inf[2], cmp, ullr),
+                  out, trab + "gdal.log")
+        r = bash(linea)
+        if not os.path.exists(out):
+            ver(nombre, False, r.stderr[-600:] + open(trab + "gdal.log").read()[-600:])
+            continue
+        o = gdal.Open(out)
+        A = o.ReadAsArray()
+        A = A[None] if A.ndim == 2 else A
+        ds = gdal.Open(src[k])
+        S = ds.ReadAsArray(c0, r0, xs, ys)
+        S = S[None] if S.ndim == 2 else S
+        src_alfa = None
+        if inf[3]:
+            src_alfa, S = S[-1], S[:-1]
+        nd = 3 if inf[2] >= 3 else 1
+        S = S[:nd]
+        if ext == ".tif":
+            D, M = A, o.GetRasterBand(1).GetMaskBand().ReadAsArray() > 0
+        elif ext == ".png":
+            D, M = A[:-1], A[-1] > 0
+        else:
+            D, M = A, None
+        # píxeles cuyo centro cae dentro del polígono recortado
+        poly = ogr.CreateGeometryFromWkt(f("ORTO:CSV", loc)[1][3:-1])
+        dentro = np.zeros((ys, xs), bool)
+        for j in range(ys):
+            for i in range(xs):
+                dentro[j, i] = poly.Contains(ogr.CreateGeometryFromWkt("POINT (%r %r)" % (i + 0.5, ys - j - 0.5)))
+        if src_alfa is not None:
+            dentro &= src_alfa > 0
+        prob = []
+        if (o.RasterXSize, o.RasterYSize, D.shape[0]) != (xs, ys, nd):
+            prob.append("tamaño %dx%d bandas %d (esperado %dx%d, %d)" % (o.RasterXSize, o.RasterYSize, D.shape[0], xs, ys, nd))
+        else:
+            zona = dentro if M is None else M
+            if ext == ".jpg" or cmp:
+                dif = np.abs(D.astype(int) - S.astype(int))[:, dentro].mean()
+                if dif > 60:      # ruido aleatorio: sólo que sea la misma zona (no una corrida)
+                    prob.append("diferencia media %.1f" % dif)
+            elif not np.all(D[:, zona] == S[:, zona]):
+                prob.append("píxeles distintos: %d" % int(np.sum(np.any(D[:, zona] != S[:, zona], axis=0))))
+            if M is not None:
+                if np.any(dentro & ~M):
+                    prob.append("%d píxeles del polígono quedaron transparentes" % int(np.sum(dentro & ~M)))
+                lejos = ~dentro
+                for dj in (-1, 0, 1):              # los vecinos del borde pueden quedar (ALL_TOUCHED)
+                    for di in (-1, 0, 1):
+                        lejos &= ~np.roll(np.roll(dentro, dj, 0), di, 1)
+                if src_alfa is None and np.any(M & lejos):
+                    prob.append("%d píxeles lejos del polígono no son transparentes" % int(np.sum(M & lejos)))
+        gt = o.GetGeoTransform(can_return_null=True)
+        if ullr:
+            esperado = [ullr[0], u[0], 0.0, ullr[1], 0.0, -v[1]]
+            if ext in (".tif", ".jp2") and not (gt and cerca(list(gt), esperado)):
+                prob.append("georreferencia interna %s (esperada %s)" % (gt, esperado))
+        elif gt and ext in (".tif", ".jp2"):
+            prob.append("una imagen girada no debe llevar georreferencia interna: %s" % (gt,))
+        # archivo de mundo: el centro de cada píxel nuevo cae en el centro del mismo píxel original
+        mw = f("ORTO:MUNDO", ni, u, v, ys)
+        for (i, j) in ((0, 0), (xs - 1, ys - 1), (xs // 2, 3)):
+            pn = (mw[0] * i + mw[2] * j + mw[4], mw[1] * i + mw[3] * j + mw[5])
+            po = f("ORTO:PUNTO", [c0 + i + 0.5, inf[1] - r0 - j - 0.5], ins, u, v)
+            if not cerca(list(pn), po, 1e-9):
+                prob.append("archivo de mundo: píxel %s en %s y no en %s" % ((i, j), pn, po))
+        # el contorno del recorte (en el dibujo) queda dentro de la imagen original
+        for p in loc:
+            q = f("ORTO:PIXEL", f("ORTO:PUNTO", p, ni, u, v), ins, u, v)
+            if not (-1e-6 <= q[0] <= inf[0] + 1e-6 and -1e-6 <= q[1] <= inf[1] + 1e-6):
+                prob.append("contorno fuera de la imagen: %s" % q)
+                break
+        ver("%-36s %4dx%-4d %7.0f KB" % (nombre, xs, ys, os.path.getsize(out) / 1024), not prob, "; ".join(prob))
+        if ext in (".png", ".jpg", ".jp2") and os.path.exists(out + ".aux.xml"):
+            ver(nombre + ": sin .aux.xml", False, "dejó " + out + ".aux.xml")
+        if ext == ".tif" and os.path.exists(out + ".msk"):
+            ver(nombre + ": máscara dentro del TIF", False, "dejó " + out + ".msk")
+
+
+def main():
+    L = lisp()
+    puras(L)
+    if hay_gdal():
+        tmp = tempfile.mkdtemp(prefix="probar_orto_")
+        try:
+            con_gdal(L, tmp)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    else:
+        print("(Sin GDAL + python-gdal/numpy: se omite la prueba del recorte real.)")
+    print("TODO BIEN" if not FALLAS else "FALLAS: %d" % len(FALLAS))
+    return 1 if FALLAS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

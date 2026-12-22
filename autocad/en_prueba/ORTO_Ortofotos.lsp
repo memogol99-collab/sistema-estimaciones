@@ -1,0 +1,816 @@
+;;; =====================================================================
+;;;  ORTO_Ortofotos.lsp  -  MemoPRO (EN PRUEBA)  v1.0  2026-12-22
+;;;
+;;;  IORTO  Importa una ortofoto (JP2, TIF, ECW, SID, JPG, PNG...) en su
+;;;         lugar y a su escala: toma la georreferencia del archivo de
+;;;         mundo (.j2w, .tfw, .jgw...) o de la propia imagen (GeoTIFF,
+;;;         GeoJP2), la pone en la capa ORTOFOTO, al fondo, y ofrece
+;;;         recortarla en ese momento.
+;;;  RORTO  Recorta una ortofoto que ya está en el dibujo con un polígono
+;;;         (polilínea cerrada, puntos o rectángulo) y GUARDA un archivo
+;;;         nuevo sólo con lo recortado, sin perder calidad:
+;;;           .tif  sin pérdida (LZW), fuera del polígono queda transparente
+;;;           .jp2  sin pérdida o comprimido (se pregunta)
+;;;           .png  sin pérdida, con transparencia
+;;;           .jpg  con algo de pérdida (para compartir)
+;;;         Lo inserta en el mismo lugar, recortado al polígono, y puede
+;;;         quitar la ortofoto original del dibujo (el archivo no se borra).
+;;;         También escribe el archivo de mundo (.tfw, .j2w...) para QGIS.
+;;;
+;;;  Para recortar se necesita GDAL, que viene gratis con QGIS u OSGeo4W.
+;;;  Se busca solo en C:\Program Files\QGIS*, C:\OSGeo4W* y en el PATH; si
+;;;  no aparece, se pide gdal_translate.exe una vez y se recuerda.
+;;;
+;;;  Los archivos se revisan con el FileSystemObject de Windows (no con
+;;;  findfile): sirven rutas de red (\\servidor\carpeta) y archivos de
+;;;  varios GB. Si la ruta guardada en el dibujo no existe, se busca en la
+;;;  carpeta del dibujo y, si no, se pide.
+;;; =====================================================================
+
+(vl-load-com)
+
+;;; ---------------------------------------------------------------------
+;;; Textos y números (funciones puras: se prueban fuera de AutoCAD)
+;;; ---------------------------------------------------------------------
+
+;; Número de un texto: "575000.12", "-0.25", "1.2345e-05", "0,25"
+(defun orto:numero (txt / p)
+  (setq txt (vl-string-trim " \t\r\n" (vl-string-translate "," "." txt))
+        p (vl-string-search "E" (strcase txt)))
+  (if p
+    (* (atof (substr txt 1 p)) (expt 10.0 (atoi (vl-string-left-trim "+" (substr txt (+ p 2))))))
+    (atof txt)))
+
+;; Texto de un número con toda su precisión y sin ceros de más
+(defun orto:num (x / s)
+  (setq s (rtos x 2 10))
+  (if (vl-string-search "." s)
+    (setq s (vl-string-right-trim "." (vl-string-right-trim "0" s))))
+  (cond ((= (substr s 1 1) ".") (setq s (strcat "0" s)))
+        ((= (substr s 1 2) "-.") (setq s (strcat "-0" (substr s 2)))))
+  (if (= s "-0") "0" s))
+
+;; Parte un texto en una lista por un separador
+(defun orto:partir (txt sep / p r)
+  (while (setq p (vl-string-search sep txt))
+    (setq r (cons (substr txt 1 p) r)
+          txt (substr txt (+ p 1 (strlen sep)))))
+  (reverse (cons txt r)))
+
+;; Une una lista de textos con un separador
+(defun orto:unir (l sep / r)
+  (foreach x l (setq r (if r (strcat r sep x) x)))
+  (if r r ""))
+
+;; Entre comillas (línea de comandos de Windows)
+(defun orto:q (s) (strcat "\"" s "\""))
+
+;; Carpeta con "\" al final
+(defun orto:barra (d) (if (wcmatch d "*\\") d (strcat d "\\")))
+
+;; ¿Ruta completa? (C:\... o \\servidor\...)
+(defun orto:absoluta-p (r) (or (wcmatch r "\\\\*") (wcmatch r "?:*")))
+
+;;; ---------------------------------------------------------------------
+;;; Geometría de la imagen
+;;;  ins = esquina inferior izquierda; u, v = vector de UN píxel a lo
+;;;  ancho y hacia arriba (grupos 10, 11 y 12 de la entidad IMAGE).
+;;;  Coordenadas de píxel (a b): a = columnas desde la izquierda,
+;;;  b = filas desde ABAJO; (0 0) es la esquina inferior izquierda.
+;;; ---------------------------------------------------------------------
+(defun orto:pixel (p ins u v / dx dy det)
+  (setq dx (- (car p) (car ins)) dy (- (cadr p) (cadr ins))
+        det (- (* (car u) (cadr v)) (* (cadr u) (car v))))
+  (list (/ (- (* dx (cadr v)) (* dy (car v))) det)
+        (/ (- (* (car u) dy) (* (cadr u) dx)) det)))
+
+(defun orto:punto (ab ins u v)
+  (list (+ (car ins) (* (car ab) (car u)) (* (cadr ab) (car v)))
+        (+ (cadr ins) (* (car ab) (cadr u)) (* (cadr ab) (cadr v)))))
+
+(defun orto:piso (x / f) (setq f (fix x)) (if (and (< x 0) (/= x f)) (1- f) f))
+(defun orto:techo (x / f) (setq f (fix x)) (if (and (> x 0) (/= x f)) (1+ f) f))
+
+;; Corta un polígono con la recta eje = lim; se queda con el lado donde
+;; lado * (coordenada - lim) >= 0  (eje 0 = x, 1 = y)
+(defun orto:corte (pts eje lim lado / r ant ent sal d q)
+  (setq ant (last pts))
+  (foreach p pts
+    (setq ent (>= (* lado (- (nth eje ant) lim)) 0)
+          sal (>= (* lado (- (nth eje p) lim)) 0))
+    (if (/= ent sal)
+      (setq d (/ (- lim (nth eje ant)) (- (nth eje p) (nth eje ant)))
+            q (if (= eje 0)
+                (list lim (+ (cadr ant) (* d (- (cadr p) (cadr ant)))))
+                (list (+ (car ant) (* d (- (car p) (car ant)))) lim))
+            r (cons q r)))
+    (if sal (setq r (cons p r)))
+    (setq ant p))
+  (reverse r))
+
+;; Polígono recortado al rectángulo [x0,x1] x [y0,y1]
+(defun orto:recortar-rect (pts x0 y0 x1 y1)
+  (foreach c (list (list 0 x0 1) (list 0 x1 -1) (list 1 y0 1) (list 1 y1 -1))
+    (if pts (setq pts (orto:corte pts (car c) (cadr c) (caddr c)))))
+  pts)
+
+;; Quita puntos repetidos seguidos (y el último si repite al primero)
+(defun orto:limpiar (pts tol / r)
+  (foreach p pts
+    (if (not (and r (< (distance p (car r)) tol))) (setq r (cons p r))))
+  (if (and (cdr r) (< (distance (car r) (last r)) tol)) (setq r (cdr r)))
+  (reverse r))
+
+;; Ventana de píxeles que cubre el polígono (puntos del dibujo) dentro de
+;; una imagen de w x h píxeles:
+;;   (columna fila ancho alto filas-abajo poligono-local)
+;; columna, fila: esquina superior izquierda (como -srcwin de GDAL);
+;; filas-abajo: filas de la imagen que quedan debajo de la ventana;
+;; poligono-local: el polígono recortado a la imagen, en píxeles de la
+;; ventana (origen en su esquina inferior izquierda, y hacia arriba).
+;; nil si el polígono no toca la imagen.
+(defun orto:ventana (pts ins u v w h / ab as bs c0 c1 b0 b1)
+  (setq ab (orto:limpiar
+             (orto:recortar-rect (mapcar '(lambda (p) (orto:pixel p ins u v)) pts) 0 0 w h)
+             1e-9))
+  (if (> (length ab) 2)
+    (progn
+      (setq as (mapcar 'car ab) bs (mapcar 'cadr ab)
+            c0 (max 0 (orto:piso (+ (apply 'min as) 1e-6)))
+            c1 (min w (orto:techo (- (apply 'max as) 1e-6)))
+            b0 (max 0 (orto:piso (+ (apply 'min bs) 1e-6)))
+            b1 (min h (orto:techo (- (apply 'max bs) 1e-6))))
+      (if (and (> c1 c0) (> b1 b0))
+        (list c0 (- h b1) (- c1 c0) (- b1 b0) b0
+              (mapcar '(lambda (p) (list (- (car p) c0) (- (cadr p) b0))) ab))))))
+
+;; ¿Imagen sin giro ni espejo? (para guardar la georreferencia dentro)
+(defun orto:norte-p (u v / tol)
+  (setq tol (* 1e-9 (+ (abs (car u)) (abs (cadr v)))))
+  (and (> (car u) 0) (> (cadr v) 0) (<= (abs (cadr u)) tol) (<= (abs (car v)) tol)))
+
+;; Esquinas para -a_ullr de GDAL: (izquierda arriba derecha abajo)
+(defun orto:ullr (ins u v xs ys)
+  (list (car ins) (+ (cadr ins) (* ys (cadr v))) (+ (car ins) (* xs (car u))) (cadr ins)))
+
+;; Archivo de mundo (A D B E C F); C, F = centro del píxel superior izquierdo
+(defun orto:mundo (ins u v ys / c)
+  (setq c (orto:punto (list 0.5 (- ys 0.5)) ins u v))
+  (list (car u) (cadr u) (- (car v)) (- (cadr v)) (car c) (cadr c)))
+
+;; Colocación (ins u v) de una imagen de h filas a partir de su esquina
+;; superior izquierda (x y), el vector de una columna (a d) y el de una
+;; fila hacia abajo (b e)
+(defun orto:colocacion (x y a d b e h)
+  (list (list (+ x (* h b)) (+ y (* h e))) (list a d) (list (- b) (- e))))
+
+;; ... desde un archivo de mundo (A D B E C F)
+(defun orto:desde-mundo (m h / a d b e)
+  (setq a (nth 0 m) d (nth 1 m) b (nth 2 m) e (nth 3 m))
+  (orto:colocacion (- (nth 4 m) (/ a 2.0) (/ b 2.0)) (- (nth 5 m) (/ d 2.0) (/ e 2.0)) a d b e h))
+
+;; ... desde el GeoTransform de GDAL (x0 a b y0 d e)
+(defun orto:desde-gt (gt h)
+  (orto:colocacion (nth 0 gt) (nth 3 gt) (nth 1 gt) (nth 4 gt) (nth 2 gt) (nth 5 gt) h))
+
+;; Archivos de mundo posibles de una imagen (.j2w .jp2w .wld, .tfw .tifw...)
+(defun orto:mundos (ruta / ext base)
+  (if (setq ext (vl-filename-extension ruta))
+    (progn
+      (setq ext (strcase ext T)
+            base (substr ruta 1 (- (strlen ruta) (strlen ext))))
+      (list (strcat base (substr ext 1 2) (substr ext (strlen ext)) "w")
+            (strcat base ext "w")
+            (strcat base ".wld")))))
+
+;; Números de un archivo de mundo -> (A D B E C F) o nil
+(defun orto:mundo-de-lineas (lineas / r)
+  (foreach x lineas
+    (if (/= (setq x (vl-string-trim " \t\r" x)) "") (setq r (cons (orto:numero x) r))))
+  (setq r (reverse r))
+  (if (and (>= (length r) 6)
+           (/= 0.0 (- (* (nth 0 r) (nth 3 r)) (* (nth 1 r) (nth 2 r)))))
+    (list (nth 0 r) (nth 1 r) (nth 2 r) (nth 3 r) (nth 4 r) (nth 5 r))))
+
+;;; ---------------------------------------------------------------------
+;;; Lo que dice gdalinfo (texto) -> (ancho alto bandas alfa tipo gt)
+;;;  bandas: bandas de datos (sin la de transparencia); alfa: T si la
+;;;  última es transparencia; gt: GeoTransform o nil (sin georreferencia)
+;;; ---------------------------------------------------------------------
+(defun orto:valor (l clave / i)
+  (if (setq i (vl-string-search clave l))
+    (car (orto:partir (car (orto:partir (substr l (+ i 1 (strlen clave))) ",")) " "))))
+
+(defun orto:entre-parentesis (l / i j)
+  (setq i (vl-string-search "(" l) j (vl-string-search ")" l))
+  (if (and i j (> j i))
+    (mapcar 'orto:numero (orto:partir (substr l (+ i 2) (- j i 1)) ","))))
+
+(defun orto:info-de-lineas (lineas / l w h n ci tipo org px gt sz)
+  (while lineas
+    (setq l (car lineas) lineas (cdr lineas))
+    (cond
+      ((wcmatch l "Size is *")
+       (setq sz (orto:partir (substr l 9) ",")
+             w (atoi (vl-string-trim " " (car sz))) h (atoi (vl-string-trim " " (cadr sz)))))
+      ((wcmatch l "Origin = (*") (setq org (orto:entre-parentesis l)))
+      ((wcmatch l "Pixel Size = (*") (setq px (orto:entre-parentesis l)))
+      ((and (wcmatch l "GeoTransform =*") (cadr lineas))
+       (setq gt (append (mapcar 'orto:numero (orto:partir (car lineas) ","))
+                        (mapcar 'orto:numero (orto:partir (cadr lineas) ",")))
+             lineas (cddr lineas)))
+      ((wcmatch l "Band #*")
+       (setq n (if n (1+ n) 1) ci (orto:valor l "ColorInterp="))
+       (if (null tipo) (setq tipo (orto:valor l "Type="))))))
+  (if (and org px (null gt))
+    (setq gt (list (car org) (car px) 0.0 (cadr org) 0.0 (cadr px))))
+  (if (and w h n (> w 0) (> h 0))
+    (list w h (if (= ci "Alpha") (1- n) n) (= ci "Alpha") (if tipo tipo "?")
+          (if (= (length gt) 6) gt))))
+
+;;; ---------------------------------------------------------------------
+;;; Líneas de comandos de GDAL
+;;; ---------------------------------------------------------------------
+
+;; Opciones del archivo final (paso 3). La banda bandas+1 es la
+;; transparencia que deja gdalwarp; ullr = esquinas si no está girada.
+(defun orto:opciones (ext bandas comprimir ullr / al bs r)
+  (setq al (itoa (1+ bandas))
+        bs (if (>= bandas 3) '("-b" "1" "-b" "2" "-b" "3") '("-b" "1"))
+        r (cond
+            ((= ext ".tif")
+             (append '("-of" "GTiff" "-co" "COMPRESS=LZW" "-co" "PREDICTOR=2" "-co" "BIGTIFF=IF_SAFER"
+                       "--config" "GDAL_TIFF_INTERNAL_MASK" "YES")
+                     (if (null ullr) '("-co" "PROFILE=BASELINE"))
+                     bs (list "-mask" al)))
+            ((= ext ".jp2")
+             (append '("-of" "JP2OpenJPEG")
+                     (if comprimir '("-co" "QUALITY=20" "-co" "REVERSIBLE=NO")
+                                   '("-co" "QUALITY=100" "-co" "REVERSIBLE=YES"))
+                     (if (null ullr) '("-co" "GMLJP2=NO" "-co" "GeoJP2=NO"))
+                     bs))
+            ((= ext ".png") (append '("-of" "PNG") bs (list "-b" al)))
+            (T (append '("-of" "JPEG" "-co" "QUALITY=95") bs))))
+  (if ullr (append r (cons "-a_ullr" (mapcar 'orto:num ullr))) r))
+
+;; Línea para cmd.exe que recorta en 3 pasos:
+;;  1) ventana de píxeles exacta (VRT: no copia nada, sólo la apunta)
+;;  2) el polígono como máscara (fuera = transparente), píxel por píxel
+;;  3) el archivo final con las opciones del formato
+;; bin: carpeta de GDAL; env: o4w_env.bat o nil; tmp: carpeta temporal
+(defun orto:linea-recorte (bin env src tmp ventana opciones salida log / cfg xs ys p1 p2)
+  (setq cfg '("--config" "GDAL_NUM_THREADS" "ALL_CPUS")
+        xs (itoa (nth 2 ventana)) ys (itoa (nth 3 ventana))
+        p1 (orto:q (strcat tmp "paso1.vrt")) p2 (orto:q (strcat tmp "paso2.vrt")))
+  (strcat
+    "title MemoPRO - recortando la ortofoto, no cierre esta ventana & "
+    (if env (strcat "call " (orto:q env) " >nul 2>&1 & ") "")
+    (orto:q (strcat bin "gdal_translate.exe")) " "
+    (orto:unir (append cfg (list "-of" "VRT" "-srcwin" (itoa (nth 0 ventana)) (itoa (nth 1 ventana)) xs ys
+                                 "-a_ullr" "0" ys xs "0" (orto:q src) p1)) " ")
+    " 2>>" (orto:q log) " && "
+    (orto:q (strcat bin "gdalwarp.exe")) " "
+    (orto:unir (append cfg (list "-overwrite" "-of" "VRT" "-r" "near" "-te" "0" "0" xs ys "-ts" xs ys
+                                 "-cutline" (orto:q (strcat tmp "poligono.csv"))
+                                 "-wo" "CUTLINE_ALL_TOUCHED=TRUE" "-dstalpha" p1 p2)) " ")
+    " 2>>" (orto:q log) " && "
+    (orto:q (strcat bin "gdal_translate.exe")) " "
+    (orto:unir (append cfg '("--config" "GDAL_PAM_ENABLED" "NO") opciones (list p2 (orto:q salida))) " ")
+    " 2>>" (orto:q log)))
+
+(defun orto:linea-info (bin env src salida)
+  (strcat (if env (strcat "call " (orto:q env) " >nul 2>&1 & ") "")
+          (orto:q (strcat bin "gdalinfo.exe")) " -nomd -norat -noct -nofl "
+          (orto:q src) " >" (orto:q salida) " 2>&1"))
+
+;; Polígono para el -cutline (CSV con WKT, en píxeles de la ventana)
+(defun orto:csv (loc)
+  (list "id,WKT"
+        (strcat "1,\"POLYGON (("
+                (orto:unir (mapcar '(lambda (p) (strcat (orto:num (car p)) " " (orto:num (cadr p))))
+                                   (append loc (list (car loc))))
+                           ",")
+                "))\"")))
+
+;;; ---------------------------------------------------------------------
+;;; Archivos (FileSystemObject: rutas de red y archivos de varios GB)
+;;; ---------------------------------------------------------------------
+(defun orto:verdad (r) (or (eq r :vlax-true) (eq r T) (equal r -1)))
+
+(defun orto:fso-llamar (metodo args / fso r)
+  (if (setq fso (vl-catch-all-apply 'vlax-create-object (list "Scripting.FileSystemObject")))
+    (if (vl-catch-all-error-p fso)
+      (setq fso nil)
+      (progn
+        (setq r (vl-catch-all-apply 'vlax-invoke (append (list fso metodo) args)))
+        (vlax-release-object fso))))
+  (cond ((null fso) 'SIN-FSO)
+        ((vl-catch-all-error-p r) nil)
+        (T r)))
+
+(defun orto:existe (ruta / r)
+  (if (and (= (type ruta) 'STR) (/= ruta ""))
+    (if (eq (setq r (orto:fso-llamar 'FileExists (list ruta))) 'SIN-FSO)
+      (and (findfile ruta) T)
+      (orto:verdad r))))
+
+;; Borra un archivo; T si ya no existe
+(defun orto:borrar (ruta)
+  (if (orto:existe ruta)
+    (if (eq (orto:fso-llamar 'DeleteFile (list ruta :vlax-true)) 'SIN-FSO)
+      (vl-file-delete ruta)))
+  (not (orto:existe ruta)))
+
+(defun orto:normalizar (ruta / r)
+  (setq r (orto:fso-llamar 'GetAbsolutePathName (list ruta)))
+  (if (= (type r) 'STR) r ruta))
+
+(defun orto:megas (ruta / fso f n)
+  (setq n (vl-catch-all-apply
+            '(lambda ()
+               (setq fso (vlax-create-object "Scripting.FileSystemObject")
+                     f (vlax-invoke fso 'GetFile ruta))
+               (vlax-get f 'Size))
+            nil))
+  (if (= (type f) 'VLA-OBJECT) (vlax-release-object f))
+  (if (= (type fso) 'VLA-OBJECT) (vlax-release-object fso))
+  (if (numberp n) (strcat (rtos (/ n 1048576.0) 2 1) " MB") "? MB"))
+
+(defun orto:leer-lineas (ruta / f x r)
+  (if (and (orto:existe ruta) (setq f (open ruta "r")))
+    (progn (while (setq x (read-line f)) (setq r (cons x r))) (close f)))
+  (reverse r))
+
+(defun orto:escribir-lineas (ruta lineas / f)
+  (if (setq f (open ruta "w"))
+    (progn (foreach x lineas (write-line x f)) (close f) T)))
+
+(defun orto:temp (/ d)
+  (setq d (strcat (orto:barra (getvar "TEMPPREFIX")) "MemoPRO_orto\\"))
+  (vl-mkdir d)
+  d)
+
+;; Archivo real de una imagen del dibujo: la ruta guardada, relativa al
+;; dibujo, en la carpeta del dibujo o en las rutas de búsqueda; si no
+;; aparece, se pide.
+(defun orto:ruta-imagen (guardada / dwg nom ext r)
+  (setq dwg (getvar "DWGPREFIX")
+        ext (cond ((vl-filename-extension guardada)) (""))
+        nom (strcat (vl-filename-base guardada) ext))
+  (cond
+    ((orto:existe guardada) guardada)
+    ((and (not (orto:absoluta-p guardada))
+          (orto:existe (setq r (orto:normalizar (strcat dwg guardada)))))
+     r)
+    ((orto:existe (setq r (strcat dwg nom))) r)
+    ((setq r (findfile nom)) r)
+    (T
+     (princ (strcat "\nNo se encuentra el archivo de la imagen:\n  " guardada
+                    "\n  (¿Está conectada la carpeta de red? Indique dónde está el archivo.)"))
+     (if (setq r (getfiled (strcat "¿Dónde está " nom "?") (strcat dwg nom)
+                           (if (= ext "") "*" (substr ext 2)) 0))
+       r))))
+
+;;; ---------------------------------------------------------------------
+;;; GDAL (viene con QGIS u OSGeo4W)
+;;; ---------------------------------------------------------------------
+(defun orto:gdal-ok (d)
+  (if (and (= (type d) 'STR) (/= d "")
+           (orto:existe (strcat (orto:barra d) "gdal_translate.exe"))
+           (orto:existe (strcat (orto:barra d) "gdalwarp.exe")))
+    (orto:barra d)))
+
+;; Carpeta bin de GDAL (con "\" al final) o nil. Se recuerda en MEMO_GDAL_BIN.
+;; para: texto ("recortar"...) si se pide al usuario cuando no aparece; nil no pide.
+(defun orto:gdal (para / r v x)
+  (cond
+    ((setq r (orto:gdal-ok (getenv "MEMO_GDAL_BIN"))))
+    ((and (setq v (getenv "CTRL_GDAL_TRANSLATE"))
+          (setq r (orto:gdal-ok (vl-filename-directory v)))))
+    (T
+     (foreach d '("C:\\OSGeo4W\\bin" "C:\\OSGeo4W64\\bin")
+       (if (null r) (setq r (orto:gdal-ok d))))
+     (foreach base (list (getenv "ProgramFiles") (getenv "ProgramW6432") "C:\\Program Files"
+                         (getenv "ProgramFiles(x86)") "C:\\Program Files (x86)")
+       (if (and (null r) (= (type base) 'STR))
+         (foreach q (vl-sort (vl-directory-files base "QGIS*" -1) '>)
+           (if (null r) (setq r (orto:gdal-ok (strcat (orto:barra base) q "\\bin")))))))
+     (if (and (null r) (setq x (getenv "PATH")))
+       (foreach d (orto:partir x ";")
+         (if (null r) (setq r (orto:gdal-ok (vl-string-trim " \"" d))))))
+     (if (and (null r) para)
+       (progn
+         (princ (strcat "\nPara " para " se necesita GDAL, que viene gratis con QGIS (qgis.org) u OSGeo4W."))
+         (if (setq x (getfiled "Ubique gdal_translate.exe (carpeta bin de QGIS u OSGeo4W)"
+                               "C:\\Program Files\\" "exe" 0))
+           (if (null (setq r (orto:gdal-ok (vl-filename-directory x))))
+             (princ "\nEn esa carpeta no están gdal_translate.exe y gdalwarp.exe.")))))
+     (if r (setenv "MEMO_GDAL_BIN" r))
+     r)))
+
+;; o4w_env.bat (prepara GDAL_DATA, PROJ...) si existe junto a GDAL
+(defun orto:env (bin / f)
+  (if (orto:existe (setq f (strcat bin "o4w_env.bat"))) f))
+
+;; Corre una línea con cmd.exe y espera. estilo: 0 oculta, 1 visible.
+(defun orto:ejecutar (linea estilo / wsh r)
+  (setq wsh (vl-catch-all-apply 'vlax-create-object (list "WScript.Shell")))
+  (if (and wsh (not (vl-catch-all-error-p wsh)))
+    (progn
+      (setq r (vl-catch-all-apply 'vlax-invoke-method
+                (list wsh 'Run (strcat "cmd.exe /s /c \"" linea "\"") estilo :vlax-true)))
+      (vlax-release-object wsh)
+      (not (vl-catch-all-error-p r)))
+    (progn (princ "\nWindows no deja ejecutar programas desde AutoCAD (WScript.Shell).") nil)))
+
+;; gdalinfo -> (ancho alto bandas alfa tipo gt) o nil (y muestra el error)
+(defun orto:info (bin src / sal l r)
+  (setq sal (strcat (orto:temp) "info.txt"))
+  (orto:borrar sal)
+  (orto:ejecutar (orto:linea-info bin (orto:env bin) src sal) 0)
+  (setq l (orto:leer-lineas sal))
+  (cond
+    ((setq r (orto:info-de-lineas l)) r)
+    (T
+     (princ "\nGDAL no pudo leer la imagen:")
+     (foreach x l (if (/= x "") (princ (strcat "\n  " x))))
+     (if (null l) (princ "\n  (no respondió)"))
+     nil)))
+
+;;; ---------------------------------------------------------------------
+;;; Dibujo
+;;; ---------------------------------------------------------------------
+(defun orto:cancelado-p (m)
+  (or (null m) (= m "")
+      (wcmatch (strcase m) "*CANCEL*,*QUIT*,*EXIT*,*BREAK*,*ABORT*,*SALIR*,*INTERRUMP*,*ABANDON*")))
+
+;; Pide una imagen (IMAGE); repite si el clic cae en el vacío
+(defun orto:elegir-imagen (msg / sel e r fin)
+  (while (not (or r fin))
+    (setvar "ERRNO" 0)
+    (setq sel (entsel msg))
+    (cond
+      ((null sel)
+       (if (= (getvar "ERRNO") 7) (princ "\n  No tocó ningún objeto; intente de nuevo.") (setq fin T)))
+      ((= (cdr (assoc 0 (entget (setq e (car sel))))) "IMAGE") (setq r e))
+      (T (princ "\n  Eso no es una imagen; intente de nuevo."))))
+  r)
+
+;; Puntos (WCS, 2D) de una polilínea (con arcos), círculo, elipse o spline
+(defun orto:puntos-curva (e / obj fin i b k r p0)
+  (setq obj (vlax-ename->vla-object e) fin (vlax-curve-getEndParam e))
+  (if (wcmatch (cdr (assoc 0 (entget e))) "LWPOLYLINE,POLYLINE")
+    (progn
+      (setq i 0)
+      (while (<= i (+ fin 1e-9))
+        (setq r (cons (vlax-curve-getPointAtParam e i) r))
+        (if (and (< i (- fin 1e-9))
+                 (numberp (setq b (vl-catch-all-apply 'vla-GetBulge (list obj i))))
+                 (> (abs b) 1e-9))
+          (progn
+            (setq k 1)
+            (repeat 23
+              (setq r (cons (vlax-curve-getPointAtParam e (+ i (/ k 24.0))) r) k (1+ k)))))
+        (setq i (1+ i))))
+    (progn
+      (setq p0 (vlax-curve-getStartParam e) k 0)
+      (repeat 128
+        (setq r (cons (vlax-curve-getPointAtParam e (+ p0 (* k (/ (- fin p0) 128.0)))) r) k (1+ k)))))
+  (orto:limpiar (mapcar '(lambda (p) (list (car p) (cadr p))) (reverse (vl-remove nil r))) 1e-9))
+
+(defun orto:cerrada-p (e / p q)
+  (or (eq (vl-catch-all-apply 'vlax-curve-isClosed (list e)) T)
+      (and (setq p (vlax-curve-getStartPoint e)) (setq q (vlax-curve-getEndPoint e))
+           (< (distance p q) 1e-9))))
+
+(defun orto:a-wcs (pts)
+  (mapcar '(lambda (q) (setq q (trans q 1 0)) (list (car q) (cadr q))) pts))
+
+(defun orto:dibujar-puntos (/ p pts)
+  (if (setq p (getpoint "\nPrimer punto del polígono: "))
+    (progn
+      (setq pts (list p))
+      (while (progn (initget "Deshacer")
+                    (setq p (getpoint (car pts) "\nSiguiente punto o [Deshacer] <terminar>: ")))
+        (if (equal p "Deshacer")
+          (if (cdr pts)
+            (progn (setq pts (cdr pts)) (redraw)
+                   (mapcar '(lambda (a b) (grdraw a b 1 1)) pts (cdr pts))))
+          (progn (grdraw (car pts) p 1 1) (setq pts (cons p pts)))))
+      (redraw)
+      (orto:a-wcs (reverse pts)))))
+
+(defun orto:rectangulo (/ a b)
+  (if (and (setq a (getpoint "\nPrimera esquina: "))
+           (setq b (getcorner a "\nEsquina opuesta: ")))
+    (orto:a-wcs (list a (list (car b) (cadr a) (caddr a)) b (list (car a) (cadr b) (caddr a))))))
+
+;; Polígono del recorte (WCS, 2D) o nil
+(defun orto:pedir-poligono (/ sel e r fin)
+  (while (not fin)
+    (setvar "ERRNO" 0)
+    (initget "Puntos Rectangulo")
+    (setq sel (entsel "\nSeleccione la polilínea cerrada del recorte o [Puntos/Rectangulo] <Puntos>: "))
+    (cond
+      ((equal sel "Rectangulo") (setq r (orto:rectangulo) fin T))
+      ((or (equal sel "Puntos") (and (null sel) (/= (getvar "ERRNO") 7)))
+       (setq r (orto:dibujar-puntos) fin T))
+      ((null sel) (princ "\n  No tocó ningún objeto; intente de nuevo."))
+      ((wcmatch (cdr (assoc 0 (entget (setq e (car sel))))) "LWPOLYLINE,POLYLINE,CIRCLE,ELLIPSE,SPLINE")
+       (setq r (orto:puntos-curva e) fin T)
+       (if (not (orto:cerrada-p e))
+         (princ "\n  Aviso: la polilínea no está cerrada; se cierra del último punto al primero.")))
+      (T (princ "\n  Eso no es una polilínea, círculo, elipse ni spline; intente de nuevo."))))
+  (if (> (length r) 2)
+    r
+    (progn (if r (princ "\n  El polígono necesita al menos 3 puntos.")) nil)))
+
+;; Bloque (espacio) donde está una entidad
+(defun orto:espacio-de (e)
+  (vla-Item (vla-get-Blocks (vla-get-ActiveDocument (vlax-get-acad-object)))
+            (cdr (assoc 2 (entget (cdr (assoc 330 (entget e))))))))
+
+;; Coloca una IMAGE exacto: esquina inferior izquierda y vectores de píxel
+(defun orto:colocar (e ins u v z / ed obj w h)
+  (setq ed (entget e)
+        ed (subst (list 10 (car ins) (cadr ins) z) (assoc 10 ed) ed)
+        ed (subst (list 11 (car u) (cadr u) 0.0) (assoc 11 ed) ed)
+        ed (subst (list 12 (car v) (cadr v) 0.0) (assoc 12 ed) ed))
+  (entmod ed)
+  (entupd e)
+  (if (not (equal (cdr (assoc 11 (entget e))) (list (car u) (cadr u) 0.0) 1e-9))
+    (progn   ; si no aceptó los vectores: por propiedades (sin sesgo)
+      (setq obj (vlax-ename->vla-object e) ed (entget e)
+            w (cadr (assoc 13 ed)) h (caddr (assoc 13 ed)))
+      (vl-catch-all-apply
+        '(lambda ()
+           (vla-put-Rotation obj (angle '(0.0 0.0) u))
+           (vla-put-ImageWidth obj (* w (distance '(0.0 0.0) u)))
+           (vla-put-ImageHeight obj (* h (distance '(0.0 0.0) v)))
+           (vla-put-Origin obj (vlax-3d-point (list (car ins) (cadr ins) z))))
+        nil))))
+
+;; Inserta un archivo de imagen en un espacio y lo coloca; ename o nil
+(defun orto:insertar (esp ruta ins u v z / o)
+  (setq o (vl-catch-all-apply 'vla-AddRaster
+            (list esp ruta (vlax-3d-point (list (car ins) (cadr ins) z)) 1.0 0.0)))
+  (if (vl-catch-all-error-p o)
+    (progn (princ (strcat "\nAutoCAD no pudo insertar la imagen: " (vl-catch-all-error-message o))) nil)
+    (progn (orto:colocar (vlax-vla-object->ename o) ins u v z) (vlax-vla-object->ename o))))
+
+;; Pone la imagen e debajo de ref en el orden de dibujo (o al fondo)
+(defun orto:al-fondo (e ref / dic s r)
+  (setq dic (vl-catch-all-apply 'vla-GetExtensionDictionary (list (orto:espacio-de e))))
+  (if (not (vl-catch-all-error-p dic))
+    (progn
+      (setq s (vl-catch-all-apply 'vla-GetObject (list dic "ACAD_SORTENTS")))
+      (if (vl-catch-all-error-p s)
+        (setq s (vl-catch-all-apply 'vla-AddObject (list dic "ACAD_SORTENTS" "AcDbSortentsTable"))))
+      (if (not (vl-catch-all-error-p s))
+        (setq r (vl-catch-all-apply 'vlax-invoke
+                  (if ref
+                    (list s 'MoveBelow (list (vlax-ename->vla-object e)) (vlax-ename->vla-object ref))
+                    (list s 'MoveToBottom (list (vlax-ename->vla-object e)))))))))
+  (if (or (vl-catch-all-error-p dic) (vl-catch-all-error-p s) (vl-catch-all-error-p r))
+    (vl-cmdf "_.DRAWORDER" e "" "_Back")))
+
+;; Recorta la vista de la imagen al polígono (WCS)
+(defun orto:clip (e pts / obj l arr r os)
+  (setq obj (vlax-ename->vla-object e))
+  (foreach p (append pts (list (car pts))) (setq l (cons (cadr p) (cons (car p) l))))
+  (setq l (reverse l)
+        arr (vlax-make-safearray vlax-vbDouble (cons 0 (1- (length l)))))
+  (vlax-safearray-fill arr l)
+  (setq r (vl-catch-all-apply
+            '(lambda ()
+               (vla-ClipBoundary obj (vlax-make-variant arr))
+               (vla-put-ClippingEnabled obj :vlax-true)
+               (vla-get-ClippingEnabled obj))
+            nil))
+  (if (or (vl-catch-all-error-p r) (not (eq r :vlax-true)))
+    (progn   ; con el comando (si ActiveX no pudo)
+      (setq os (getvar "OSMODE"))
+      (setvar "OSMODE" 0)
+      (command "_.IMAGECLIP" e "_N" "_P")
+      (foreach p pts (command (trans (list (car p) (cadr p) 0.0) 0 1)))
+      (command "")
+      (while (> (getvar "CMDACTIVE") 0) (command ""))
+      (setvar "OSMODE" os))))
+
+;; Quita una imagen del dibujo; si nadie más usa su archivo, lo desenlaza
+(defun orto:quitar (e / def n ss i dic nom)
+  (setq def (cdr (assoc 340 (entget e))))
+  (entdel e)
+  (setq n 0 i 0 ss (ssget "_X" '((0 . "IMAGE"))))
+  (if ss
+    (repeat (sslength ss)
+      (if (eq (cdr (assoc 340 (entget (ssname ss i)))) def) (setq n (1+ n)))
+      (setq i (1+ i))))
+  (if (= n 0)
+    (progn
+      (setq dic (dictsearch (namedobjdict) "ACAD_IMAGE_DICT"))
+      (while (and dic (not nom))
+        (if (and (= (caar dic) 3) (eq (cdr (cadr dic)) def)) (setq nom (cdar dic)))
+        (setq dic (cdr dic)))
+      (if nom (vl-cmdf "_.-IMAGE" "_Detach" nom)))))
+
+(defun orto:zoom (e / mn mx o)
+  (setq o (vlax-ename->vla-object e))
+  (if (not (vl-catch-all-error-p (vl-catch-all-apply 'vla-GetBoundingBox (list o 'mn 'mx))))
+    (vl-catch-all-apply 'vla-ZoomWindow (list (vlax-get-acad-object) mn mx))))
+
+;; Archivo de salida: por omisión en la carpeta del dibujo,
+;; <nombre>_RECORTE.<tif|jp2>, sin pisar uno que ya exista
+(defun orto:pedir-salida (src / ext dir base nom i r)
+  (setq ext (strcase (cond ((vl-filename-extension src)) ("")) T)
+        ext (if (member ext '(".jp2" ".j2k")) ".jp2" ".tif")
+        dir (if (= (getvar "DWGTITLED") 1) (getvar "DWGPREFIX") (orto:barra (vl-filename-directory src)))
+        base (strcat dir (vl-filename-base src) "_RECORTE")
+        nom (strcat base ext)
+        i 1)
+  (while (orto:existe nom) (setq i (1+ i) nom (strcat base "_" (itoa i) ext)))
+  (if (setq r (getfiled "Guardar la ortofoto recortada (TIF/PNG sin pérdida, JP2 sin pérdida o comprimido)"
+                        nom (if (= ext ".jp2") "jp2;tif;png;jpg" "tif;jp2;png;jpg") 1))
+    (progn
+      (setq i (strcase (cond ((vl-filename-extension r)) ("")) T))
+      (cond
+        ((member i '(".tif" ".tiff")) (list r ".tif"))
+        ((member i '(".jp2" ".j2k")) (list r ".jp2"))
+        ((= i ".png") (list r ".png"))
+        ((member i '(".jpg" ".jpeg")) (list r ".jpg"))
+        (T (list (strcat r ext) ext))))))
+
+;;; ---------------------------------------------------------------------
+;;; Recorte (lo usan RORTO e IORTO). e = IMAGE; src = su archivo.
+;;; Devuelve la imagen recortada (ename) o nil.
+;;; ---------------------------------------------------------------------
+(defun orto:recortar (e src / ed z ins u v w h bin inf nb pts win xs ys loc sal fmt out cmp tmp log
+                        ni ullr lin ne)
+  (setq ed (entget e)
+        z (cadddr (assoc 10 ed))
+        ins (list (cadr (assoc 10 ed)) (caddr (assoc 10 ed)))
+        u (list (cadr (assoc 11 ed)) (caddr (assoc 11 ed)))
+        v (list (cadr (assoc 12 ed)) (caddr (assoc 12 ed)))
+        w (fix (+ 0.5 (cadr (assoc 13 ed))))
+        h (fix (+ 0.5 (caddr (assoc 13 ed)))))
+  (cond
+    ((null (setq bin (orto:gdal "recortar"))) (princ "\nSin GDAL no se puede recortar.") nil)
+    ((null (setq inf (orto:info bin src))) nil)
+    (T
+     (if (or (/= (nth 0 inf) w) (/= (nth 1 inf) h))   ; AutoCAD y GDAL ven otro tamaño: misma área
+       (setq u (mapcar '(lambda (x) (* x (/ (float w) (nth 0 inf)))) u)
+             v (mapcar '(lambda (x) (* x (/ (float h) (nth 1 inf)))) v)
+             w (nth 0 inf) h (nth 1 inf)))
+     (setq nb (nth 2 inf))
+     (princ (strcat "\nOrtofoto: " src "\n  " (itoa w) " x " (itoa h) " píxeles, " (itoa nb)
+                    (if (= nb 1) " banda" " bandas") (if (nth 3 inf) " + transparencia" "")
+                    " (" (nth 4 inf) ")."))
+     (cond
+       ((null (setq pts (orto:pedir-poligono))) nil)
+       ((null (setq win (orto:ventana pts ins u v w h))) (princ "\nEl polígono no toca la ortofoto.") nil)
+       (T
+        (setq xs (nth 2 win) ys (nth 3 win) loc (nth 5 win))
+        (princ (strcat "\nSe conservan " (itoa xs) " x " (itoa ys) " píxeles ("
+                       (rtos (/ (* 100.0 xs ys) (* (float w) h)) 2 1) " % de la ortofoto)."))
+        (cond
+          ((null (setq sal (orto:pedir-salida src))) nil)
+          (T
+           (setq out (car sal) fmt (cadr sal))
+           (if (= fmt ".jp2")
+             (progn
+               (initget "SinPerdida Comprimido")
+               (setq cmp (= (getkword "\nCalidad del JP2 [SinPerdida/Comprimido] <SinPerdida>: ") "Comprimido"))))
+           (if (= fmt ".jpg")
+             (princ "\nAviso: el JPG pierde algo de calidad; para conservarla use TIF, PNG o JP2."))
+           (if (and (= fmt ".tif") (> (* (float xs) ys (if (>= nb 3) 3 1)) 3.5e9))
+             (princ "\nAviso: el recorte es muy grande para un TIF normal (más de 4 GB); conviene JP2."))
+           (setq tmp (orto:temp) log (strcat tmp "gdal.log"))
+           (foreach f (list log (strcat tmp "paso1.vrt") (strcat tmp "paso2.vrt") (strcat tmp "poligono.csv"))
+             (orto:borrar f))
+           (cond
+             ((not (orto:borrar out))
+              (princ "\nNo se puede reemplazar ese archivo (¿está abierto o insertado en el dibujo?). Use otro nombre.")
+              nil)
+             ((not (orto:escribir-lineas (strcat tmp "poligono.csv") (orto:csv loc)))
+              (princ (strcat "\nNo se pudo escribir en " tmp)) nil)
+             (T
+              (setq ni (orto:punto (list (nth 0 win) (nth 4 win)) ins u v)
+                    ullr (if (orto:norte-p u v) (orto:ullr ni u v xs ys))
+                    lin (orto:linea-recorte bin (orto:env bin) src tmp win
+                                            (orto:opciones fmt nb cmp ullr) out log))
+              (orto:escribir-lineas (strcat tmp "ultimo_recorte.txt") (list (strcat "cmd.exe /s /c \"" lin "\"")))
+              (princ "\nRecortando con GDAL (con ortofotos grandes puede tardar unos minutos)...")
+              (orto:ejecutar lin 1)
+              (cond
+                ((not (orto:existe out))
+                 (princ "\nGDAL no generó el archivo. Mensaje:")
+                 (foreach x (orto:leer-lineas log) (if (/= x "") (princ (strcat "\n  " x))))
+                 (princ (strcat "\n  (La línea completa quedó en " tmp "ultimo_recorte.txt)"))
+                 nil)
+                ((progn   ; archivo de mundo (.tfw, .j2w...) para QGIS y para IORTO
+                   (orto:escribir-lineas (car (orto:mundos out)) (mapcar 'orto:num (orto:mundo ni u v ys)))
+                   (null (setq ne (orto:insertar (orto:espacio-de e) out ni u v z))))
+                 (princ (strcat "\nEl archivo quedó guardado en " out)) nil)
+                (T
+                 (foreach pr '(Layer Brightness Contrast Fade)
+                   (vl-catch-all-apply 'vlax-put-property
+                     (list (vlax-ename->vla-object ne) pr (vlax-get-property (vlax-ename->vla-object e) pr))))
+                 (if (= fmt ".png")
+                   (vl-catch-all-apply 'vla-put-Transparency (list (vlax-ename->vla-object ne) :vlax-true)))
+                 (orto:clip ne (mapcar '(lambda (p) (orto:punto p ni u v)) loc))
+                 (orto:al-fondo ne e)
+                 (setq ed (entget ne))
+                 (if (not (and (= (fix (+ 0.5 (cadr (assoc 13 ed)))) xs) (= (fix (+ 0.5 (caddr (assoc 13 ed)))) ys)))
+                   (princ "\nAviso: AutoCAD lee el archivo nuevo con otro tamaño; revise su posición."))
+                 (princ (strcat "\nListo, guardada: " out "\n  " (itoa xs) " x " (itoa ys) " píxeles, "
+                                (orto:megas out) ", en el mismo lugar y recortada al polígono."))
+                 (initget "Si No")
+                 (if (/= (getkword "\n¿Quitar la ortofoto original del dibujo? (el archivo no se borra) [Si/No] <Si>: ") "No")
+                   (orto:quitar e))
+                 ne)))))))))))
+
+;;; ---------------------------------------------------------------------
+;;; Comandos
+;;; ---------------------------------------------------------------------
+(defun c:RORTO (/ *error* doc ce e lay src)
+  (setq doc (vla-get-ActiveDocument (vlax-get-acad-object)) ce (getvar "CMDECHO"))
+  (defun *error* (m)
+    (if ce (setvar "CMDECHO" ce))
+    (vla-EndUndoMark doc)
+    (redraw)
+    (if (not (orto:cancelado-p m)) (princ (strcat "\nError: " m)))
+    (princ))
+  (vla-StartUndoMark doc)
+  (setvar "CMDECHO" 0)
+  (if (setq e (orto:elegir-imagen "\nSeleccione la ortofoto a recortar: "))
+    (if (= 4 (logand 4 (cdr (assoc 70 (tblsearch "LAYER" (setq lay (cdr (assoc 8 (entget e)))))))))
+      (princ (strcat "\nLa capa " lay " está bloqueada; desbloquéela y repita."))
+      (if (setq src (orto:ruta-imagen (cdr (assoc 1 (entget (cdr (assoc 340 (entget e))))))))
+        (orto:recortar e src)
+        (princ "\nSin el archivo de la imagen no se puede recortar.")))
+    )
+  (setvar "CMDECHO" ce)
+  (vla-EndUndoMark doc)
+  (princ))
+
+(defun c:IORTO (/ *error* doc ce src m bin inf esp e ed w h col origen)
+  (setq doc (vla-get-ActiveDocument (vlax-get-acad-object)) ce (getvar "CMDECHO"))
+  (defun *error* (m)
+    (if ce (setvar "CMDECHO" ce))
+    (vla-EndUndoMark doc)
+    (redraw)
+    (if (not (orto:cancelado-p m)) (princ (strcat "\nError: " m)))
+    (princ))
+  (vla-StartUndoMark doc)
+  (setvar "CMDECHO" 0)
+  (if (setq src (getfiled "Importar ortofoto"
+                          (cond ((getenv "MEMO_ORTO_CARPETA")) ((getvar "DWGPREFIX")))
+                          "jp2;tif;tiff;j2k;ecw;sid;jpg;jpeg;png;bmp" 0))
+    (progn
+      (setenv "MEMO_ORTO_CARPETA" (orto:barra (vl-filename-directory src)))
+      ;; georreferencia: archivo de mundo o, si no hay, la de la imagen (GDAL)
+      (foreach f (orto:mundos src)
+        (if (and (null m) (orto:existe f)) (setq m (orto:mundo-de-lineas (orto:leer-lineas f)))))
+      (if (and (null m) (setq bin (orto:gdal "leer la georreferencia de la imagen (no tiene archivo de mundo)")))
+        (setq inf (orto:info bin src)))
+      (setq esp (if (and (= (getvar "TILEMODE") 0) (= (getvar "CVPORT") 1))
+                  (vla-get-PaperSpace doc) (vla-get-ModelSpace doc)))
+      (princ "\nInsertando la ortofoto...")
+      (if (setq e (orto:insertar esp src '(0.0 0.0) '(1.0 0.0) '(0.0 1.0) 0.0))
+        (progn
+          (setq ed (entget e) w (cadr (assoc 13 ed)) h (caddr (assoc 13 ed)))
+          (cond
+            (m (setq col (orto:desde-mundo m h) origen "su archivo de mundo"))
+            ((and inf (nth 5 inf))
+             (setq col (orto:desde-gt (nth 5 inf) (nth 1 inf)) origen "la georreferencia de la imagen")
+             (if (or (/= (fix (+ 0.5 w)) (nth 0 inf)) (/= (fix (+ 0.5 h)) (nth 1 inf)))
+               (setq col (list (car col)
+                               (mapcar '(lambda (x) (* x (/ (float (nth 0 inf)) w))) (cadr col))
+                               (mapcar '(lambda (x) (* x (/ (float (nth 1 inf)) h))) (caddr col))))))
+            (T
+             (princ (if bin
+                      "\nLa ortofoto no tiene georreferencia (ni archivo de mundo .j2w/.tfw ni datos GeoTIFF/GeoJP2)."
+                      "\nNo hay archivo de mundo (.j2w/.tfw...) y sin GDAL (QGIS) no se puede leer la georreferencia interna."))
+             (setq col (list (cond ((getpoint "\nPunto de inserción (esquina inferior izquierda) <0,0>: "))
+                                   ('(0.0 0.0 0.0))))
+                   col (list (list (car (trans (car col) 1 0)) (cadr (trans (car col) 1 0)))
+                             (progn (initget 6) (cond ((getdist "\nTamaño de un píxel en unidades del dibujo <1>: ")) (1.0)))))
+                   col (list (car col) (list (cadr col) 0.0) (list 0.0 (cadr col)))
+                   origen nil)))
+          (orto:colocar e (car col) (cadr col) (caddr col) 0.0)
+          (vl-catch-all-apply 'vla-Add (list (vla-get-Layers doc) "ORTOFOTO"))
+          (vl-catch-all-apply 'vla-put-Layer (list (vlax-ename->vla-object e) "ORTOFOTO"))
+          (orto:al-fondo e nil)
+          (orto:zoom e)
+          (princ (strcat "\nOrtofoto insertada en la capa ORTOFOTO"
+                         (if origen (strcat ", en su lugar según " origen) "")
+                         " (" (itoa (fix (+ 0.5 w))) " x " (itoa (fix (+ 0.5 h))) " píxeles)."))
+          (initget "Si No")
+          (if (= (getkword "\n¿Recortarla ahora con un polígono? [Si/No] <No>: ") "Si")
+            (orto:recortar e src))))))
+  (setvar "CMDECHO" ce)
+  (vla-EndUndoMark doc)
+  (princ))
+
+(princ "\nMemoPRO ortofotos (EN PRUEBA): IORTO importa una ortofoto en su lugar; RORTO la recorta con un polígono y guarda sólo lo recortado.")
+(princ)
