@@ -71,10 +71,12 @@ ARIDAD = {
     "vlax-get-property": (2, N), "vlax-invoke": (2, N), "vlax-invoke-method": (2, N), "vlax-make-safearray": (2, N),
     "vlax-make-variant": (0, 2), "vlax-put-property": (3, N), "vlax-release-object": (1, 1),
     "vlax-safearray-fill": (2, 2), "vlax-variant-value": (1, 1), "vlax-vla-object->ename": (1, 1),
-    "wcmatch": (2, 2), "write-line": (1, 2), "zerop": (1, 1),
+    "wcmatch": (2, 2), "write-line": (1, 2), "zerop": (1, 1), "getpropertyvalue": (2, 5),
+    "vl-string-position": (2, 4), "vl-file-directory-p": (1, 1), "vla-get-imagefile": (1, 1),
+    "vl-registry-read": (1, 2), "ascii": (1, 1), "vlax-product-key": (0, 0),
 }
-ESPECIALES = {"setq", "if", "cond", "defun", "lambda", "foreach", "repeat", "while", "quote", "function",
-              "progn", "and", "or"}
+ESPECIALES = {"setq", "if", "cond", "defun", "lambda", "foreach", "vlax-for", "repeat", "while", "quote",
+              "function", "progn", "and", "or"}
 CONSTANTES = {"t", "nil", "pi", ":vlax-true", ":vlax-false", "vlax-vbdouble", "vlax-vbobject",
               "vlax-vbvariant", "vlax-vbstring", "vlax-vbinteger", "vlax-vblong", "*error*"}
 
@@ -186,9 +188,9 @@ def estructura(texto):
                     argumentos(a[0], "lambda", n)
                 else:
                     problemas.append(lin(n) + "lambda sin argumentos")
-            elif cab == "foreach":
+            elif cab in ("foreach", "vlax-for"):
                 if len(a) < 2 or not _simbolo(a[0]):
-                    problemas.append(lin(n) + "foreach mal formado")
+                    problemas.append(lin(n) + cab + " mal formado")
                 elif a[0][1].lower() in FUNCIONES:
                     problemas.append(lin(n) + "foreach con '%s', que es una función de AutoLISP" % a[0][1])
             elif cab in ("repeat", "while") and not a:
@@ -262,7 +264,7 @@ def llamadas(texto, conocidas=()):
             args, loc = _parametros(a[1] if cab == "defun" else a[0])
             cuerpo(a[2:] if cab == "defun" else a[1:], set(visibles) | set(args) | set(loc))
             return None
-        if cab == "foreach":
+        if cab in ("foreach", "vlax-for"):
             ev(a[1], visibles)
             cuerpo(a[2:], set(visibles) | {a[0][1].lower()})
             return None

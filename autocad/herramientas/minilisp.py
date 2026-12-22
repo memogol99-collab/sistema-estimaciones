@@ -231,9 +231,15 @@ class Lisp:
         def lst(v):
             return v if v else []
 
+        def par(v):
+            return isinstance(v, tuple) and len(v) == 3 and v[0] == "DOT"
+
         def cxr(path):
             def f(v):
                 for c in reversed(path):
+                    if par(v):                      # (a . b) de cons
+                        v = v[1] if c == "A" else v[2]
+                        continue
                     v = lst(v)
                     if c == "A":
                         v = v[0] if v else None
@@ -268,7 +274,8 @@ class Lisp:
             Sym("LENGTH"): lambda a: len(lst(a)),
             Sym("NTH"): lambda i, a: lst(a)[i] if i < len(lst(a)) else None,
             Sym("LAST"): lambda a: lst(a)[-1] if a else None,
-            Sym("ASSOC"): lambda k, a: next((e for e in lst(a) if isinstance(e, list) and e and e[0] == k), None),
+            Sym("ASSOC"): lambda k, a: next((e for e in lst(a) if (isinstance(e, list) and e and e[0] == k)
+                                             or (par(e) and e[1] == k)), None),
             Sym("MEMBER"): lambda k, a: (lambda l: l[l.index(k):] if k in l else None)(lst(a)),
             Sym("SUBST"): lambda n, o, a: [n if e == o else e for e in lst(a)] or None,
             Sym("EQUAL"): lambda a, c, fz=0: b(a == c or (isinstance(a, (int, float)) and isinstance(c, (int, float)) and abs(a - c) <= fz)),
@@ -283,7 +290,9 @@ class Lisp:
             Sym("STRCAT"): lambda *a: "".join(a),
             Sym("VL-LOAD-COM"): lambda: None,
             Sym("VL-MEMBER-IF"): lambda f, l: (lambda L: next((L[i:] for i, e in enumerate(L) if self.aplicar(f, [e]) is not None), None))(lst(l)),
-            Sym("VL-SOME"): lambda f, l: next((T for e in lst(l) if self.aplicar(f, [e]) is not None), None),
+            # como AutoLISP: devuelve el primer valor no nil del predicado (no T)
+            Sym("VL-SOME"): lambda f, *ls: next((r for r in (self.aplicar(f, list(e)) for e in zip(*map(lst, ls)))
+                                                if r is not None), None),
             Sym("VL-REMOVE-IF-NOT"): lambda f, l: [e for e in lst(l) if self.aplicar(f, [e]) is not None] or None,
             Sym("VL-REMOVE-IF"): lambda f, l: [e for e in lst(l) if self.aplicar(f, [e]) is None] or None,
             Sym("VL-REMOVE"): lambda x, l: [e for e in lst(l) if e != x] or None,

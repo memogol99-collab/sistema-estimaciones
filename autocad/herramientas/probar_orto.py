@@ -15,6 +15,7 @@ Prueba del recorte de ortofotos (en_prueba/ORTO_Ortofotos.lsp) sin AutoCAD.
     python3 herramientas/probar_orto.py
 """
 import math
+import ntpath
 import os
 import re
 import shutil
@@ -24,10 +25,14 @@ import tempfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-from minilisp import Lisp, Sym  # noqa: E402
+from minilisp import Lisp, Sym, T  # noqa: E402
 
 LSP = os.path.join(os.path.dirname(AQUI), "en_prueba", "ORTO_Ortofotos.lsp")
+# Lo que se entrega es la copia en ASCII (herramientas/lsp_ascii.py): es la
+# que se carga en minilisp para todas las pruebas.
+ENTREGA = os.path.join(tempfile.gettempdir(), "probar_orto_ORTO_Ortofotos.lsp")
 FALLAS = []
+ENV = {}
 
 
 def ver(desc, ok, detalle=""):
@@ -42,13 +47,23 @@ def cerca(a, b, tol=1e-6):
     return abs(a - b) <= tol * max(1.0, abs(b))
 
 
+def vl_string_position(codigo, s, inicio=None, desde_fin=None):
+    i = s.rfind(chr(codigo)) if desde_fin else s.find(chr(codigo), inicio or 0)
+    return i if i >= 0 else None
+
+
 def lisp():
     L = Lisp()
     B = L.builtins
     B[Sym("STRCASE")] = lambda s, low=None: s.lower() if low else s.upper()
     B[Sym("VL-FILENAME-EXTENSION")] = lambda r: os.path.splitext(r.replace("\\", "/"))[1] or None
     B[Sym("CADDDR")] = lambda l: l[3] if l and len(l) > 3 else None
-    L.cargar(LSP)
+    B[Sym("VL-STRING-POSITION")] = vl_string_position
+    B[Sym("VL-FILENAME-BASE")] = lambda r: ntpath.splitext(ntpath.basename(r))[0]
+    B[Sym("VL-FILENAME-DIRECTORY")] = ntpath.dirname
+    B[Sym("GETENV")] = lambda k: ENV.get(k.upper())
+    B[Sym("SETENV")] = lambda k, v: ENV.__setitem__(k.upper(), v) or v
+    L.cargar(ENTREGA)
     return L
 
 
@@ -58,6 +73,7 @@ def lisp():
 # como lo haría AutoCAD, antes de probar las cuentas.
 def estructura():
     import lispestricto
+    import lsp_ascii
     print("Estructura del archivo (como la lee AutoCAD)")
     texto = open(LSP, encoding="utf-8").read()
     p = lispestricto.estructura(texto)
@@ -65,6 +81,18 @@ def estructura():
     if not p:
         p = lispestricto.llamadas(texto)
         ver("número de argumentos de cada llamada y variables declaradas", not p, "; ".join(p))
+    # la copia que se entrega: sólo ASCII, mismas cadenas, misma estructura
+    r = subprocess.run([sys.executable, os.path.join(AQUI, "lsp_ascii.py"), LSP, ENTREGA],
+                       capture_output=True, text=True)
+    ver("copia ASCII para entregar (los acentos no se dañan al copiarla)", r.returncode == 0, r.stderr[-300:])
+    if r.returncode == 0:
+        crudo = open(ENTREGA, "rb").read()
+        ascii_ = crudo.decode("ascii")
+        ver("la copia sólo tiene ASCII y CRLF", b"\r\n" in crudo and b"\n" not in crudo.replace(b"\r\n", b""), "")
+        ver("la copia tiene las mismas cadenas que el original",
+            lsp_ascii.cadenas(ascii_) == lsp_ascii.cadenas(texto), "")
+        p = lispestricto.estructura(ascii_) + lispestricto.llamadas(ascii_)
+        ver("la copia pasa la misma revisión", not p, "; ".join(p))
     nombres = re.findall(r"(?im)^\(defun (c:\w+)", texto)
     ver("comandos IORTO y RORTO definidos", {"c:IORTO", "c:RORTO"} <= set(nombres), nombres)
     try:
@@ -79,6 +107,20 @@ def estructura():
 def puras(L):
     print("Funciones de cálculo del LISP")
     f = lambda *a: L.llamar(*a)  # noqa: E731
+    red = "\\\\10.10.3.170\\Pr_ObrasPublicas\\02_Proyectos por ZUZR\\ORTO 2024.jp2"
+    ver("recurso de una ruta de red", f("ORTO:RECURSO-RED", red) == "\\\\10.10.3.170\\Pr_ObrasPublicas",
+        f("ORTO:RECURSO-RED", red))
+    ver("recurso de \\\\servidor\\recurso", f("ORTO:RECURSO-RED", "\\\\srv\\datos") == "\\\\srv\\datos",
+        f("ORTO:RECURSO-RED", "\\\\srv\\datos"))
+    ver("ruta local no es de red", f("ORTO:RECURSO-RED", "D:\\Memo\\x.jp2") is None, f("ORTO:RECURSO-RED", "D:\\x"))
+    ENV.clear()
+    for d in ("D:\\Ortos", "E:\\copias\\", "d:\\ortos\\", "F:\\a", "G:\\b", "H:\\c", "I:\\d"):
+        f("ORTO:RECORDAR-CARPETA", d)
+    ver("carpetas recordadas: la última primero, sin repetir, hasta 5",
+        f("ORTO:OTRAS-CARPETAS") == ["I:\\d\\", "H:\\c\\", "G:\\b\\", "F:\\a\\", "d:\\ortos\\"],
+        f("ORTO:OTRAS-CARPETAS"))
+    ENV.clear()
+    ver("sin carpetas recordadas", f("ORTO:OTRAS-CARPETAS") is None, f("ORTO:OTRAS-CARPETAS"))
     for txt, val in (("575000.12", 575000.12), ("-0.25", -0.25), ("1.2345e-05", 1.2345e-05),
                      ("0,25", 0.25), (" 3.1E+07 ", 3.1e7), ("2121000", 2121000.0)):
         ver("orto:numero %r" % txt, cerca(f("ORTO:NUMERO", txt), val), f("ORTO:NUMERO", txt))
@@ -123,6 +165,142 @@ def puras(L):
 
 
 # ---------------------------------------------------------------- con GDAL
+# ------------------------------------------------- búsqueda del archivo
+# AutoCAD simulado: la imagen del dibujo, qué archivos existen, qué unidades
+# de red hay, qué dice AutoCAD de dónde la encontró y un reloj (DATE) que
+# avanza 21 s si se consulta la ruta de red que no responde.
+RED = "\\\\10.10.3.170\\Pr_ObrasPublicas\\02_Proyectos por ZUZR\\Administracion 2024-2027\\ORTOFOTO GENERAL MANZANILLO 2024.jp2"
+NOM = "ORTOFOTO GENERAL MANZANILLO 2024.jp2"
+DWG = "D:\\Memo Trabajo\\PUENTES BARRIO 5\\"
+
+
+def buscar(L, existen=(), autocad=(), unidades=(), proyecto=(), carpetas=(), lenta=False, cargada=1,
+           elegido=None, otras=None, guardada=RED, fso=True):
+    G, B = L.glob, L.builtins
+    consultas, salida, dialogo = [], [], []
+    ENV.clear()
+    if otras:
+        ENV["MEMO_ORTO_OTRAS"] = otras
+    G[Sym("*SYSVAR-DWGPREFIX*")] = DWG
+    G[Sym("*SYSVAR-DATE*")] = 2461397.5
+
+    def existe(r):
+        consultas.append(r)
+        if r == guardada and lenta:
+            G[Sym("*SYSVAR-DATE*")] += 21.0 / 86400
+        return T if r in existen else None
+
+    defs = {"IMG": [("DOT", 0, "IMAGE"), ("DOT", 340, "DEF")],
+            "DEF": [("DOT", 0, "IMAGEDEF"), ("DOT", 1, guardada), ("DOT", 280, cargada)]}
+    simulado = [
+        (G, "ORTO:EXISTE", existe),
+        (G, "ORTO:RUTAS-AUTOCAD", lambda img, d, g: list(autocad) or None),
+        (G, "ORTO:CARPETAS-PROYECTO", lambda: list(proyecto) or None),
+        (G, "ORTO:UNIDADES", lambda: [list(u) for u in unidades] or None),
+        (G, "ORTO:CARPETA-EXISTE", lambda r: T if r in carpetas else None),
+        (G, "ORTO:HAY-FSO", lambda: T if fso else None),
+        (B, "ENTGET", lambda e: defs[e]),
+        (B, "FINDFILE", lambda r: ("C:\\Soporte\\" + r) if ("C:\\Soporte\\" + r) in existen else None),
+        (B, "GETFILED", lambda *a: dialogo.append(a) or elegido),
+        (B, "PRINC", lambda *a: (salida.append(a[0]) or a[0]) if a else None),
+    ]
+    antes = [(d, n, d.get(Sym(n))) for d, n, _ in simulado]
+    try:
+        for d, n, fn in simulado:
+            d[Sym(n)] = fn
+        r = L.llamar("ORTO:RUTA-IMAGEN", "IMG")
+    finally:
+        for d, n, fn in antes:
+            if fn is None:
+                d.pop(Sym(n), None)
+            else:
+                d[Sym(n)] = fn
+    return r, consultas, "".join(s for s in salida if isinstance(s, str)), dialogo
+
+
+def busqueda(L):
+    print("Búsqueda del archivo de la ortofoto (RORTO)")
+    f = lambda *a: L.llamar(*a)  # noqa: E731
+    sub = "\\02_Proyectos por ZUZR\\Administracion 2024-2027\\" + NOM
+    ver("ruta de red sin el servidor", f("ORTO:SIN-SERVIDOR", RED) == "\\Pr_ObrasPublicas" + sub,
+        f("ORTO:SIN-SERVIDOR", RED))
+    ver("ruta local: no es de red", f("ORTO:SIN-SERVIDOR", "D:\\x.jp2") is None)
+    ver("carpeta como prefijo (sin distinguir mayúsculas)",
+        [f("ORTO:PREFIJO-P", a, b) for a, b in (("\\A", "\\a\\b"), ("\\A", "\\AB\\c"), ("\\A\\b", "\\A"), ("\\A", "\\A"))]
+        == [T, None, None, T])
+    uni = [["P", "\\Pr_ObrasPublicas"], ["Q", "\\PR_OBRASPUBLICAS\\02_proyectos por zuzr"],
+           ["R", "\\Pr_ObrasPublicas2"], ["S", "\\Otro"]]
+    ver("unidades mapeadas al recurso o a una subcarpeta (y no a otro parecido)",
+        f("ORTO:POR-UNIDADES", RED, uni) == ["P:" + sub, "Q:\\Administracion 2024-2027\\" + NOM],
+        f("ORTO:POR-UNIDADES", RED, uni))
+    ver("orden de búsqueda: AutoCAD, dibujo, recordadas, proyecto, unidades",
+        f("ORTO:CANDIDATOS", RED, ["X:\\a.jp2"], DWG, ["E:\\c\\"], ["F:\\p\\"], [["P", "\\Pr_ObrasPublicas"]]) ==
+        ["X:\\a.jp2", DWG + NOM, "E:\\c\\" + NOM, "F:\\p\\" + NOM, "P:" + sub],
+        f("ORTO:CANDIDATOS", RED, ["X:\\a.jp2"], DWG, ["E:\\c\\"], ["F:\\p\\"], [["P", "\\Pr_ObrasPublicas"]]))
+    ver("ruta guardada relativa: primero junto al dibujo",
+        f("ORTO:CANDIDATOS", "ortos\\x.jp2", None, DWG, None, None, None) == [DWG + "ortos\\x.jp2", DWG + "x.jp2"],
+        f("ORTO:CANDIDATOS", "ortos\\x.jp2", None, DWG, None, None, None))
+
+    r, c, s, d = buscar(L, existen={"P:\\Ortos\\" + NOM}, autocad=["P:\\Ortos\\" + NOM])
+    ver("usa donde AutoCAD encontró la imagen, sin tocar la red", r == "P:\\Ortos\\" + NOM and RED not in c
+        and "Se usa el archivo en: P:\\Ortos\\" in s, (r, c, s))
+    r, c, s, d = buscar(L, existen={"P:" + sub}, unidades=[["P", "\\Pr_ObrasPublicas"]], lenta=True)
+    ver("la encuentra por la unidad mapeada sin esperar a la IP", r == "P:" + sub and RED not in c, (r, c))
+    r, c, s, d = buscar(L, existen={DWG + NOM, RED})
+    ver("copia en la carpeta del dibujo: no espera a la red", r == DWG + NOM and RED not in c, (r, c))
+    r, c, s, d = buscar(L, existen={"C:\\Soporte\\" + NOM})
+    ver("en las rutas de búsqueda (findfile)", r == "C:\\Soporte\\" + NOM and RED not in c, (r, c))
+    r, c, s, d = buscar(L, existen={RED})
+    ver("red que responde: la ruta guardada, sin avisos ni diálogo",
+        r == RED and c[-1] == RED and not d and "Se usa" not in s, (r, c, s, d))
+
+    eleg = "E:\\Copias ortos\\" + NOM
+    r, c, s, d = buscar(L, lenta=True, elegido=eleg)
+    ver("red que no responde: lo dice con el tiempo esperado",
+        "La carpeta de red \\\\10.10.3.170\\Pr_ObrasPublicas no respondió (se esperó 21 s)" in s, s)
+    ver("y que AutoCAD sí la tiene cargada (Encontrado en)", "AutoCAD sí tiene la imagen cargada" in s
+        and "Encontrado en" in s, s)
+    ver("el diálogo abre en la carpeta del dibujo, sólo .jp2", d and d[0][1] == DWG + NOM and d[0][2] == "jp2", d)
+    ver("devuelve el archivo elegido y recuerda su carpeta",
+        r == eleg and ENV.get("MEMO_ORTO_OTRAS") == "E:\\Copias ortos\\", (r, ENV))
+    r, c, s, d = buscar(L, existen={eleg}, lenta=True, otras="E:\\Copias ortos\\")
+    ver("la siguiente vez la toma de la carpeta recordada, sin esperar ni preguntar",
+        r == eleg and RED not in c and not d, (r, c, d))
+    r, c, s, d = buscar(L, otras="E:\\Copias ortos\\;F:\\Ortos\\")
+    ver("el diálogo abre en la última carpeta recordada", d and d[0][1] == "E:\\Copias ortos\\" + NOM, d)
+    r, c, s, d = buscar(L)
+    ver("sin acceso al recurso de red: lo dice", r is None and
+        "No se puede entrar a \\\\10.10.3.170\\Pr_ObrasPublicas" in s and d, (r, s))
+    r, c, s, d = buscar(L, carpetas={"\\\\10.10.3.170\\Pr_ObrasPublicas\\"})
+    ver("carpeta que no existe: lo dice",
+        "No existe la carpeta \\\\10.10.3.170\\Pr_ObrasPublicas\\02_Proyectos por ZUZR\\Administracion 2024-2027" in s, s)
+    r, c, s, d = buscar(L, carpetas={"\\\\10.10.3.170\\Pr_ObrasPublicas\\",
+                                     "\\\\10.10.3.170\\Pr_ObrasPublicas\\02_Proyectos por ZUZR\\Administracion 2024-2027"})
+    ver("archivo que no está en su carpeta: lo dice", "La carpeta existe, pero el archivo no está ahí" in s, s)
+    r, c, s, d = buscar(L, cargada=0, fso=False)
+    ver("imagen no cargada y sin FileSystemObject: lo dice",
+        "AutoCAD tampoco la tiene cargada" in s and "FileSystemObject" in s, s)
+    ver("cancelar el diálogo: no hay archivo", r is None and d)
+    loc = "E:\\Ortos\\" + NOM
+    r, c, s, d = buscar(L, guardada=loc, existen={loc, DWG + NOM})
+    ver("ruta guardada local: se prueba primero y se usa", r == loc and c[0] == loc and "Se usa" not in s, (r, c))
+    r, c, s, d = buscar(L, guardada=loc, existen={DWG + NOM})
+    ver("ruta guardada local que no existe: se busca la copia", r == DWG + NOM and c.count(loc) == 1, (r, c))
+    r, c, s, d = buscar(L, guardada=loc, carpetas={"E:\\Ortos"})
+    ver("ruta guardada local que no aparece: se prueba una sola vez y se dice por qué",
+        r is None and c.count(loc) == 1 and "no respondió" not in s and "el archivo no está ahí" in s, (r, c, s))
+    r, c, s, d = buscar(L, guardada="P:\\Ortos\\" + NOM, unidades=[["P", "\\Pr_ObrasPublicas"]],
+                        existen={DWG + NOM, "P:\\Ortos\\" + NOM})
+    ver("ruta guardada en unidad de red: va al final", r == DWG + NOM and "P:\\Ortos\\" + NOM not in c, (r, c))
+    ver("¿de red?", [f("ORTO:DE-RED-P", x, [["p", "\\A"]]) for x in (RED, "P:\\x", "D:\\x", "x.jp2")]
+        == [T, T, None, None])
+
+    ver("misma imagen", f("ORTO:OTRA-IMAGEN-P", 10000, 8000, 10000, 8000) is None)
+    ver("misma imagen vista a menor resolución", f("ORTO:OTRA-IMAGEN-P", 2501, 2001, 10001, 8001) is None)
+    ver("otra imagen (otro tamaño)", f("ORTO:OTRA-IMAGEN-P", 10000, 8000, 12000, 9000) == T)
+    ver("otra imagen (girada)", f("ORTO:OTRA-IMAGEN-P", 8000, 10000, 10000, 8000) == T)
+
+
 def hay_gdal():
     if not all(shutil.which(x) for x in ("gdal_translate", "gdalwarp", "gdalinfo")):
         return False
@@ -174,6 +352,13 @@ def con_gdal(L, tmp):
            "rgbi": crear("rgbi.tif", 4)}
     src["jp2"] = os.path.join(tmp, "ORTOFOTO GENERAL 2024.jp2")      # con espacios, como la de la red
     gdal.Translate(src["jp2"], src["rgb"], format="JP2OpenJPEG", creationOptions=["REVERSIBLE=YES", "QUALITY=100"])
+
+    # la ortofoto original no se toca: mismos bytes, misma fecha y nada nuevo a su lado
+    def huella(ruta):
+        import hashlib
+        return hashlib.sha256(open(ruta, "rb").read()).hexdigest(), os.stat(ruta).st_mtime_ns
+    LADOS = (".aux.xml", ".ovr", ".msk")
+    originales = {s: (huella(s), [x for x in LADOS if os.path.exists(s + x)]) for s in src.values()}
 
     # lo que dice gdalinfo, leído por el LISP
     infos = {}
@@ -319,12 +504,19 @@ def con_gdal(L, tmp):
             ver(nombre + ": sin .aux.xml", False, "dejó " + out + ".aux.xml")
         if ext == ".tif" and os.path.exists(out + ".msk"):
             ver(nombre + ": máscara dentro del TIF", False, "dejó " + out + ".msk")
+    cambios = []
+    for s, (h, lados) in originales.items():
+        if huella(s) != h:
+            cambios.append(os.path.basename(s) + " cambió")
+        cambios += [os.path.basename(s) + x for x in LADOS if x not in lados and os.path.exists(s + x)]
+    ver("las ortofotos originales no cambiaron ni tienen archivos nuevos al lado", not cambios, ", ".join(cambios))
 
 
 def main():
     estructura()
     L = lisp()
     puras(L)
+    busqueda(L)
     if hay_gdal():
         tmp = tempfile.mkdtemp(prefix="probar_orto_")
         try:

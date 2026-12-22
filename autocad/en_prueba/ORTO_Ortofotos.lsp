@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  ORTO_Ortofotos.lsp  -  MemoPRO (EN PRUEBA)  v1.1  2026-12-22
+;;;  ORTO_Ortofotos.lsp  -  MemoPRO (EN PRUEBA)  v1.2  2026-12-22
 ;;;
 ;;;  IORTO  Importa una ortofoto (JP2, TIF, ECW, SID, JPG, PNG...) en su
 ;;;         lugar y a su escala: toma la georreferencia del archivo de
@@ -13,8 +13,9 @@
 ;;;           .jp2  sin pérdida o comprimido (se pregunta)
 ;;;           .png  sin pérdida, con transparencia
 ;;;           .jpg  con algo de pérdida (para compartir)
-;;;         Lo inserta en el mismo lugar, recortado al polígono, y puede
-;;;         quitar la ortofoto original del dibujo (el archivo no se borra).
+;;;         Lo inserta en el mismo lugar, recortado al polígono. La
+;;;         ortofoto original NO se modifica: GDAL sólo la lee, y en el dibujo
+;;;         se queda salvo que el usuario pida quitarla (el archivo no se borra).
 ;;;         También escribe el archivo de mundo (.tfw, .j2w...) para QGIS.
 ;;;
 ;;;  Para recortar se necesita GDAL, que viene gratis con QGIS u OSGeo4W.
@@ -23,8 +24,12 @@
 ;;;
 ;;;  Los archivos se revisan con el FileSystemObject de Windows (no con
 ;;;  findfile): sirven rutas de red (\\servidor\carpeta) y archivos de
-;;;  varios GB. Si la ruta guardada en el dibujo no existe, se busca en la
-;;;  carpeta del dibujo y, si no, se pide.
+;;;  varios GB. El archivo de la ortofoto se busca primero en lo rápido:
+;;;  donde AutoCAD dice que lo encontró, la carpeta del dibujo, las carpetas
+;;;  donde el usuario lo ubicó antes, las del proyecto, las unidades de red
+;;;  mapeadas y las rutas de búsqueda; al final en la ruta guardada en el
+;;;  dibujo (si es de red y no responde, Windows tarda). Si no aparece, se
+;;;  pide; antes de recortar se revisa que sea la misma imagen del dibujo.
 ;;; =====================================================================
 
 (vl-load-com)
@@ -259,7 +264,7 @@
 ;;  3) el archivo final con las opciones del formato
 ;; bin: carpeta de GDAL; env: o4w_env.bat o nil; tmp: carpeta temporal
 (defun orto:linea-recorte (bin env src tmp ventana opciones salida bitacora / cfg xs ys p1 p2)
-  (setq cfg '("--config" "GDAL_NUM_THREADS" "ALL_CPUS")
+  (setq cfg '("--config" "GDAL_NUM_THREADS" "ALL_CPUS" "--config" "GDAL_PAM_ENABLED" "NO")
         xs (itoa (nth 2 ventana)) ys (itoa (nth 3 ventana))
         p1 (orto:q (strcat tmp "paso1.vrt")) p2 (orto:q (strcat tmp "paso2.vrt")))
   (strcat
@@ -275,12 +280,12 @@
                                  "-wo" "CUTLINE_ALL_TOUCHED=TRUE" "-dstalpha" p1 p2)) " ")
     " 2>>" (orto:q bitacora) " && "
     (orto:q (strcat bin "gdal_translate.exe")) " "
-    (orto:unir (append cfg '("--config" "GDAL_PAM_ENABLED" "NO") opciones (list p2 (orto:q salida))) " ")
+    (orto:unir (append cfg opciones (list p2 (orto:q salida))) " ")
     " 2>>" (orto:q bitacora)))
 
 (defun orto:linea-info (bin env src salida)
   (strcat (if env (strcat "call " (orto:q env) " >nul 2>&1 & ") "")
-          (orto:q (strcat bin "gdalinfo.exe")) " -nomd -norat -noct -nofl "
+          (orto:q (strcat bin "gdalinfo.exe")) " --config GDAL_PAM_ENABLED NO -nomd -norat -noct -nofl "
           (orto:q src) " >" (orto:q salida) " 2>&1"))
 
 ;; Polígono para el -cutline (CSV con WKT, en píxeles de la ventana)
@@ -308,11 +313,20 @@
         ((vl-catch-all-error-p r) nil)
         (T r)))
 
-(defun orto:existe (ruta / r)
+(defun orto:existe (ruta / r f)
   (if (and (= (type ruta) 'STR) (/= ruta ""))
     (if (eq (setq r (orto:fso-llamar 'FileExists (list ruta))) 'SIN-FSO)
-      (and (findfile ruta) T)
+      (cond ((findfile ruta) T)
+            ((setq f (open ruta "r")) (close f) T))
       (orto:verdad r))))
+
+(defun orto:carpeta-existe (ruta / r)
+  (if (and (= (type ruta) 'STR) (/= ruta ""))
+    (if (eq (setq r (orto:fso-llamar 'FolderExists (list ruta))) 'SIN-FSO)
+      (and (vl-file-directory-p ruta) T)
+      (orto:verdad r))))
+
+(defun orto:hay-fso () (not (eq (orto:fso-llamar 'GetTempName nil) 'SIN-FSO)))
 
 ;; Borra un archivo; T si ya no existe
 (defun orto:borrar (ruta)
@@ -356,26 +370,154 @@
   (vl-mkdir d)
   d)
 
-;; Archivo real de una imagen del dibujo: la ruta guardada, relativa al
-;; dibujo, en la carpeta del dibujo o en las rutas de búsqueda; si no
-;; aparece, se pide.
-(defun orto:ruta-imagen (guardada / dwg nom ext r)
-  (setq dwg (getvar "DWGPREFIX")
+;; Carpetas donde el usuario ubicó antes una ortofoto (MEMO_ORTO_OTRAS, con ;)
+(defun orto:otras-carpetas ()
+  (vl-remove-if '(lambda (x) (= x "")) (orto:partir (cond ((getenv "MEMO_ORTO_OTRAS")) ("")) ";")))
+
+;; Recuerda una carpeta (la pone primero; guarda hasta 5)
+(defun orto:recordar-carpeta (d / l r)
+  (setq d (orto:barra d)
+        l (cons d (vl-remove-if '(lambda (x) (= (strcase x) (strcase d))) (orto:otras-carpetas))))
+  (repeat (min 5 (length l)) (setq r (cons (car l) r) l (cdr l)))
+  (setenv "MEMO_ORTO_OTRAS" (orto:unir (reverse r) ";")))
+
+;; \\servidor\recurso de una ruta de red, o nil
+(defun orto:recurso-red (ruta / p)
+  (if (and (wcmatch ruta "\\\\*") (setq p (vl-string-search "\\" ruta 2)))
+    (substr ruta 1 (cond ((vl-string-search "\\" ruta (1+ p))) ((strlen ruta))))))
+
+;; \recurso\carpetas... de una ruta \\servidor\recurso\carpetas..., o nil
+(defun orto:sin-servidor (ruta / p)
+  (if (and (= (type ruta) 'STR) (wcmatch ruta "\\\\*") (setq p (vl-string-search "\\" ruta 2)))
+    (substr ruta (1+ p))))
+
+;; ¿La ruta b empieza con la carpeta a? (sin distinguir mayúsculas)
+(defun orto:prefijo-p (a b)
+  (and (<= (strlen a) (strlen b))
+       (= (strcase a) (strcase (substr b 1 (strlen a))))
+       (member (substr b (1+ (strlen a)) 1) '("" "\\"))
+       T))
+
+;; Unidades de red mapeadas: lista de (letra \recurso\carpeta...)
+(defun orto:unidades (/ fso s r)
+  (vl-catch-all-apply
+    '(lambda ()
+       (setq fso (vlax-create-object "Scripting.FileSystemObject"))
+       (vlax-for d (vlax-get fso 'Drives)
+         (if (and (= (vlax-get d 'DriveType) 3)
+                  (= (type (setq s (vlax-get d 'ShareName))) 'STR)
+                  (setq s (orto:sin-servidor (vl-string-right-trim "\\" s))))
+           (setq r (cons (list (vlax-get d 'DriveLetter) s) r)))))
+    nil)
+  (if (= (type fso) 'VLA-OBJECT) (vlax-release-object fso))
+  (reverse r))
+
+;; La misma ruta de red por las unidades mapeadas que llevan al mismo recurso
+;; o a una de sus carpetas (aunque la unidad use el nombre del servidor y la
+;; ruta su IP): \\10.10.3.170\Datos\A\x.jp2 con P: = \\SERVIDOR\Datos -> P:\A\x.jp2
+(defun orto:por-unidades (ruta unidades / resto)
+  (if (setq resto (orto:sin-servidor ruta))
+    (mapcar '(lambda (u) (strcat (car u) ":" (substr resto (1+ (strlen (cadr u))))))
+            (vl-remove-if-not '(lambda (u) (orto:prefijo-p (cadr u) resto)) unidades))))
+
+;; Carpetas de búsqueda del proyecto del dibujo (PROJECTNAME), donde AutoCAD
+;; también busca las imágenes
+(defun orto:carpetas-proyecto (/ p r)
+  (if (and (= (type (setq p (getvar "PROJECTNAME"))) 'STR) (/= p ""))
+    (progn
+      (setq r (vl-catch-all-apply
+                '(lambda ()
+                   (vl-registry-read
+                     (strcat "HKEY_CURRENT_USER\\" (vlax-product-key) "\\Profiles\\" (getvar "CPROFILE")
+                             "\\Project Settings\\" p)
+                     "RefSearchPath"))
+                nil))
+      (if (= (type r) 'STR)
+        (mapcar 'orto:barra (vl-remove-if '(lambda (x) (= x "")) (orto:partir r ";")))))))
+
+;; Rutas donde AutoCAD dice que encontró la imagen (si las da y no son la guardada)
+(defun orto:rutas-autocad (img def guardada / r)
+  (foreach x (list (vl-catch-all-apply 'getpropertyvalue (list def "ActiveFileName"))
+                   (vl-catch-all-apply 'vla-get-ImageFile (list (vlax-ename->vla-object img))))
+    (if (and (= (type x) 'STR) (/= x "") (not (orto:misma-ruta-p x guardada))
+             (not (vl-some '(lambda (y) (orto:misma-ruta-p x y)) r)))
+      (setq r (cons x r))))
+  (reverse r))
+
+;; Dónde buscar, en orden, el archivo de una imagen guardada con esa ruta,
+;; antes de probar la ruta guardada misma (que puede tardar)
+(defun orto:candidatos (guardada autocad dwg recordadas proyecto unidades / nom)
+  (setq nom (strcat (vl-filename-base guardada) (cond ((vl-filename-extension guardada)) (""))))
+  (append autocad
+          (if (not (orto:absoluta-p guardada)) (list (orto:normalizar (strcat dwg guardada))))
+          (mapcar '(lambda (d) (strcat d nom)) (cons dwg (append recordadas proyecto)))
+          (orto:por-unidades guardada unidades)))
+
+;; ¿La ruta es de red (\\servidor\... o una unidad mapeada)? Si la red no
+;; responde, Windows tarda en decir que no existe.
+(defun orto:de-red-p (ruta unidades)
+  (and (or (orto:sin-servidor ruta)
+           (and (wcmatch ruta "?:*")
+                (member (strcase (substr ruta 1 1)) (mapcar '(lambda (u) (strcase (car u))) unidades))))
+       T))
+
+;; Archivo real de la imagen img del dibujo, o nil. Una ruta guardada local se
+;; prueba primero; luego lo rápido (orto:candidatos y las rutas de búsqueda) y
+;; al final la ruta guardada de red. Si no aparece, dice por qué, la pide y
+;; recuerda su carpeta.
+(defun orto:ruta-imagen (img / def guardada dwg nom ext r t0 seg red unidades lejos)
+  (setq def (cdr (assoc 340 (entget img)))
+        guardada (cdr (assoc 1 (entget def)))
+        dwg (getvar "DWGPREFIX")
         ext (cond ((vl-filename-extension guardada)) (""))
-        nom (strcat (vl-filename-base guardada) ext))
+        nom (strcat (vl-filename-base guardada) ext)
+        seg 0.0
+        unidades (orto:unidades)
+        lejos (orto:de-red-p guardada unidades))
+  (if (and (orto:absoluta-p guardada) (not lejos) (orto:existe guardada)) (setq r guardada))
+  (if (null r)
+    (setq r (vl-some '(lambda (c) (if (orto:existe c) c))
+                     (orto:candidatos guardada (orto:rutas-autocad img def guardada) dwg (orto:otras-carpetas)
+                                      (orto:carpetas-proyecto) unidades))))
+  (if (null r) (setq r (findfile nom)))
+  (if (and (null r) lejos)
+    (progn
+      (setq t0 (getvar "DATE"))
+      (if (orto:existe guardada) (setq r guardada))
+      (setq seg (* 86400.0 (- (getvar "DATE") t0)))))
   (cond
-    ((orto:existe guardada) guardada)
-    ((and (not (orto:absoluta-p guardada))
-          (orto:existe (setq r (orto:normalizar (strcat dwg guardada)))))
+    (r
+     (if (not (orto:misma-ruta-p r guardada)) (princ (strcat "\nSe usa el archivo en: " r)))
      r)
-    ((orto:existe (setq r (strcat dwg nom))) r)
-    ((setq r (findfile nom)) r)
     (T
-     (princ (strcat "\nNo se encuentra el archivo de la imagen:\n  " guardada
-                    "\n  (¿Está conectada la carpeta de red? Indique dónde está el archivo.)"))
-     (if (setq r (getfiled (strcat "¿Dónde está " nom "?") (strcat dwg nom)
+     (princ (strcat "\nNo se encuentra el archivo de la imagen:\n  " guardada))
+     (setq red (orto:recurso-red guardada))
+     (cond
+       ((> seg 5.0)
+        (princ (strcat "\n  " (if red (strcat "La carpeta de red " red) "Esa ruta") " no respondió (se esperó "
+                       (rtos seg 2 0) " s): desde este equipo no se llega a ella.")))
+       ((not (orto:absoluta-p guardada)))
+       ((and red (not (orto:carpeta-existe (strcat red "\\"))))
+        (princ (strcat "\n  No se puede entrar a " red " (¿falta conectarse o iniciar sesión en esa carpeta de red?).")))
+       ((not (orto:carpeta-existe (vl-filename-directory guardada)))
+        (princ (strcat "\n  No existe la carpeta " (vl-filename-directory guardada))))
+       (T (princ "\n  La carpeta existe, pero el archivo no está ahí (¿lo movieron o le cambiaron el nombre?).")))
+     (princ (if (= 1 (cdr (assoc 280 (entget def))))
+              (strcat "\n  AutoCAD sí tiene la imagen cargada: en la paleta Referencias externas (comando"
+                      " _EXTERNALREFERENCES), la columna \"Encontrado en\" dice de dónde la toma.")
+              "\n  AutoCAD tampoco la tiene cargada."))
+     (if (not (orto:hay-fso))
+       (princ "\n  (Windows no deja usar el FileSystemObject; se revisó con findfile y open.)"))
+     (princ "\n  Indique dónde está (en la red o una copia en su equipo); la carpeta se recordará.")
+     (if (setq r (getfiled (strcat "¿Dónde está " nom "?")
+                           (strcat (cond ((car (orto:otras-carpetas))) (dwg)) nom)
                            (if (= ext "") "*" (substr ext 2)) 0))
-       r))))
+       (progn (orto:recordar-carpeta (vl-filename-directory r)) r)))))
+
+;; ¿Otra imagen? AutoCAD puede ver un JP2 a menor resolución (w x h) que GDAL
+;; (gw x gh), pero con la misma proporción salvo el redondeo de un píxel
+(defun orto:otra-imagen-p (w h gw gh)
+  (> (abs (- (* (float w) gh) (* (float h) gw))) (+ gw gh)))
 
 ;;; ---------------------------------------------------------------------
 ;;; GDAL (viene con QGIS u OSGeo4W)
@@ -678,6 +820,10 @@
   (cond
     ((null (setq bin (orto:gdal "recortar"))) (princ "\nSin GDAL no se puede recortar.") nil)
     ((null (setq inf (orto:info bin src))) nil)
+    ((orto:otra-imagen-p w h (nth 0 inf) (nth 1 inf))
+     (princ (strcat "\nEse archivo mide " (itoa (nth 0 inf)) " x " (itoa (nth 1 inf)) " píxeles y la imagen del dibujo "
+                    (itoa w) " x " (itoa h) ": no es la misma ortofoto. No se recorta."))
+     nil)
     (T
      (if (or (/= (nth 0 inf) w) (/= (nth 1 inf) h))   ; AutoCAD y GDAL ven otro tamaño: misma área
        (setq u (mapcar '(lambda (x) (* x (/ (float w) (nth 0 inf)))) u)
@@ -758,7 +904,7 @@
                  (princ (strcat "\nListo, guardada: " out "\n  " (itoa xs) " x " (itoa ys) " píxeles, "
                                 (orto:megas out) ", en el mismo lugar y recortada al polígono."))
                  (initget "Si No")
-                 (if (/= (getkword "\n¿Quitar la ortofoto original del dibujo? (el archivo no se borra) [Si/No] <Si>: ") "No")
+                 (if (= (getkword "\n¿Quitar la ortofoto original del dibujo? (el archivo no se borra) [Si/No] <No>: ") "Si")
                    (orto:quitar e))
                  ne)))))))))))
 
@@ -778,7 +924,7 @@
   (if (setq e (orto:elegir-imagen "\nSeleccione la ortofoto a recortar: "))
     (if (= 4 (logand 4 (cdr (assoc 70 (tblsearch "LAYER" (setq lay (cdr (assoc 8 (entget e)))))))))
       (princ (strcat "\nLa capa " lay " está bloqueada; desbloquéela y repita."))
-      (if (setq src (orto:ruta-imagen (cdr (assoc 1 (entget (cdr (assoc 340 (entget e))))))))
+      (if (setq src (orto:ruta-imagen e))
         (orto:recortar e src)
         (princ "\nSin el archivo de la imagen no se puede recortar.")))
     )
@@ -845,5 +991,5 @@
   (vla-EndUndoMark doc)
   (princ))
 
-(princ "\nMemoPRO ortofotos v1.1 (EN PRUEBA): IORTO importa una ortofoto en su lugar; RORTO la recorta con un polígono y guarda sólo lo recortado.")
+(princ "\nMemoPRO ortofotos v1.2 (EN PRUEBA): IORTO importa una ortofoto en su lugar; RORTO la recorta con un polígono y guarda sólo lo recortado.")
 (princ)
