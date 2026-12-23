@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.8 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.9 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Bloques/Insertar Bloques en Capa ( IBC ).lsp
 ;;; Parches aplicados: compat-ibc
 

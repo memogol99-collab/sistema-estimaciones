@@ -7,6 +7,9 @@
 ;;;  del plano del triángulo que lo contiene: pasa exactamente por los
 ;;;  puntos medidos y entre ellos cambia en línea recta. Fuera del contorno
 ;;;  de los puntos (su envolvente) no se pone punto: no se inventa terreno.
+;;;  Con la opción "Rellenar hasta el borde", ahí la malla sí sigue: toma la
+;;;  Z del borde de la interpolación más cercano y sube con un talud (50%)
+;;;  según se aleja de él, hasta el borde del polígono (orilla del canal).
 ;;;
 ;;;  La triangulación es la de Delaunator (barrido desde el centro,
 ;;;  O(n log n)), pasada a AutoLISP con arreglos (safearray):
@@ -31,6 +34,8 @@
 ;;;   MALLA_LADO_MAX    lado máximo de los triángulos; 0 = sin límite. Quita
 ;;;                     los triángulos largos que cruzan zonas sin datos.
 ;;;   MALLA_CURVA_CERO  SI = también usa puntos con Z = 0 (batimetría)
+;;;   MALLA_RELLENO_TALUD  pendiente (%) del relleno hasta el borde (50;
+;;;                     negativa = baja en lugar de subir)
 ;;; =====================================================================
 (vl-load-com)
 
@@ -455,9 +460,152 @@
           (princ "\n  La malla cubre el contorno de los puntos; para quitar triángulos largos sobre zonas sin datos: MEMO_CONFIG > MALLA_LADO_MAX."))
         (list n zmin zmax ntri (car lados) (cadr lados) (list x0 y0 x1 y1)))))))
 
+;;; --- relleno hasta el borde con talud ------------------------------------
+;;; Donde la red no da Z (fuera del contorno de los puntos, o en un triángulo
+;;; quitado por MALLA_LADO_MAX), la malla toma la Z del borde de la red más
+;;; cercano y sube con el talud según se aleja de él. Los bordes de la red
+;;; (aristas de un triángulo con malla sin vecino con malla) se guardan en
+;;; una cuadrícula de celdas para hallar rápido el más cercano.
+(setq mpr:*m* 0 mpr:*ax* nil mpr:*ay* nil mpr:*dx* nil mpr:*dy* nil mpr:*l2* nil
+      mpr:*za* nil mpr:*dz* nil mpr:*ini* nil mpr:*lst* nil
+      mpr:*c* 1.0 mpr:*gx* 0.0 mpr:*gy* 0.0 mpr:*nx* 1 mpr:*ny* 1
+      mpr:*talud* 0.5 mpr:*n* 0 mpr:*dmax* 0.0)
+
+;; ¿El triángulo tt (índice de su primera arista) tiene malla?
+(defun mpr:con-malla-p (tt)
+  (not (mpt:largo-p (mpt:gt tt) (mpt:gt (+ tt 1)) (mpt:gt (+ tt 2)))))
+
+;; Entero de abajo (floor; AutoLISP no lo trae)
+(defun mpr:piso (v / f)
+  (setq v (max -1e8 (min 1e8 v)) f (fix v))
+  (if (and (< v 0.0) (/= v f)) (1- f) f))
+
+;; Arma los bordes de la red y su cuadrícula; la pendiente sale de
+;; MEMO_CONFIG > MALLA_RELLENO_TALUD (50%). Devuelve cuántos bordes hay.
+(defun mpr:preparar (/ v tt k e o a b la lb m x0 y0 x1 y1 l2s c nx ny ncel cnt pares
+                       i n ult cel ax ay dx dy px py ini lst)
+  (setq v (mpt:cfg "MALLA_RELLENO_TALUD")
+        mpr:*talud* (/ (if (and v (/= v "")) (atof v) 50.0) 100.0)
+        mpr:*n* 0 mpr:*dmax* 0.0
+        tt 0 la nil lb nil m 0 l2s nil x0 1e99 y0 1e99 x1 -1e99 y1 -1e99)
+  (while (< tt mpt:*nt*)
+    (if (mpr:con-malla-p tt)
+      (progn
+        (setq k 0)
+        (while (< k 3)
+          (setq e (+ tt k) o (mpt:gh mpt:*h* e))
+          (if (or (= o -1) (not (mpr:con-malla-p (- o (rem o 3)))))
+            (setq a (mpt:gt e) b (mpt:gt (+ tt (rem (1+ k) 3)))
+                  la (cons a la) lb (cons b lb) m (1+ m) l2s (cons (mpt:d2 a b) l2s)
+                  x0 (min x0 (mpt:px a) (mpt:px b)) x1 (max x1 (mpt:px a) (mpt:px b))
+                  y0 (min y0 (mpt:py a) (mpt:py b)) y1 (max y1 (mpt:py a) (mpt:py b))))
+          (setq k (1+ k)))))
+    (setq tt (+ tt 3)))
+  (setq mpr:*m* m)
+  (if (> m 0)
+    (progn
+      ;; celdas del largo típico de los bordes (a lo más unas 100 000);
+      ;; vl-sort puede quitar los repetidos: la mitad de lo que deja
+      (setq l2s (vl-sort l2s '<)
+            c (max 1.0 (sqrt (nth (/ (length l2s) 2) l2s)) (/ (max (- x1 x0) (- y1 y0)) 400.0)))
+      (while (> (* (setq nx (1+ (fix (/ (- x1 x0) c)))) (setq ny (1+ (fix (/ (- y1 y0) c))))) 100000)
+        (setq c (* c 1.5)))
+      (setq ncel (* nx ny) cnt (mpt:arreglo 3 ncel)
+            mpr:*ax* (mpt:arreglo 5 m) mpr:*ay* (mpt:arreglo 5 m) mpr:*dx* (mpt:arreglo 5 m)
+            mpr:*dy* (mpt:arreglo 5 m) mpr:*l2* (mpt:arreglo 5 m) mpr:*za* (mpt:arreglo 5 m)
+            mpr:*dz* (mpt:arreglo 5 m) pares nil e 0)
+      (vlax-safearray-fill cnt (mpt:lista ncel 0))
+      ;; cada borde va en las celdas por las que pasa (puntos cada c/2)
+      (foreach a la
+        (setq b (car lb) lb (cdr lb)
+              ax (mpt:px a) ay (mpt:py a) dx (- (mpt:px b) ax) dy (- (mpt:py b) ay))
+        (mpt:sh mpr:*ax* e ax)
+        (mpt:sh mpr:*ay* e ay)
+        (mpt:sh mpr:*dx* e dx)
+        (mpt:sh mpr:*dy* e dy)
+        (mpt:sh mpr:*l2* e (+ (* dx dx) (* dy dy)))
+        (mpt:sh mpr:*za* e (mpt:pz a))
+        (mpt:sh mpr:*dz* e (- (mpt:pz b) (mpt:pz a)))
+        (setq n (1+ (fix (/ (sqrt (+ (* dx dx) (* dy dy))) (* 0.5 c)))) i 0 ult -1)
+        (while (<= i n)
+          (setq px (+ ax (* dx (/ (float i) n))) py (+ ay (* dy (/ (float i) n)))
+                cel (+ (max 0 (min (1- nx) (fix (/ (- px x0) c))))
+                       (* nx (max 0 (min (1- ny) (fix (/ (- py y0) c)))))))
+          (if (/= cel ult)
+            (progn
+              (setq pares (cons (cons cel e) pares) ult cel)
+              (mpt:sh cnt cel (1+ (mpt:gh cnt cel)))))
+          (setq i (1+ i)))
+        (setq e (1+ e)))
+      ;; por celda, dónde empiezan sus bordes en la lista
+      (setq ini (mpt:arreglo 3 (1+ ncel)) i 0 n 0)
+      (while (< i ncel)
+        (mpt:sh ini i n)
+        (setq n (+ n (mpt:gh cnt i)))
+        (mpt:sh cnt i (mpt:gh ini i))
+        (setq i (1+ i)))
+      (mpt:sh ini ncel n)
+      (setq lst (mpt:arreglo 3 (max 1 n)))
+      (foreach p pares
+        (mpt:sh lst (mpt:gh cnt (car p)) (cdr p))
+        (mpt:sh cnt (car p) (1+ (mpt:gh cnt (car p)))))
+      (setq mpr:*ini* ini mpr:*lst* lst mpr:*c* c mpr:*gx* x0 mpr:*gy* y0 mpr:*nx* nx mpr:*ny* ny)
+      (princ (strcat "\n  Rellenar hasta el borde: donde no llega la interpolación, la Z del borde de los puntos más un talud de "
+                     (rtos (* 100.0 mpr:*talud*) 2 0) "% (MEMO_CONFIG > MALLA_RELLENO_TALUD)."))))
+  m)
+
+;; Z del relleno en pt (x y): la del borde de la red más cercano más el
+;; talud por la distancia a él; nil si la red no tiene bordes. Revisa las
+;; celdas en anillos alrededor de la del punto hasta que ningún borde de
+;; más afuera pueda quedar más cerca.
+(defun mpr:z (pt / qx qy c nx ny ci cj r rmax fin celdas j j1 i i1 k k1 e ax ay dx dy tp ex ey d mejor zb)
+  (if (> mpr:*m* 0)
+    (progn
+      (setq qx (/ (- (car pt) mpt:*x0*) mpt:*u*) qy (/ (- (cadr pt) mpt:*y0*) mpt:*u*)
+            c mpr:*c* nx mpr:*nx* ny mpr:*ny*
+            ci (mpr:piso (/ (- qx mpr:*gx*) c)) cj (mpr:piso (/ (- qy mpr:*gy*) c))
+            r (max 0 (- ci (1- nx)) (- ci) (- cj (1- ny)) (- cj))
+            rmax (max ci (- (1- nx) ci) cj (- (1- ny) cj))
+            mejor 1e300 zb nil fin nil)
+      (while (not fin)
+        ;; celdas del anillo r que caen en la cuadrícula
+        (setq celdas nil j (max 0 (- cj r)) j1 (min (1- ny) (+ cj r)))
+        (while (<= j j1)
+          (if (= (abs (- j cj)) r)
+            (progn
+              (setq i (max 0 (- ci r)) i1 (min (1- nx) (+ ci r)))
+              (while (<= i i1) (setq celdas (cons (+ i (* j nx)) celdas) i (1+ i))))
+            (progn
+              (if (and (>= (- ci r) 0) (< (- ci r) nx)) (setq celdas (cons (+ (- ci r) (* j nx)) celdas)))
+              (if (and (>= (+ ci r) 0) (< (+ ci r) nx)) (setq celdas (cons (+ ci r (* j nx)) celdas)))))
+          (setq j (1+ j)))
+        (foreach cel celdas
+          (setq k (vlax-safearray-get-element mpr:*ini* cel) k1 (vlax-safearray-get-element mpr:*ini* (1+ cel)))
+          (while (< k k1)
+            (setq e (vlax-safearray-get-element mpr:*lst* k)
+                  ax (vlax-safearray-get-element mpr:*ax* e) ay (vlax-safearray-get-element mpr:*ay* e)
+                  dx (vlax-safearray-get-element mpr:*dx* e) dy (vlax-safearray-get-element mpr:*dy* e)
+                  tp (max 0.0 (min 1.0 (/ (+ (* (- qx ax) dx) (* (- qy ay) dy)) (vlax-safearray-get-element mpr:*l2* e))))
+                  ex (- qx (+ ax (* tp dx))) ey (- qy (+ ay (* tp dy)))
+                  d (+ (* ex ex) (* ey ey)))
+            (if (< d mejor)
+              (setq mejor d zb (+ (vlax-safearray-get-element mpr:*za* e) (* tp (vlax-safearray-get-element mpr:*dz* e)))))
+            (setq k (1+ k))))
+        ;; un borde no visto tiene sus puntos (cada c/2) en anillos de más
+        ;; afuera: queda a más de (r - 1/4) celdas
+        (if (or (>= r rmax) (and zb (<= (sqrt mejor) (* c (- r 0.25)))))
+          (setq fin T)
+          (setq r (1+ r))))
+      (if zb
+        (progn
+          (setq mejor (* (sqrt mejor) mpt:*u*) mpr:*n* (1+ mpr:*n*) mpr:*dmax* (max mpr:*dmax* mejor))
+          (+ zb (* mpr:*talud* mejor)))))))
+
 ;; Libera la memoria de la red
 (defun mpt:liberar ()
-  (setq mpt:*x* nil mpt:*y* nil mpt:*z* nil mpt:*t* nil mpt:*h* nil mpt:*nt* 0))
+  (setq mpt:*x* nil mpt:*y* nil mpt:*z* nil mpt:*t* nil mpt:*h* nil mpt:*nt* 0
+        mpr:*m* 0 mpr:*ax* nil mpr:*ay* nil mpr:*dx* nil mpr:*dy* nil mpr:*l2* nil
+        mpr:*za* nil mpr:*dz* nil mpr:*ini* nil mpr:*lst* nil))
 
 ;; ¿Capa encendida y sin congelar? (con memoria por capa)
 (defun mpt:capa-visible-p (lay / r v)

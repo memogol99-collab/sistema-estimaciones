@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.8 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.9 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_NubePuntos/PTO-INS-TEXTO  ( PIT ).lsp
 
 (vl-load-com)

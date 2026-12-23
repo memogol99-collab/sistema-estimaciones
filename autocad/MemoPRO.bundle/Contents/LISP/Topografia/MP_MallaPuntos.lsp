@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.8 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.9 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp
 ;;; Parches aplicados: quitar-mp, malla-entrecurvas, malla-puntos-tin
 
@@ -11,6 +11,9 @@
 ;;;  del plano del triángulo que lo contiene: pasa exactamente por los
 ;;;  puntos medidos y entre ellos cambia en línea recta. Fuera del contorno
 ;;;  de los puntos (su envolvente) no se pone punto: no se inventa terreno.
+;;;  Con la opción "Rellenar hasta el borde", ahí la malla sí sigue: toma la
+;;;  Z del borde de la interpolación más cercano y sube con un talud (50%)
+;;;  según se aleja de él, hasta el borde del polígono (orilla del canal).
 ;;;
 ;;;  La triangulación es la de Delaunator (barrido desde el centro,
 ;;;  O(n log n)), pasada a AutoLISP con arreglos (safearray):
@@ -35,6 +38,8 @@
 ;;;   MALLA_LADO_MAX    lado máximo de los triángulos; 0 = sin límite. Quita
 ;;;                     los triángulos largos que cruzan zonas sin datos.
 ;;;   MALLA_CURVA_CERO  SI = también usa puntos con Z = 0 (batimetría)
+;;;   MALLA_RELLENO_TALUD  pendiente (%) del relleno hasta el borde (50;
+;;;                     negativa = baja en lugar de subir)
 ;;; =====================================================================
 (vl-load-com)
 
@@ -459,9 +464,152 @@
           (princ "\n  La malla cubre el contorno de los puntos; para quitar triángulos largos sobre zonas sin datos: MEMO_CONFIG > MALLA_LADO_MAX."))
         (list n zmin zmax ntri (car lados) (cadr lados) (list x0 y0 x1 y1)))))))
 
+;;; --- relleno hasta el borde con talud ------------------------------------
+;;; Donde la red no da Z (fuera del contorno de los puntos, o en un triángulo
+;;; quitado por MALLA_LADO_MAX), la malla toma la Z del borde de la red más
+;;; cercano y sube con el talud según se aleja de él. Los bordes de la red
+;;; (aristas de un triángulo con malla sin vecino con malla) se guardan en
+;;; una cuadrícula de celdas para hallar rápido el más cercano.
+(setq mpr:*m* 0 mpr:*ax* nil mpr:*ay* nil mpr:*dx* nil mpr:*dy* nil mpr:*l2* nil
+      mpr:*za* nil mpr:*dz* nil mpr:*ini* nil mpr:*lst* nil
+      mpr:*c* 1.0 mpr:*gx* 0.0 mpr:*gy* 0.0 mpr:*nx* 1 mpr:*ny* 1
+      mpr:*talud* 0.5 mpr:*n* 0 mpr:*dmax* 0.0)
+
+;; ¿El triángulo tt (índice de su primera arista) tiene malla?
+(defun mpr:con-malla-p (tt)
+  (not (mpt:largo-p (mpt:gt tt) (mpt:gt (+ tt 1)) (mpt:gt (+ tt 2)))))
+
+;; Entero de abajo (floor; AutoLISP no lo trae)
+(defun mpr:piso (v / f)
+  (setq v (max -1e8 (min 1e8 v)) f (fix v))
+  (if (and (< v 0.0) (/= v f)) (1- f) f))
+
+;; Arma los bordes de la red y su cuadrícula; la pendiente sale de
+;; MEMO_CONFIG > MALLA_RELLENO_TALUD (50%). Devuelve cuántos bordes hay.
+(defun mpr:preparar (/ v tt k e o a b la lb m x0 y0 x1 y1 l2s c nx ny ncel cnt pares
+                       i n ult cel ax ay dx dy px py ini lst)
+  (setq v (mpt:cfg "MALLA_RELLENO_TALUD")
+        mpr:*talud* (/ (if (and v (/= v "")) (atof v) 50.0) 100.0)
+        mpr:*n* 0 mpr:*dmax* 0.0
+        tt 0 la nil lb nil m 0 l2s nil x0 1e99 y0 1e99 x1 -1e99 y1 -1e99)
+  (while (< tt mpt:*nt*)
+    (if (mpr:con-malla-p tt)
+      (progn
+        (setq k 0)
+        (while (< k 3)
+          (setq e (+ tt k) o (mpt:gh mpt:*h* e))
+          (if (or (= o -1) (not (mpr:con-malla-p (- o (rem o 3)))))
+            (setq a (mpt:gt e) b (mpt:gt (+ tt (rem (1+ k) 3)))
+                  la (cons a la) lb (cons b lb) m (1+ m) l2s (cons (mpt:d2 a b) l2s)
+                  x0 (min x0 (mpt:px a) (mpt:px b)) x1 (max x1 (mpt:px a) (mpt:px b))
+                  y0 (min y0 (mpt:py a) (mpt:py b)) y1 (max y1 (mpt:py a) (mpt:py b))))
+          (setq k (1+ k)))))
+    (setq tt (+ tt 3)))
+  (setq mpr:*m* m)
+  (if (> m 0)
+    (progn
+      ;; celdas del largo típico de los bordes (a lo más unas 100 000);
+      ;; vl-sort puede quitar los repetidos: la mitad de lo que deja
+      (setq l2s (vl-sort l2s '<)
+            c (max 1.0 (sqrt (nth (/ (length l2s) 2) l2s)) (/ (max (- x1 x0) (- y1 y0)) 400.0)))
+      (while (> (* (setq nx (1+ (fix (/ (- x1 x0) c)))) (setq ny (1+ (fix (/ (- y1 y0) c))))) 100000)
+        (setq c (* c 1.5)))
+      (setq ncel (* nx ny) cnt (mpt:arreglo 3 ncel)
+            mpr:*ax* (mpt:arreglo 5 m) mpr:*ay* (mpt:arreglo 5 m) mpr:*dx* (mpt:arreglo 5 m)
+            mpr:*dy* (mpt:arreglo 5 m) mpr:*l2* (mpt:arreglo 5 m) mpr:*za* (mpt:arreglo 5 m)
+            mpr:*dz* (mpt:arreglo 5 m) pares nil e 0)
+      (vlax-safearray-fill cnt (mpt:lista ncel 0))
+      ;; cada borde va en las celdas por las que pasa (puntos cada c/2)
+      (foreach a la
+        (setq b (car lb) lb (cdr lb)
+              ax (mpt:px a) ay (mpt:py a) dx (- (mpt:px b) ax) dy (- (mpt:py b) ay))
+        (mpt:sh mpr:*ax* e ax)
+        (mpt:sh mpr:*ay* e ay)
+        (mpt:sh mpr:*dx* e dx)
+        (mpt:sh mpr:*dy* e dy)
+        (mpt:sh mpr:*l2* e (+ (* dx dx) (* dy dy)))
+        (mpt:sh mpr:*za* e (mpt:pz a))
+        (mpt:sh mpr:*dz* e (- (mpt:pz b) (mpt:pz a)))
+        (setq n (1+ (fix (/ (sqrt (+ (* dx dx) (* dy dy))) (* 0.5 c)))) i 0 ult -1)
+        (while (<= i n)
+          (setq px (+ ax (* dx (/ (float i) n))) py (+ ay (* dy (/ (float i) n)))
+                cel (+ (max 0 (min (1- nx) (fix (/ (- px x0) c))))
+                       (* nx (max 0 (min (1- ny) (fix (/ (- py y0) c)))))))
+          (if (/= cel ult)
+            (progn
+              (setq pares (cons (cons cel e) pares) ult cel)
+              (mpt:sh cnt cel (1+ (mpt:gh cnt cel)))))
+          (setq i (1+ i)))
+        (setq e (1+ e)))
+      ;; por celda, dónde empiezan sus bordes en la lista
+      (setq ini (mpt:arreglo 3 (1+ ncel)) i 0 n 0)
+      (while (< i ncel)
+        (mpt:sh ini i n)
+        (setq n (+ n (mpt:gh cnt i)))
+        (mpt:sh cnt i (mpt:gh ini i))
+        (setq i (1+ i)))
+      (mpt:sh ini ncel n)
+      (setq lst (mpt:arreglo 3 (max 1 n)))
+      (foreach p pares
+        (mpt:sh lst (mpt:gh cnt (car p)) (cdr p))
+        (mpt:sh cnt (car p) (1+ (mpt:gh cnt (car p)))))
+      (setq mpr:*ini* ini mpr:*lst* lst mpr:*c* c mpr:*gx* x0 mpr:*gy* y0 mpr:*nx* nx mpr:*ny* ny)
+      (princ (strcat "\n  Rellenar hasta el borde: donde no llega la interpolación, la Z del borde de los puntos más un talud de "
+                     (rtos (* 100.0 mpr:*talud*) 2 0) "% (MEMO_CONFIG > MALLA_RELLENO_TALUD)."))))
+  m)
+
+;; Z del relleno en pt (x y): la del borde de la red más cercano más el
+;; talud por la distancia a él; nil si la red no tiene bordes. Revisa las
+;; celdas en anillos alrededor de la del punto hasta que ningún borde de
+;; más afuera pueda quedar más cerca.
+(defun mpr:z (pt / qx qy c nx ny ci cj r rmax fin celdas j j1 i i1 k k1 e ax ay dx dy tp ex ey d mejor zb)
+  (if (> mpr:*m* 0)
+    (progn
+      (setq qx (/ (- (car pt) mpt:*x0*) mpt:*u*) qy (/ (- (cadr pt) mpt:*y0*) mpt:*u*)
+            c mpr:*c* nx mpr:*nx* ny mpr:*ny*
+            ci (mpr:piso (/ (- qx mpr:*gx*) c)) cj (mpr:piso (/ (- qy mpr:*gy*) c))
+            r (max 0 (- ci (1- nx)) (- ci) (- cj (1- ny)) (- cj))
+            rmax (max ci (- (1- nx) ci) cj (- (1- ny) cj))
+            mejor 1e300 zb nil fin nil)
+      (while (not fin)
+        ;; celdas del anillo r que caen en la cuadrícula
+        (setq celdas nil j (max 0 (- cj r)) j1 (min (1- ny) (+ cj r)))
+        (while (<= j j1)
+          (if (= (abs (- j cj)) r)
+            (progn
+              (setq i (max 0 (- ci r)) i1 (min (1- nx) (+ ci r)))
+              (while (<= i i1) (setq celdas (cons (+ i (* j nx)) celdas) i (1+ i))))
+            (progn
+              (if (and (>= (- ci r) 0) (< (- ci r) nx)) (setq celdas (cons (+ (- ci r) (* j nx)) celdas)))
+              (if (and (>= (+ ci r) 0) (< (+ ci r) nx)) (setq celdas (cons (+ ci r (* j nx)) celdas)))))
+          (setq j (1+ j)))
+        (foreach cel celdas
+          (setq k (vlax-safearray-get-element mpr:*ini* cel) k1 (vlax-safearray-get-element mpr:*ini* (1+ cel)))
+          (while (< k k1)
+            (setq e (vlax-safearray-get-element mpr:*lst* k)
+                  ax (vlax-safearray-get-element mpr:*ax* e) ay (vlax-safearray-get-element mpr:*ay* e)
+                  dx (vlax-safearray-get-element mpr:*dx* e) dy (vlax-safearray-get-element mpr:*dy* e)
+                  tp (max 0.0 (min 1.0 (/ (+ (* (- qx ax) dx) (* (- qy ay) dy)) (vlax-safearray-get-element mpr:*l2* e))))
+                  ex (- qx (+ ax (* tp dx))) ey (- qy (+ ay (* tp dy)))
+                  d (+ (* ex ex) (* ey ey)))
+            (if (< d mejor)
+              (setq mejor d zb (+ (vlax-safearray-get-element mpr:*za* e) (* tp (vlax-safearray-get-element mpr:*dz* e)))))
+            (setq k (1+ k))))
+        ;; un borde no visto tiene sus puntos (cada c/2) en anillos de más
+        ;; afuera: queda a más de (r - 1/4) celdas
+        (if (or (>= r rmax) (and zb (<= (sqrt mejor) (* c (- r 0.25)))))
+          (setq fin T)
+          (setq r (1+ r))))
+      (if zb
+        (progn
+          (setq mejor (* (sqrt mejor) mpt:*u*) mpr:*n* (1+ mpr:*n*) mpr:*dmax* (max mpr:*dmax* mejor))
+          (+ zb (* mpr:*talud* mejor)))))))
+
 ;; Libera la memoria de la red
 (defun mpt:liberar ()
-  (setq mpt:*x* nil mpt:*y* nil mpt:*z* nil mpt:*t* nil mpt:*h* nil mpt:*nt* 0))
+  (setq mpt:*x* nil mpt:*y* nil mpt:*z* nil mpt:*t* nil mpt:*h* nil mpt:*nt* 0
+        mpr:*m* 0 mpr:*ax* nil mpr:*ay* nil mpr:*dx* nil mpr:*dy* nil mpr:*l2* nil
+        mpr:*za* nil mpr:*dz* nil mpr:*ini* nil mpr:*lst* nil))
 
 ;; ¿Capa encendida y sin congelar? (con memoria por capa)
 (defun mpt:capa-visible-p (lay / r v)
@@ -504,42 +652,38 @@
 ;;;  (se agrega al inicio de MP_MallaPuntos.lsp al construir el bundle;
 ;;;   usa los arreglos y la configuración de MEMO_MallaTIN.lsp)
 ;;;
-;;;  Para un arroyo que no se pudo levantar se dibuja un polígono cerrado a
-;;;  lo largo del cauce. Sus dos lados largos son las orillas y los dos
-;;;  cortos los extremos: los extremos se buscan solos (donde el contorno da
-;;;  la vuelta) y se marcan en pantalla para confirmarlos, o se indican con
-;;;  dos clics.
+;;;  Para un arroyo con un tramo que no se pudo levantar se dibuja un
+;;;  polígono cerrado a lo largo del cauce. Sus dos lados largos son las
+;;;  orillas y los dos cortos los extremos: los extremos se buscan solos
+;;;  (donde el contorno da la vuelta) y se marcan en pantalla para
+;;;  confirmarlos, o se indican con dos clics.
 ;;;
 ;;;  Las dos orillas se unen con cortes de orilla a orilla; el eje del
 ;;;  arroyo pasa por el centro de los cortes y sobre él se mide el
-;;;  cadenamiento. De cada lado se toma el último punto levantado (el más
-;;;  cercano a la orilla): a lo largo del arroyo, su Z va de uno a otro con
-;;;  la pendiente entre ellos aunque estén lejos (sigue el camino del
-;;;  arroyo, no la línea recta). En cada corte:
+;;;  cadenamiento. Los puntos levantados dentro del cauce (a todo lo ancho,
+;;;  en los dos extremos del tramo que falta) se usan como están. En un
+;;;  tramo largo sin puntos dentro del polígono se proyectan cortes que
+;;;  siguen el camino del arroyo: la Z de cada orilla va en línea recta, a
+;;;  lo largo del cauce, de la del último punto levantado junto a esa orilla
+;;;  antes del tramo a la del primero después (aunque estén lejos), y de una
+;;;  orilla a la otra el fondo baja hacia el centro:
 ;;;
-;;;     último punto                                    último punto
-;;;        *.                                                .*
-;;;           '. talud 50%                        talud 50% .'
-;;;              '.  orilla                       orilla  .'
-;;;                 '-._          fondo 10%         _.-'
-;;;                      '-._                   _.-'
-;;;                           '-.__ centro __.-'
+;;;     orilla                                        orilla
+;;;        '-._          fondo 10%            _.-'
+;;;             '-._                      _.-'
+;;;                  '-.__  centro  __.-'
 ;;;
-;;;  de la orilla de un lado a la del otro el fondo va en línea recta (la
-;;;  diferencia entre los lados) y además baja hacia el centro. Así se
-;;;  proyectan puntos en el talud y dentro del cauce, que se suman a los
-;;;  levantados para la red normal de la malla.
-;;;
-;;;  Todo el polígono sigue el arroyo: donde un lado ya no tiene puntos
-;;;  cerca (antes del primero o después del último de ese lado), su orilla
-;;;  pasa poco a poco a la Z de la otra; más allá de los puntos de los dos
-;;;  lados, el cauce sigue con la Z de los últimos.
+;;;  Más allá del primer o del último punto levantado, el cauce sigue con la
+;;;  Z de ellos; donde sólo una orilla tiene puntos, la otra pasa poco a poco
+;;;  a su Z.
 ;;;
 ;;;  MEMO_CONFIG:
-;;;   MALLA_ARROYO_DIST   distancia máxima de los puntos a las orillas para
-;;;                       usarlos; 0 = automática (30 m o 3 anchos del cauce)
-;;;   MALLA_ARROYO_TALUD  pendiente (%) del último punto de cada lado a la
-;;;                       orilla del polígono (50; 0 = plano)
+;;;   MALLA_ARROYO_TRAMO  largo de un tramo sin puntos dentro del polígono
+;;;                       para proyectarlo; 0 = automático (30 m o 3 anchos
+;;;                       del cauce)
+;;;   MALLA_ARROYO_DIST   hasta qué distancia por fuera del polígono un punto
+;;;                       cuenta como de la orilla; 0 = automática (un cuarto
+;;;                       del ancho, al menos 1 m)
 ;;;   MALLA_ARROYO_FONDO  pendiente (%) de cada orilla hacia el centro del
 ;;;                       cauce (10; 0 = recto de orilla a orilla)
 ;;; =====================================================================
@@ -994,9 +1138,10 @@
 ;;; --- un arroyo -------------------------------------------------------------
 ;; Puntos proyectados en el cauce del polígono ent: lista de (capa x y z), o
 ;; el símbolo ERROR (ya avisó). datos: (capa x y z) de los puntos levantados.
-(defun mpa:arroyo (ent datos capa-malla cero dx dy / pts ancho g lin1 lin2 or1 or2 ls ds jj kk
-                   margen talud fondo pol nb x0 y0 x1 y1 b lado1 lado2 dentro x y z c1 c2 v w pf1 pf2
-                   marcas r k s a e e1 e2 z1 z2 f1 f2 ux uy j unlado lejos suma cortes)
+(defun mpa:arroyo (ent datos capa-malla cero dx dy / pts ancho g lin1 lin2 or1 or2 ls ds jj kk paso
+                   tol tramo fondo lim pol nb x0 y0 x1 y1 b lado1 lado2 cerca1 cerca2 est ndentro nfuera
+                   x y z c1 c2 v w pf1 pf2 huecos antes s1 h r k s a e e1 e2 z1 z2 f1 f2 j
+                   unlado lejos suma cortes tramos seguido)
   (setq pts (mpa:vertices ent))
   (cond
     ((and (= (cdr (assoc 0 (entget ent))) "POLYLINE") (/= (logand 80 (cond ((cdr (assoc 70 (entget ent)))) (0))) 0))
@@ -1014,16 +1159,20 @@
      'ERROR)
     (T
      (setq lin1 (car g) lin2 (cadr g) or1 (nth 2 g) or2 (nth 3 g) ls (nth 4 g)
-           ;; puntos proyectados: un corte cada ds, con jj + 1 puntos de
+           ;; puntos proyectados: un corte cada paso, con jj + 1 puntos de
            ;; orilla a orilla (jj par: uno queda en el centro)
            ds (max 0.5 dx dy (/ ancho 4.0))
            jj (* 2 (max 1 (min 4 (fix (+ 0.5 (/ ancho (* 2.0 ds)))))))
            kk (max 2 (min (fix (+ 0.999 (/ ls ds))) (1- (/ 20000 (1+ jj)))))
-           margen (if (> (mpt:cfg-num "MALLA_ARROYO_DIST") 0.0)
-                    (mpt:cfg-num "MALLA_ARROYO_DIST")
-                    (max 30.0 (* 3.0 ancho)))
-           talud (mpa:pendiente "MALLA_ARROYO_TALUD" 50.0)
+           paso (/ ls kk)
+           tol (if (> (mpt:cfg-num "MALLA_ARROYO_DIST") 0.0)
+                 (mpt:cfg-num "MALLA_ARROYO_DIST")
+                 (max 1.0 (/ ancho 4.0)))
+           tramo (if (> (mpt:cfg-num "MALLA_ARROYO_TRAMO") 0.0)
+                   (mpt:cfg-num "MALLA_ARROYO_TRAMO")
+                   (max 30.0 (* 3.0 ancho)))
            fondo (mpa:pendiente "MALLA_ARROYO_FONDO" 10.0)
+           lim (max 30.0 (* 3.0 ancho))
            pol (mpa:linea (append pts (list (car pts))))
            nb (nth 4 pol) x0 1e99 y0 1e99 x1 -1e99 y1 -1e99 b 0)
      (while (< b nb)
@@ -1031,98 +1180,120 @@
              x1 (max x1 (mpt:gh (nth 7 pol) b)) y1 (max y1 (mpt:gh (nth 8 pol) b)) b (1+ b)))
      (princ (strcat "\nArroyo: eje de " (rtos ls 2 2) " m entre orillas de " (rtos (mpa:largo-linea lin1) 2 2)
                     " y " (rtos (mpa:largo-linea lin2) 2 2) " m."))
-     ;; puntos levantados: de cada lado, (s d z); dentro del cauce, (s v)
-     (setq lado1 nil lado2 nil dentro nil c1 nil c2 nil)
+     ;; puntos levantados dentro del polígono: su cadenamiento (dice qué
+     ;; tramos faltan) y, los del cuarto del cauce junto a una orilla, (s d z)
+     ;; para la Z de esa orilla; por fuera, sólo los que están a menos de tol
+     ;; de una orilla
+     (setq lado1 nil lado2 nil cerca1 nil cerca2 nil est nil ndentro 0 nfuera 0)
      (foreach d datos
-       (setq x (cadr d) y (caddr d) z (cadddr d))
+       (setq x (cadr d) y (caddr d) z (cadddr d) c1 nil c2 nil)
        (if (and (not (and capa-malla (= (strcase (car d)) (strcase capa-malla))))
                 (or cero (not (equal z 0.0 1e-9)))
-                (>= x (- x0 margen)) (<= x (+ x1 margen)) (>= y (- y0 margen)) (<= y (+ y1 margen))
-                (or (setq c1 (mpa:cercano x y lin1 margen)) (setq c2 (mpa:cercano x y lin2 margen))))
-         (progn
-           (if c1 (setq c2 (mpa:cercano x y lin2 (car c1))))   ; la otra, sólo si está más cerca
-           (cond
-             ((mpa:dentro-p x y pol)
-              (setq c1 (mpa:cercano x y lin1 margen) c2 (mpa:cercano x y lin2 margen))
-              (if (and c1 c2)
+                (>= x (- x0 tol)) (<= x (+ x1 tol)) (>= y (- y0 tol)) (<= y (+ y1 tol)))
+         (cond
+           ((mpa:dentro-p x y pol)
+            (setq c1 (mpa:cercano x y lin1 lim) c2 (mpa:cercano x y lin2 lim))
+            (if (and c1 c2)
+              (progn
                 (setq v (/ (car c1) (max 1e-9 (+ (car c1) (car c2))))
-                      dentro (cons (list (+ (* (- 1.0 v) (mpa:s-de-t (cadr c1) or1))
-                                            (* v (mpa:s-de-t (cadr c2) or2)))
-                                         v)
-                                   dentro))))
-             ((and c2 (or (null c1) (< (car c2) (car c1))))
-              (if (not (caddr c2)) (setq lado2 (cons (list (mpa:s-de-t (cadr c2) or2) (car c2) z) lado2))))
-             ((not (caddr c1))
-              (setq lado1 (cons (list (mpa:s-de-t (cadr c1) or1) (car c1) z) lado1))))))
-       (setq c1 nil c2 nil))
+                      est (cons (+ (* (- 1.0 v) (mpa:s-de-t (cadr c1) or1)) (* v (mpa:s-de-t (cadr c2) or2))) est)
+                      ndentro (1+ ndentro))
+                (if (<= v 0.5)
+                  (setq cerca1 (cons (list (mpa:s-de-t (cadr c1) or1) (car c1) z) cerca1))
+                  (setq cerca2 (cons (list (mpa:s-de-t (cadr c2) or2) (car c2) z) cerca2)))
+                (cond ((<= v 0.25) (setq lado1 (cons (car cerca1) lado1)))
+                      ((>= v 0.75) (setq lado2 (cons (car cerca2) lado2)))))))
+           ((or (setq c1 (mpa:cercano x y lin1 tol)) (setq c2 (mpa:cercano x y lin2 tol)))
+            (if c1 (setq c2 (mpa:cercano x y lin2 (car c1))))   ; la otra, sólo si está más cerca
+            (cond
+              ((and c2 (or (null c1) (< (car c2) (car c1))))
+               (if (not (caddr c2))
+                 (setq lado2 (cons (list (mpa:s-de-t (cadr c2) or2) (car c2) z) lado2) nfuera (1+ nfuera))))
+              ((not (caddr c1))
+               (setq lado1 (cons (list (mpa:s-de-t (cadr c1) or1) (car c1) z) lado1) nfuera (1+ nfuera))))))))
+     ;; sin puntos junto a ninguna orilla: los más cercanos a cada una
+     (if (and (null lado1) (null lado2)) (setq lado1 cerca1 lado2 cerca2))
      (setq w (max ds (/ ancho 2.0)) pf1 (mpa:perfil lado1 w) pf2 (mpa:perfil lado2 w))
-     (princ (strcat "\n  Puntos de los lados: " (itoa (length lado1)) " de un lado y "
-                    (itoa (length lado2)) " del otro (a menos de " (rtos margen 2 2) " m de las orillas)"
-                    (if dentro (strcat "; " (itoa (length dentro)) " dentro del cauce (se usan como están)") "")
+     (princ (strcat "\n  Puntos levantados en el cauce: " (itoa ndentro) " dentro del polígono"
+                    (if (> nfuera 0)
+                      (strcat " y " (itoa nfuera) " junto a las orillas por fuera (a menos de " (rtos tol 2 2) " m)")
+                      "")
                     "."))
      (cond
-       ((or (null pf1) (null pf2))
-        (princ (strcat "\nERROR: no hay puntos con elevación de un lado del arroyo (a menos de "
-                       (rtos margen 2 2) " m de la orilla). Para buscar más lejos: MEMO_CONFIG > MALLA_ARROYO_DIST."))
+       ((and (null pf1) (null pf2))
+        (princ "\nERROR: no hay puntos levantados en el cauce. Se necesitan puntos a todo lo ancho del cauce (dentro del polígono) en los extremos del tramo sin levantar.")
         'ERROR)
        (T
+        (if (or (null pf1) (null pf2))
+          (progn
+            (princ "\n  Sólo una orilla tiene puntos: la otra toma su Z.")
+            (if pf1 (setq pf2 pf1) (setq pf1 pf2))))
         (princ (strcat "\n  Z de las orillas: de los " (itoa (car pf1)) " y " (itoa (car pf2))
-                       " puntos más cercanos a cada una."))
-        ;; donde hay un punto levantado dentro del cauce no se proyecta
-        (setq marcas (mpt:arreglo 3 (* (1+ kk) (1+ jj))))
-        (vlax-safearray-fill marcas (mpt:lista (* (1+ kk) (1+ jj)) 0))
-        (foreach p dentro
-          (mpt:sh marcas (+ (* (1+ jj) (max 0 (min kk (fix (+ 0.5 (/ (* kk (car p)) ls))))))
-                            (max 0 (min jj (fix (+ 0.5 (* jj (cadr p)))))))
-                  1))
-        ;; corte k, de la orilla 1 (a, v = 0) a la 2 (b, v = 1): el último
-        ;; punto de cada lado (a la distancia d de su orilla, con su Z), el
-        ;; talud hasta la orilla y el fondo de una orilla a la otra, más
-        ;; bajo hacia el centro. Una orilla lejos de los puntos de su lado
-        ;; pasa a la Z de la otra.
-        (setq r nil k 0 unlado 0 lejos 0 suma 0.0 cortes 0)
+                       " puntos levantados más cercanos a cada una."))
+        ;; tramos sin levantar: antes del primer punto dentro del polígono,
+        ;; después del último y entre dos que quedan a más de tramo uno del
+        ;; otro, a un corte de los puntos: (desde . hasta) en cadenamiento
+        (if (setq est (vl-sort est '<))
+          (progn
+            (setq huecos (list (cons -1e99 (- (car est) paso))) antes (car est))
+            (foreach s1 (cdr est)
+              (if (> (- s1 antes) tramo) (setq huecos (cons (cons (+ antes paso) (- s1 paso)) huecos)))
+              (setq antes s1))
+            (setq huecos (reverse (cons (cons (+ antes paso) 1e99) huecos))))
+          (setq huecos (list (cons -1e99 1e99))))
+        ;; corte k en un tramo sin levantar, de la orilla 1 (a, v = 0) a la
+        ;; 2 (b, v = 1): la Z de cada orilla, de los puntos levantados junto
+        ;; a ella antes y después del tramo, y el fondo de una orilla a la
+        ;; otra, más bajo hacia el centro. Una orilla lejos de sus puntos pasa
+        ;; a la Z de la otra.
+        (setq r nil k 0 unlado 0 lejos 0 suma 0.0 cortes 0 tramos 0 h huecos seguido nil)
         (while (<= k kk)
-          (setq s (* ls (/ (float k) kk))
-                a (mpa:corte-a lin1 or1 s)
-                b (mpa:corte-a lin2 or2 s)
-                e (distance a b)
-                e1 (mpa:en-perfil pf1 s) e2 (mpa:en-perfil pf2 s))
-          (if (> e 1e-6)
+          (setq s (* paso k))
+          (while (and h (> s (cdar h))) (setq h (cdr h)))
+          (if (and h (>= s (caar h)))
             (progn
-              (setq z1 (- (cadr e1) (* talud (car e1)))          ; Z de cada orilla
-                    z2 (- (cadr e2) (* talud (car e2)))
-                    f1 (mpa:mezcla (caddr e1) (caddr e2) w)
-                    f2 (mpa:mezcla (caddr e2) (caddr e1) w)
-                    z1 (+ z1 (* f1 (- z2 z1)))                  ; (sólo una de las dos cambia)
-                    z2 (+ z2 (* f2 (- z1 z2)))
-                    ux (/ (- (car b) (car a)) e) uy (/ (- (cadr b) (cadr a)) e)
-                    j 0 suma (+ suma e) cortes (1+ cortes))
-              (cond ((and (> (caddr e1) w) (> (caddr e2) w)) (setq lejos (1+ lejos)))
-                    ((or (> (caddr e1) w) (> (caddr e2) w)) (setq unlado (1+ unlado))))
-              ;; arriba del talud, por fuera del polígono (si el punto está cerca)
-              (if (and (> (car e1) 0.1) (<= (caddr e1) w))
-                (setq r (cons (list "MEMO_ARROYO" (- (car a) (* ux (car e1))) (- (cadr a) (* uy (car e1))) (cadr e1)) r)))
-              (if (and (> (car e2) 0.1) (<= (caddr e2) w))
-                (setq r (cons (list "MEMO_ARROYO" (+ (car b) (* ux (car e2))) (+ (cadr b) (* uy (car e2))) (cadr e2)) r)))
-              (while (<= j jj)
-                (if (= (mpt:gh marcas (+ (* (1+ jj) k) j)) 0)
-                  (setq v (/ (float j) jj)
-                        r (cons (list "MEMO_ARROYO"
-                                      (+ (car a) (* v (- (car b) (car a))))
-                                      (+ (cadr a) (* v (- (cadr b) (cadr a))))
-                                      (- (+ z1 (* v (- z2 z1))) (* fondo e (min v (- 1.0 v)))))
-                                r)))
-                (setq j (1+ j)))))
+              (if (not seguido) (setq tramos (1+ tramos)))
+              (setq seguido T
+                    a (mpa:corte-a lin1 or1 s)
+                    b (mpa:corte-a lin2 or2 s)
+                    e (distance a b))
+              (if (> e 1e-6)
+                (progn
+                  (setq e1 (mpa:en-perfil pf1 s) e2 (mpa:en-perfil pf2 s)
+                        z1 (cadr e1) z2 (cadr e2)                     ; Z de cada orilla
+                        f1 (mpa:mezcla (caddr e1) (caddr e2) w)
+                        f2 (mpa:mezcla (caddr e2) (caddr e1) w)
+                        z1 (+ z1 (* f1 (- z2 z1)))                  ; (sólo una de las dos cambia)
+                        z2 (+ z2 (* f2 (- z1 z2)))
+                        j 0 suma (+ suma e) cortes (1+ cortes))
+                  (cond ((and (> (caddr e1) w) (> (caddr e2) w)) (setq lejos (1+ lejos)))
+                        ((or (> (caddr e1) w) (> (caddr e2) w)) (setq unlado (1+ unlado))))
+                  (while (<= j jj)
+                    (setq v (/ (float j) jj)
+                          r (cons (list "MEMO_ARROYO"
+                                        (+ (car a) (* v (- (car b) (car a))))
+                                        (+ (cadr a) (* v (- (cadr b) (cadr a))))
+                                        (- (+ z1 (* v (- z2 z1))) (* fondo e (min v (- 1.0 v)))))
+                                  r)
+                          j (1+ j))))))
+            (setq seguido nil))
           (setq k (1+ k)))
-        (princ (strcat "\n  Cauce: " (itoa (length r)) " puntos proyectados siguiendo el arroyo (cortes cada "
-                       (rtos (/ ls kk) 2 2) " m, " (itoa (1+ jj)) " por corte"
-                       (if (> cortes 0) (strcat "; ancho medio " (rtos (/ suma cortes) 2 2) " m") "") ")."))
-        (princ (strcat "\n  Talud de " (rtos (* 100.0 talud) 2 0) "% del último punto de cada lado a la orilla; fondo con "
-                       (rtos (* 100.0 fondo) 2 0) "% hacia el centro (MEMO_CONFIG > MALLA_ARROYO_TALUD y MALLA_ARROYO_FONDO)."))
-        (if (> unlado 0)
-          (princ (strcat "\n  En " (itoa unlado) " cortes sólo un lado tiene puntos cerca: ahí la orilla sin puntos toma la Z de la otra.")))
-        (if (> lejos 0)
-          (princ (strcat "\n  En " (itoa lejos) " cortes (más allá de los puntos levantados) el cauce sigue con la Z de los últimos.")))
+        (if (> cortes 0)
+          (progn
+            (princ (strcat "\n  Tramos sin levantar: " (itoa tramos) ", de unos " (rtos (* paso cortes) 2 0)
+                           " m en total (entre puntos, los de más de " (rtos tramo 2 0)
+                           " m; MEMO_CONFIG > MALLA_ARROYO_TRAMO). Ahí se proyecta siguiendo el arroyo."))
+            (princ (strcat "\n  Cauce: " (itoa (length r)) " puntos proyectados siguiendo el arroyo (cortes cada "
+                           (rtos paso 2 2) " m, " (itoa (1+ jj)) " por corte; ancho medio "
+                           (rtos (/ suma cortes) 2 2) " m)."))
+            (princ (strcat "\n  Fondo con " (rtos (* 100.0 fondo) 2 0)
+                           "% de cada orilla hacia el centro (MEMO_CONFIG > MALLA_ARROYO_FONDO)."))
+            (if (> unlado 0)
+              (princ (strcat "\n  En " (itoa unlado) " cortes sólo un lado tiene puntos cerca: ahí la orilla sin puntos toma la Z de la otra.")))
+            (if (> lejos 0)
+              (princ (strcat "\n  En " (itoa lejos) " cortes (más allá de los puntos levantados) el cauce sigue con la Z de los últimos."))))
+          (princ (strcat "\n  El arroyo está levantado en todo su largo (ningún tramo de más de "
+                         (rtos tramo 2 0) " m sin puntos): no se proyecta nada.")))
         r)))))
 
 ;; Pide el o los polígonos de arroyo y devuelve (T . puntos proyectados), o
@@ -1472,6 +1643,7 @@
 (setq *mp-def-csv-nom*     "MALLA_PUNTOS")
 (setq *mp-def-datos*      "PUNTOS")    ; PUNTOS o CURVAS (recuerda la última mientras el dibujo esté abierto)
 (setq *mp-def-arroyo*     "0")         ; 1 = desde puntos, seguir un arroyo (polígono a lo largo del cauce)
+(setq *mp-def-relleno*    "0")         ; 1 = desde puntos, rellenar hasta el borde del polígono con talud
 
 ;; ============================================================
 ;; DCL INTEGRADO - Escribir dialogo de configuracion a temp file
@@ -1491,6 +1663,10 @@
   (write-line "          : radio_button { key = \"rb_puntos\"; label = \"Puntos con elevacion\"; }" f)
   (write-line "          : radio_button { key = \"rb_curvas\"; label = \"Curvas de nivel\"; }" f)
   (write-line "        }" f)
+  (write-line "      }" f)
+  (write-line "      : row {" f)
+  (write-line "        : text { label = \"\"; width = 18; fixed_width = true; }" f)
+  (write-line "        : toggle { key = \"tgl_relleno\"; label = \"Rellenar hasta el borde del poligono con talud (con Puntos)\"; }" f)
   (write-line "      }" f)
   (write-line "      : row {" f)
   (write-line "        : text { label = \"\"; width = 18; fixed_width = true; }" f)
@@ -1707,6 +1883,7 @@
     (if (= (get_tile "eb_csv_nom") "") "MALLA_PUNTOS" (get_tile "eb_csv_nom"))
     (if (= (get_tile "rb_curvas") "1") "CURVAS" "PUNTOS")
     (get_tile "tgl_arroyo")
+    (get_tile "tgl_relleno")
   )
 )
 
@@ -1714,6 +1891,7 @@
 (defun mp:dlg-inicializar ()
   (set_tile (if (= *mp-def-datos* "CURVAS") "rb_curvas" "rb_puntos") "1")
   (set_tile "tgl_arroyo" (if (= *mp-def-arroyo* "1") "1" "0"))
+  (set_tile "tgl_relleno" (if (= *mp-def-relleno* "1") "1" "0"))
   (set_tile "eb_dx" (rtos *mp-def-dx* 2 2))
   (set_tile "eb_dy" (rtos *mp-def-dy* 2 2))
   (if *mp-def-color-on*
@@ -1775,12 +1953,15 @@
       "1. Elija de donde interpolar:\n"
       "   - PUNTOS con elevacion: red de triangulos (TIN), como\n"
       "     CivilCAD. La malla pasa por los puntos medidos.\n"
+      "   - Rellenar hasta el borde (con PUNTOS): interpola y,\n"
+      "     donde termina la interpolacion, sigue hasta el borde\n"
+      "     del poligono subiendo con talud de 50% (orilla del\n"
+      "     canal; MEMO_CONFIG: MALLA_RELLENO_TALUD).\n"
       "   - Seguir un arroyo (con PUNTOS): seleccione un poligono\n"
-      "     cerrado a lo largo del cauce; con los puntos de cada\n"
-      "     lado proyecta cortes dentro del cauce siguiendo su\n"
-      "     camino, con la pendiente entre cortes lejanos;\n"
-      "     talud 50% a la orilla y fondo 10% al centro\n"
-      "     (MEMO_CONFIG: MALLA_ARROYO_TALUD y _FONDO).\n"
+      "     cerrado a lo largo del cauce. Donde falta levantar,\n"
+      "     proyecta entre los puntos levantados a lo ancho del\n"
+      "     cauce en los extremos, siguiendo su camino, con\n"
+      "     fondo 10% hacia el centro (MALLA_ARROYO_FONDO).\n"
       "   - CURVAS de nivel: entre la curva cercana y la siguiente.\n"
       "   Configure las distancias de la malla (X/Y).\n"
       "2. Active COLOREO para puntos por rango de cota Z.\n"
@@ -1805,7 +1986,8 @@
       "  EXPORTAR-PUNTOS / EXP -> exportar CSV\n\n"
       "NOTAS:\n"
       "  - PUNTOS: objetos PUNTO con Z (de ICE o IXYZ). Fuera del\n"
-      "    contorno de los puntos no se pone malla. MEMO_CONFIG >\n"
+      "    contorno de los puntos no se pone malla (salvo con\n"
+      "    Rellenar hasta el borde). MEMO_CONFIG >\n"
       "    lado maximo quita triangulos largos sobre huecos.\n"
       "  - Las curvas deben estar en capas: CVL_CURV_D / CVL_CURV_G\n"
       "  - Las curvas deben tener elevacion asignada (DXF 38).\n"
@@ -2307,7 +2489,7 @@
   lista-previas idx poly-idx dcl-id ruta-dcl
   old-osmode lay-ent lay-name lay-data draw-ok ent-new
   resp-poly resp-poly-ok old-pdmode old-pdsize
-  datos-modo red-info caja i0 i1 j0 j1 arroyo-on)
+  datos-modo red-info caja i0 i1 j0 j1 arroyo-on relleno-on)
 
   (setq ok T)
   (setq start-time (getvar "DATE"))
@@ -2420,6 +2602,8 @@
   (setq *mp-def-datos* datos-modo)
   (setq *mp-def-arroyo* (if (= (nth 18 cfg) "1") "1" "0")
         arroyo-on (and (= datos-modo "PUNTOS") (= *mp-def-arroyo* "1")))
+  (setq *mp-def-relleno* (if (= (nth 19 cfg) "1") "1" "0")
+        relleno-on (and (= datos-modo "PUNTOS") (= *mp-def-relleno* "1")))
 
   (if (not mp-dx) (setq mp-dx 0.50))
   (if (not mp-dy) (setq mp-dy 0.50))
@@ -2448,13 +2632,14 @@
 
   (princ "\n")
   (princ "============================================================\n")
-  (princ "      MALLA DE PUNTOS v4.7 + MemoPRO 3.2.8 (puntos o curvas)\n")
+  (princ "      MALLA DE PUNTOS v4.7 + MemoPRO 3.2.9 (puntos o curvas)\n")
   (princ "============================================================\n")
   (princ (strcat "\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))
   (princ (strcat "\n  Interpolar desde: "
     (cond ((= datos-modo "CURVAS") "CURVAS DE NIVEL")
           (arroyo-on "PUNTOS con elevación, siguiendo un arroyo")
-          (T "PUNTOS con elevación (red de triángulos)"))))
+          (T "PUNTOS con elevación (red de triángulos)"))
+    (if relleno-on "; relleno hasta el borde con talud" "")))
   (if color-on
     (progn
       (princ (strcat "\n  Coloreo: SI (" (itoa num-capas) " capas, prefijo: " color-prefijo ")"))
@@ -2675,6 +2860,7 @@
       (if (not red-info)
         (setq ok nil)
         (progn
+          (if relleno-on (mpr:preparar))
           (setq contour-count (- (car red-info) mpt:*proyectados*))
           (if color-on
             (progn
@@ -2775,6 +2961,7 @@
       ;; MemoPRO: desde puntos, sólo las filas y columnas de la zona de los
       ;; puntos (fuera de ella no hay malla). Con un polígono mucho más grande
       ;; salían millones de nodos vacíos y tardaba horas. Los nodos son los mismos.
+      ;; Al rellenar hasta el borde, toda el área.
       (if red-info
         (progn
           (setq caja (nth 6 red-info))
@@ -2788,7 +2975,7 @@
                     i1 (min mp-nx (1+ (fix (/ (- (caddr caja) xmin) mp-dx))))
                     j0 (max 0 (fix (/ (- (cadr caja) ymin) mp-dy)))
                     j1 (min mp-ny (1+ (fix (/ (- (cadddr caja) ymin) mp-dy)))))
-              (if (or (> i0 0) (< i1 mp-nx) (> j0 0) (< j1 mp-ny))
+              (if (and (not relleno-on) (or (> i0 0) (< i1 mp-nx) (> j0 0) (< j1 mp-ny)))
                 (progn
                   (princ (strcat "\nMalla ajustada a la zona de los puntos (el área completa daba "
                                  (itoa (1+ mp-nx)) " x " (itoa (1+ mp-ny)) ")."))
@@ -2875,7 +3062,7 @@
           (if inside-poly
             (progn
               (setq pt (list gx gy))
-              (setq gz (if red-info (mpt:z pt) (mpi:elevacion pt prepared-curves power)))
+              (setq gz (if red-info (cond ((mpt:z pt)) (relleno-on (mpr:z pt))) (mpi:elevacion pt prepared-curves power)))
               (if gz
                 (progn
                   (setq gz
@@ -2947,6 +3134,9 @@
         (setq j (1+ j))
       )
 
+      (if (and relleno-on (> mpr:*n* 0))
+        (princ (strcat "\n  Relleno hasta el borde: " (itoa mpr:*n*) " puntos fuera de la interpolación, con talud de "
+                       (rtos (* 100.0 mpr:*talud*) 2 0) "% (hasta " (rtos mpr:*dmax* 2 2) " m del borde de los puntos).")))
       (if (and export-file (> count 0))
         (progn
           (setq file (open export-file "w"))

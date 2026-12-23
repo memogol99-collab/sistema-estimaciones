@@ -31,7 +31,7 @@ import catalogo as cat  # noqa: E402
 import iconos
 import compat  # noqa: E402
 
-VERSION = "3.2.8"
+VERSION = "3.2.9"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -137,7 +137,8 @@ MALLA_PUNTOS_TIN = [
     ('(setq *mp-def-csv-nom*     "MALLA_PUNTOS")\n',
      '(setq *mp-def-csv-nom*     "MALLA_PUNTOS")\n'
      '(setq *mp-def-datos*      "PUNTOS")    ; PUNTOS o CURVAS (recuerda la última mientras el dibujo esté abierto)\n'
-     '(setq *mp-def-arroyo*     "0")         ; 1 = desde puntos, seguir un arroyo (polígono a lo largo del cauce)\n'),
+     '(setq *mp-def-arroyo*     "0")         ; 1 = desde puntos, seguir un arroyo (polígono a lo largo del cauce)\n'
+     '(setq *mp-def-relleno*    "0")         ; 1 = desde puntos, rellenar hasta el borde del polígono con talud\n'),
     # cuadro: Interpolar desde (o) Puntos con elevación ( ) Curvas de nivel
     ('  (write-line "      label = \\"Malla de Puntos\\";" f)\n',
      '  (write-line "      label = \\"Malla de Puntos\\";" f)\n'
@@ -150,27 +151,36 @@ MALLA_PUNTOS_TIN = [
      '  (write-line "      }" f)\n'
      '  (write-line "      : row {" f)\n'
      '  (write-line "        : text { label = \\"\\"; width = 18; fixed_width = true; }" f)\n'
+     '  (write-line "        : toggle { key = \\"tgl_relleno\\"; label = \\"Rellenar hasta el borde del poligono con talud (con Puntos)\\"; }" f)\n'
+     '  (write-line "      }" f)\n'
+     '  (write-line "      : row {" f)\n'
+     '  (write-line "        : text { label = \\"\\"; width = 18; fixed_width = true; }" f)\n'
      '  (write-line "        : toggle { key = \\"tgl_arroyo\\"; label = \\"Seguir un arroyo (poligono a lo largo del cauce; con Puntos)\\"; }" f)\n'
      '  (write-line "      }" f)\n'),
     ('    (if (= (get_tile "eb_csv_nom") "") "MALLA_PUNTOS" (get_tile "eb_csv_nom"))\n',
      '    (if (= (get_tile "eb_csv_nom") "") "MALLA_PUNTOS" (get_tile "eb_csv_nom"))\n'
      '    (if (= (get_tile "rb_curvas") "1") "CURVAS" "PUNTOS")\n'
-     '    (get_tile "tgl_arroyo")\n'),
+     '    (get_tile "tgl_arroyo")\n'
+     '    (get_tile "tgl_relleno")\n'),
     ('(defun mp:dlg-inicializar ()\n',
      '(defun mp:dlg-inicializar ()\n'
      '  (set_tile (if (= *mp-def-datos* "CURVAS") "rb_curvas" "rb_puntos") "1")\n'
-     '  (set_tile "tgl_arroyo" (if (= *mp-def-arroyo* "1") "1" "0"))\n'),
+     '  (set_tile "tgl_arroyo" (if (= *mp-def-arroyo* "1") "1" "0"))\n'
+     '  (set_tile "tgl_relleno" (if (= *mp-def-relleno* "1") "1" "0"))\n'),
     # ayuda
     ('      "1. Configure las distancias de la malla (X/Y).\\n"\n',
      '      "1. Elija de donde interpolar:\\n"\n'
      '      "   - PUNTOS con elevacion: red de triangulos (TIN), como\\n"\n'
      '      "     CivilCAD. La malla pasa por los puntos medidos.\\n"\n'
+     '      "   - Rellenar hasta el borde (con PUNTOS): interpola y,\\n"\n'
+     '      "     donde termina la interpolacion, sigue hasta el borde\\n"\n'
+     '      "     del poligono subiendo con talud de 50% (orilla del\\n"\n'
+     '      "     canal; MEMO_CONFIG: MALLA_RELLENO_TALUD).\\n"\n'
      '      "   - Seguir un arroyo (con PUNTOS): seleccione un poligono\\n"\n'
-     '      "     cerrado a lo largo del cauce; con los puntos de cada\\n"\n'
-     '      "     lado proyecta cortes dentro del cauce siguiendo su\\n"\n'
-     '      "     camino, con la pendiente entre cortes lejanos;\\n"\n'
-     '      "     talud 50% a la orilla y fondo 10% al centro\\n"\n'
-     '      "     (MEMO_CONFIG: MALLA_ARROYO_TALUD y _FONDO).\\n"\n'
+     '      "     cerrado a lo largo del cauce. Donde falta levantar,\\n"\n'
+     '      "     proyecta entre los puntos levantados a lo ancho del\\n"\n'
+     '      "     cauce en los extremos, siguiendo su camino, con\\n"\n'
+     '      "     fondo 10% hacia el centro (MALLA_ARROYO_FONDO).\\n"\n'
      '      "   - CURVAS de nivel: entre la curva cercana y la siguiente.\\n"\n'
      '      "   Configure las distancias de la malla (X/Y).\\n"\n'),
     ('      "  - O indicar el area de la malla (No).\\n\\n"\n',
@@ -182,12 +192,13 @@ MALLA_PUNTOS_TIN = [
     ('      "NOTAS:\\n"\n',
      '      "NOTAS:\\n"\n'
      '      "  - PUNTOS: objetos PUNTO con Z (de ICE o IXYZ). Fuera del\\n"\n'
-     '      "    contorno de los puntos no se pone malla. MEMO_CONFIG >\\n"\n'
+     '      "    contorno de los puntos no se pone malla (salvo con\\n"\n'
+     '      "    Rellenar hasta el borde). MEMO_CONFIG >\\n"\n'
      '      "    lado maximo quita triangulos largos sobre huecos.\\n"\n'),
     # comando
     ('  resp-poly resp-poly-ok old-pdmode old-pdsize)\n',
      '  resp-poly resp-poly-ok old-pdmode old-pdsize\n'
-     '  datos-modo red-info caja i0 i1 j0 j1 arroyo-on)\n'),
+     '  datos-modo red-info caja i0 i1 j0 j1 arroyo-on relleno-on)\n'),
     ('    (if old-pdsize (setvar "PDSIZE" old-pdsize))\n    (if (not (wcmatch (strcase msg)',
      '    (if old-pdsize (setvar "PDSIZE" old-pdsize))\n    (mpt:liberar)\n    (if (not (wcmatch (strcase msg)'),
     ('  (setq csv-nom          (nth 16 cfg))\n',
@@ -195,14 +206,17 @@ MALLA_PUNTOS_TIN = [
      '  (setq datos-modo (if (= (nth 17 cfg) "CURVAS") "CURVAS" "PUNTOS"))\n'
      '  (setq *mp-def-datos* datos-modo)\n'
      '  (setq *mp-def-arroyo* (if (= (nth 18 cfg) "1") "1" "0")\n'
-     '        arroyo-on (and (= datos-modo "PUNTOS") (= *mp-def-arroyo* "1")))\n'),
+     '        arroyo-on (and (= datos-modo "PUNTOS") (= *mp-def-arroyo* "1")))\n'
+     '  (setq *mp-def-relleno* (if (= (nth 19 cfg) "1") "1" "0")\n'
+     '        relleno-on (and (= datos-modo "PUNTOS") (= *mp-def-relleno* "1")))\n'),
     ('MALLA DE PUNTOS v4.7 + MEMO (entre curvas)', 'MALLA DE PUNTOS v4.7 + MemoPRO ' + VERSION + ' (puntos o curvas)'),
     ('  (princ (strcat "\\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))\n',
      '  (princ (strcat "\\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))\n'
      '  (princ (strcat "\\n  Interpolar desde: "\n'
      '    (cond ((= datos-modo "CURVAS") "CURVAS DE NIVEL")\n'
      '          (arroyo-on "PUNTOS con elevación, siguiendo un arroyo")\n'
-     '          (T "PUNTOS con elevación (red de triángulos)"))))\n'),
+     '          (T "PUNTOS con elevación (red de triángulos)"))\n'
+     '    (if relleno-on "; relleno hasta el borde con talud" "")))\n'),
     # 5) puntos: red de triángulos; curvas: como antes
     (';; 5) Buscar curvas y preparar capas\n', ';; 5) Puntos o curvas, y capas de color\n'),
     ('  (if ok\n    (progn\n      (princ "\\nBuscando curvas con elevacion...")\n',
@@ -212,6 +226,7 @@ MALLA_PUNTOS_TIN = [
      '      (if (not red-info)\n'
      '        (setq ok nil)\n'
      '        (progn\n'
+     '          (if relleno-on (mpr:preparar))\n'
      '          (setq contour-count (- (car red-info) mpt:*proyectados*))\n'
      '          (if color-on\n'
      '            (progn\n'
@@ -261,6 +276,7 @@ MALLA_PUNTOS_TIN = [
      '      ;; MemoPRO: desde puntos, sólo las filas y columnas de la zona de los\n'
      '      ;; puntos (fuera de ella no hay malla). Con un polígono mucho más grande\n'
      '      ;; salían millones de nodos vacíos y tardaba horas. Los nodos son los mismos.\n'
+     '      ;; Al rellenar hasta el borde, toda el área.\n'
      '      (if red-info\n'
      '        (progn\n'
      '          (setq caja (nth 6 red-info))\n'
@@ -274,7 +290,7 @@ MALLA_PUNTOS_TIN = [
      '                    i1 (min mp-nx (1+ (fix (/ (- (caddr caja) xmin) mp-dx))))\n'
      '                    j0 (max 0 (fix (/ (- (cadr caja) ymin) mp-dy)))\n'
      '                    j1 (min mp-ny (1+ (fix (/ (- (cadddr caja) ymin) mp-dy)))))\n'
-     '              (if (or (> i0 0) (< i1 mp-nx) (> j0 0) (< j1 mp-ny))\n'
+     '              (if (and (not relleno-on) (or (> i0 0) (< i1 mp-nx) (> j0 0) (< j1 mp-ny)))\n'
      '                (progn\n'
      '                  (princ (strcat "\\nMalla ajustada a la zona de los puntos (el área completa daba "\n'
      '                                 (itoa (1+ mp-nx)) " x " (itoa (1+ mp-ny)) ")."))\n'
@@ -290,7 +306,13 @@ MALLA_PUNTOS_TIN = [
      '      )\n'
      '      (if (and ok (> total *mp-max-pts*))\n'),
     ('(setq gz (mpi:elevacion pt prepared-curves power))',
-     '(setq gz (if red-info (mpt:z pt) (mpi:elevacion pt prepared-curves power)))'),
+     '(setq gz (if red-info (cond ((mpt:z pt)) (relleno-on (mpr:z pt))) (mpi:elevacion pt prepared-curves power)))'),
+    # al rellenar: cuántos puntos fuera de la interpolación
+    ('      (if (and export-file (> count 0))\n',
+     '      (if (and relleno-on (> mpr:*n* 0))\n'
+     '        (princ (strcat "\\n  Relleno hasta el borde: " (itoa mpr:*n*) " puntos fuera de la interpolación, con talud de "\n'
+     '                       (rtos (* 100.0 mpr:*talud*) 2 0) "% (hasta " (rtos mpr:*dmax* 2 2) " m del borde de los puntos).")))\n'
+     '      (if (and export-file (> count 0))\n'),
     # No a la advertencia de muchos puntos: no generar
     ('      (princ "\\nGenerando puntos...")\n',
      '      (if ok (progn\n'
@@ -429,7 +451,8 @@ def aplicar_parches(texto, parches, nombre, bitacora):
             bitacora.append("  - BATIMETRIA sólo invierte la escala de colores (antes invertía también el rango y todos los puntos salían de un color)")
             bitacora.append("  - al responder No a la advertencia de muchos puntos ya no genera la malla")
             bitacora.append("  - desde puntos, la malla sólo cubre la zona de los puntos (con un polígono mucho mayor salían millones de nodos vacíos)")
-            bitacora.append("  - opción Seguir un arroyo: polígono a lo largo del cauce; con los puntos de cada lado proyecta cortes dentro del cauce siguiendo su camino, con talud a la orilla y fondo hacia el centro")
+            bitacora.append("  - opción Rellenar hasta el borde: donde termina la interpolación, la malla sigue hasta el borde del polígono subiendo con talud (50%)")
+            bitacora.append("  - opción Seguir un arroyo: polígono a lo largo del cauce; en los tramos sin levantar proyecta cortes entre los puntos levantados a lo ancho del cauce, siguiendo su camino, con fondo 10% hacia el centro")
         elif p == "rs-libre":
             # RS: sin rejilla de 0.1 m; largo y ancho exactos (al centímetro)
             texto = reemplazar(texto, "(setvar \"SNAPUNIT\" '(0.1 0.1))",
@@ -2038,24 +2061,44 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.7 y 3.2.8: malla siguiendo un arroyo (probar primero)
+## 1. Lo nuevo en 3.2.9: rellenar hasta el borde y seguir un arroyo (probar primero)
 
-Para un arroyo que no se pudo levantar: dibuja una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orillas) y usa la casilla *Seguir un arroyo* de `MLL`.
+En el cuadro de `MLL`, con *Puntos con elevacion*, hay dos casillas aparte, para usos distintos:
+
+* **Rellenar hasta el borde del poligono con talud**: primero interpola entre los puntos (como la 3.2.6) y luego, desde donde termina la interpolación, llena hasta el borde del polígono subiendo al 50% (orilla del canal).
+* **Seguir un arroyo**: para el tramo de un arroyo que no se pudo levantar, con puntos levantados a todo lo ancho del cauce en los dos extremos. Proyecta siguiendo el cauce, llenando todo el polígono, con 10% transversal hacia el centro.
+
+### Rellenar hasta el borde
+
+Una polilínea cerrada en la orilla del canal y los puntos levantados dentro (sin llegar a la orilla).
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| R1 | `MLL` → *Puntos con elevacion* + *Rellenar hasta el borde* → *Usar poligono de recorte*: Si → selecciona la polilínea → Enter (todos los puntos) | Dice *Relleno hasta el borde: N puntos fuera de la interpolación, con talud de 50%*; la malla cubre todo el polígono (no sale *Malla ajustada a la zona de los puntos*) | |
+| R2 | Revisa la malla en la zona de los puntos | Igual que sin la casilla: interpola entre los puntos | |
+| R3 | Revisa la malla de la zona de los puntos al borde del polígono | Desde el último punto interpolado sube al 50% (0.50 m por cada metro) hasta el borde | |
+| R4 | `MEMO_CONFIG` → *Malla rellenando hasta el borde: pendiente* = 100 → `MLL` igual que R1 | Sube 1 m por cada metro | |
+| R5 | Vuelve a abrir `MLL` | El cuadro trae marcada la casilla *Rellenar hasta el borde* | |
+
+### Seguir un arroyo
+
+Una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orillas) y los puntos levantados a todo lo ancho del cauce, dentro del polígono, en los dos extremos del tramo que falta.
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
 | A1 | `MLL` → *Puntos con elevacion* + *Seguir un arroyo* → polígono o esquinas → Enter (todos los puntos) → selecciona el polígono del arroyo | Marca las orillas en amarillo y azul y 25 cortes en verde que cruzan el arroyo de una orilla a la otra, y pregunta *¿Están bien?* | |
-| A2 | Enter (Sí) | Dice *Arroyo: eje de ... m*, *Puntos de los lados: ...*, *Cauce: ... puntos proyectados* y *Talud de 50% ... fondo con 10% hacia el centro* | |
-| A3 | Revisa la malla dentro del cauce | Sigue las curvas del arroyo: baja a lo largo con la pendiente entre los puntos levantados, aunque estén lejos | |
-| A4 | Revisa un corte de lado a lado | Del último punto levantado de cada lado baja al 50% hasta la orilla del polígono, y de cada orilla baja al 10% hacia el centro | |
+| A2 | Enter (Sí) | Dice *Puntos levantados en el cauce: N dentro del polígono*, *Tramos sin levantar: ...*, *Cauce: ... puntos proyectados siguiendo el arroyo* y *Fondo con 10% de cada orilla hacia el centro* | |
+| A3 | Revisa la malla en el tramo sin levantar | Llena todo el polígono y sigue las curvas del arroyo: cada orilla va en línea recta, a lo largo del arroyo, de la Z de los puntos de un extremo a la de los del otro | |
+| A4 | Revisa un corte de lado a lado en ese tramo | De cada orilla baja al 10% hacia el centro (ya sin el talud de 50%) | |
+| A4b | Revisa donde sí hay puntos levantados | Ahí la malla es la de los puntos, igual que sin la casilla | |
 | A5 | Responde *No* a *¿Están bien?* y haz clic junto a cada extremo del arroyo | Vuelve a mostrar los cortes y a preguntar; con Enter sale lo mismo que con los extremos que encontró solo | |
 | A5b | Igual, pero haz los clics en las dos orillas (no en los extremos) | Avisa *Ojo: los cortes miden ... parece que los extremos no son los correctos*; con *No* se vuelven a marcar | |
-| A6 | `MEMO_CONFIG`: *talud* = 0 y *fondo* = 0 → `MLL` | De orilla a orilla el cauce queda en línea recta (sin canal) | |
-| A7 | Un arroyo sin puntos de un lado | Avisa *no hay puntos con elevación de un lado del arroyo* y no crea la malla | |
-| A7b | Un arroyo con puntos de un lado sólo en una parte (más allá, ese lado sube lejos, por ejemplo un cerro) | Dice *En N cortes sólo un lado tiene puntos cerca*; en ese tramo el cauce queda al nivel de la otra orilla, con el 10% hacia el centro, sin subir hacia el cerro | |
+| A6 | `MEMO_CONFIG` → *Malla siguiendo un arroyo: pendiente (%) de las orillas hacia el centro* = 0 → `MLL` | De orilla a orilla el cauce queda en línea recta (sin canal) | |
+| A7 | Un arroyo sin puntos dentro del polígono ni junto a las orillas | Avisa *no hay puntos levantados en el cauce* y no crea la malla | |
+| A7b | Puntos sólo junto a una orilla | Dice *Sólo una orilla tiene puntos: la otra toma su Z* | |
 | A7c | El polígono del arroyo es una polilínea 3D (`3DPOLY`) | Lo acepta y sale igual que con una polilínea normal | |
 | A8 | Enter en lugar de seleccionar el polígono del arroyo | Dice *Sin arroyo (no se seleccionó una polilínea)* y hace la malla normal | |
-| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.8* | |
+| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO @VERSION@* | |
 
 ## 1b. Versión 3.2.5 y 3.2.6: malla de puntos desde PUNTOS
 

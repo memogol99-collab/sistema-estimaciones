@@ -31,6 +31,19 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.9
+
+En el cuadro de `MALLA-PUNTOS` (`MLL`), con *Puntos con elevación*, hay dos casillas aparte, porque sirven para cosas distintas:
+
+* **Rellenar hasta el borde del polígono con talud** (nueva). Primero interpola entre los puntos, igual que la 3.2.6. Luego, desde donde termina la interpolación, sigue llenando hasta el borde del polígono (la orilla del canal): cada punto toma la Z del borde de la interpolación más cercano y sube **50%** según se aleja de él. Ya no se ajusta la malla a la zona de los puntos: cubre todo el polígono o las esquinas. La pendiente se cambia en `MEMO_CONFIG` → *Malla rellenando hasta el borde: pendiente (%)* (negativa = baja).
+* **Seguir un arroyo** (cambia). Es para el tramo de un arroyo que no se pudo levantar, con puntos levantados **a todo lo ancho del cauce, dentro del polígono**, en los dos extremos del tramo.
+  * Donde hay puntos, la malla es la de los puntos.
+  * Entre los dos extremos, proyecta siguiendo el cauce y llena todo el polígono.
+  * Cada orilla va en línea recta, a lo largo del arroyo, de la Z de los puntos levantados junto a ella en un extremo a la del otro extremo. De orilla a orilla baja **10% hacia el centro** (transversal).
+  * Ya no usa los puntos de afuera, a los lados del polígono, ni el talud de 50%.
+  * Un tramo cuenta como sin levantar si mide más de 30 m o 3 anchos del cauce entre puntos (`MEMO_CONFIG` → *Malla siguiendo un arroyo: largo de un tramo sin puntos*).
+  * Los puntos que quedan por fuera del polígono, pegados a una orilla (a menos de un cuarto del ancho), también cuentan como de esa orilla.
+
 ## Novedades 3.2.8
 
 * **Malla siguiendo un arroyo: todo el polígono sigue el arroyo.** En 3.2.7, donde un lado no tenía puntos levantados cerca (antes del primero o después del último de ese lado), ese tramo del cauce se dejaba a la red normal, que podía subir hacia un cerro lejano de ese lado (*el lado izquierdo muy elevado*). Ahora la orilla sin puntos toma poco a poco la Z de la otra orilla, y más allá de los puntos de los dos lados el cauce sigue con la Z de los últimos. El comando dice en cuántos cortes pasó cada cosa.

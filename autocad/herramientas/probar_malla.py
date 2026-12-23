@@ -15,6 +15,10 @@ intérprete minilisp.py:
 3. El comando completo con un AutoCAD simulado (cuadro, selección, puntos
    creados): desde puntos, desde puntos con batimetría y color, desde curvas,
    No a la advertencia de muchos puntos y puntos alineados.
+4. Siguiendo un arroyo: levantado a todo lo ancho sólo en los extremos, el
+   tramo que falta sigue el cauce con fondo 10% hacia el centro.
+5. Rellenar hasta el borde: fuera de la interpolación, talud de 50% hasta el
+   borde del polígono.
 
     python herramientas/probar_malla.py
 """
@@ -328,6 +332,52 @@ def puntos():
     preparar(L, g1 + g2, lado=15.0)
     chk(z(50, 10) is None and z(10, 10) is not None and z(90, 10) is not None,
         "con lado máximo 15: sin malla en el hueco, sí sobre cada grupo")
+
+    # relleno hasta el borde: la Z del borde de la red más cercano más el
+    # talud por la distancia, igual que revisando todos los bordes
+    def bordes():
+        g = lambda n: L.glob.get(Sym(n.upper()))
+        nt = g("mpt:*nt*")
+        t, h = g("mpt:*t*").datos[:nt], g("mpt:*h*").datos[:nt]
+        X, Y, Z = g("mpt:*x*").datos, g("mpt:*y*").datos, g("mpt:*z*").datos
+        u, x0, y0, l2 = g("mpt:*u*"), g("mpt:*x0*"), g("mpt:*y0*"), g("mpt:*lado2*")
+        largo = lambda tt: l2 > 0 and any((X[t[tt + i]] - X[t[tt + (i + 1) % 3]]) ** 2
+                                          + (Y[t[tt + i]] - Y[t[tt + (i + 1) % 3]]) ** 2 > l2 for i in range(3))
+        E = []
+        for tt in range(0, nt, 3):
+            if not largo(tt):
+                for k in range(3):
+                    if h[tt + k] == -1 or largo(h[tt + k] - h[tt + k] % 3):
+                        a, b = t[tt + k], t[tt + (k + 1) % 3]
+                        E.append((x0 + X[a] * u, y0 + Y[a] * u, Z[a], x0 + X[b] * u, y0 + Y[b] * u, Z[b]))
+        return E
+
+    def bruto(E, x, y):
+        mejor = None
+        for ax, ay, az, bx, by, bz in E:
+            dx, dy = bx - ax, by - ay
+            t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+            d = math.hypot(x - ax - t * dx, y - ay - t * dy)
+            if mejor is None or d < mejor[0]:
+                mejor = (d, az + t * (bz - az))
+        return mejor[1] + 0.5 * mejor[0]
+    for nombre, pts, lado in (("canal de 300 x 12", [(rnd.uniform(0, 300), rnd.uniform(0, 12), rnd.uniform(4, 6)) for _ in range(400)], 0.0),
+                              ("dos grupos, lado máximo 15", g1 + g2, 15.0),
+                              ("cuadrícula 20 x 20", [(x * 5.0, y * 5.0, 1 + 0.1 * x + 0.3 * y) for x in range(20) for y in range(20)], 0.0),
+                              ("UTM", [(560000 + rnd.uniform(0, 800), 2110000 + rnd.uniform(0, 600), rnd.uniform(1, 50)) for _ in range(300)], 0.0)):
+        preparar(L, pts, lado=lado)
+        m = L.llamar("mpr:preparar")
+        E = bordes()
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        w, h = max(xs) - min(xs), max(ys) - min(ys)
+        dif = n = 0
+        for _ in range(200):
+            x, y = rnd.uniform(min(xs) - w, max(xs) + w), rnd.uniform(min(ys) - h - 30, max(ys) + h + 30)
+            if z(x, y) is None:
+                dif, n = max(dif, abs(L.llamar("mpr:z", [x, y]) - bruto(E, x, y))), n + 1
+        chk(m == len(E) and n > 100 and dif < 1e-6,
+            "relleno, %s: %d bordes; en %d puntos fuera de la red, la Z del borde más cercano más 50%% de la "
+            "distancia, como revisando todos (diferencia %.1e)" % (nombre, m, n, dif))
 
 
 # ---------------------------------------------------------------------------
@@ -696,21 +746,19 @@ def arroyo():
         n = math.hypot(tx, ty)
         return eje[k][0] + t * tx, eje[k][1] + t * ty, tx / n, ty / n
 
-    def cortes(est_a, est_b, sesgo=0.0):
-        """Cortes levantados sólo a los lados (el cauce no se pudo levantar):
-        un lado 60 cm más alto que el otro y el terreno sube al alejarse.
-        sesgo: ángulo (grados) de la línea del corte contra la normal al eje."""
+    def zsec(sc, v):
+        """Corte levantado: la orilla A (v = 0) 60 cm más alta que la B (v = 1)
+        y el cauce 1 m más hondo al centro."""
+        return f(sc) + 0.3 - 0.6 * v - 4.0 * v * (1 - v)
+
+    def secciones(estaciones, vs=(0.02, 0.25, 0.5, 0.75, 0.98)):
+        """Cortes levantados a todo lo ancho del cauce (dentro del polígono)."""
         r = []
-        for lado, est, sg, dz in (("A", est_a, 1, 0.3), ("B", est_b, -1, -0.3)):
-            for sc in est:
-                cx, cy, tx, ty = en_eje(sc)
-                nx, ny = -ty, tx
-                th = math.radians(sesgo)
-                ux, uy = nx * math.cos(th) + tx * math.sin(th), ny * math.cos(th) + ty * math.sin(th)
-                for d in (1.5, 4.0, 8.0, 15.0):
-                    # distancia d a la orilla, sobre la línea del corte
-                    r.append((lado, cx + sg * ux * (ancho(sc) / 2 + d), cy + sg * uy * (ancho(sc) / 2 + d),
-                              f(sc) + 0.1 * d + dz))
+        for sc in estaciones:
+            cx, cy, tx, ty = en_eje(sc)
+            for v in vs:
+                o = ancho(sc) / 2 - v * ancho(sc)          # hacia la orilla A (izquierda)
+                r.append(("T", cx - ty * o, cy + tx * o, zsec(sc, v)))
         return r
 
     def proyectar(x, y):
@@ -726,43 +774,30 @@ def arroyo():
                 mejor = (d2, s[k] + t * (s[k + 1] - s[k]), lado * math.sqrt(d2))
         return mejor[1], mejor[2]
 
-    def esperado(sc, v, talud, fondo, d=1.5):
-        """Corte del cauce: el último punto de cada lado a d de su orilla
-        (A más alto que B), talud hasta la orilla y fondo de orilla a orilla
-        que baja hacia el centro. v: 0 en la orilla A, 1 en la B."""
-        za, zb = f(sc) + 0.1 * d + 0.3, f(sc) + 0.1 * d - 0.3
-        ba, bb = za - talud * d, zb - talud * d
-        return ba + (bb - ba) * v - fondo * ancho(sc) * min(v, 1 - v)
+    # Z de las orillas: la de los puntos levantados junto a ellas (v = 0.02 y 0.98)
+    ca, cb = zsec(0, 0.02) - f(0), zsec(0, 0.98) - f(0)
 
-    def errores(cad, salvo=None, talud=0.5, fondo=0.1):
-        """Dentro del cauce, la malla contra el corte esperado. salvo: (x, y)
-        alrededor del cual (15 m) no se mide."""
+    def esperado(sc, v, fondo=0.1, za=None, zb=None):
+        """Corte proyectado: de la orilla A (v = 0) a la B (v = 1) en línea recta
+        y el fondo más bajo hacia el centro."""
+        za = f(sc) + ca if za is None else za
+        zb = f(sc) + cb if zb is None else zb
+        return za + (zb - za) * v - fondo * ancho(sc) * min(v, 1 - v)
+
+    def errores(cad, desde, hasta, **k):
+        """Dentro del cauce, entre los cadenamientos desde y hasta, la malla
+        contra el corte esperado."""
         e = []
         for d in cad.vivas("POINT", "MALLA_PUNTOS"):
             x, y, z = campo(d, 10)
-            if dentro_pol(pol, x, y) and not (salvo and math.dist((x, y), salvo) < 15):
+            if dentro_pol(pol, x, y):
                 sc, o = proyectar(x, y)
-                if 60 <= sc <= 720:
-                    v = (ancho(sc) / 2 - o) / ancho(sc)          # 0 en la orilla A, 1 en la B
-                    e.append(abs(z - esperado(sc, v, talud, fondo)))
-        return e
-
-    def errores_talud(cad):
-        """Fuera del polígono, entre el último punto (a 1.5 m) y la orilla:
-        talud de 50% hasta la orilla."""
-        e = []
-        for d in cad.vivas("POINT", "MALLA_PUNTOS"):
-            x, y, z = campo(d, 10)
-            if not dentro_pol(pol, x, y):
-                sc, o = proyectar(x, y)
-                dist = abs(o) - ancho(sc) / 2
-                if 60 <= sc <= 720 and 0.05 < dist < 1.4:
-                    orilla = esperado(sc, 0.0 if o > 0 else 1.0, 0.5, 0.1)
-                    e.append(abs(z - (orilla + 0.5 * dist)))
+                if desde <= sc <= hasta:
+                    e.append(abs(z - esperado(sc, (ancho(sc) / 2 - o) / ancho(sc), **k)))
         return e
 
     # 10 y 20 m más allá de cada extremo del arroyo, siguiendo el eje: no son
-    # de ningún lado (no deben contar para las orillas)
+    # del cauce (no deben contar)
     (x0, y0), (x1, y1) = eje[0], eje[1]
     (xa, ya), (xb, yb) = eje[-1], eje[-2]
     fuera = [("F", x0 - (x1 - x0) / math.dist(eje[0], eje[1]) * k, y0 - (y1 - y0) / math.dist(eje[0], eje[1]) * k, 115.0)
@@ -770,14 +805,13 @@ def arroyo():
     fuera += [("F", xa + (xa - xb) / math.dist(eje[-1], eje[-2]) * k, ya + (ya - yb) / math.dist(eje[-1], eje[-2]) * k, 85.0)
               for k in (10, 20)]
 
-    def dibujo(lados, con=("A", "B", "F"), extra=(), cfg=None):
+    def dibujo(levantados, extra=(), cfg=None):
         L = nuevo_lisp(cfg)
         cad = CAD(L, carpeta)
         cad.capa("TOPO")
         cad.capa("ARROYO")
-        for lado, x, y, z in list(lados) + fuera + list(extra):
-            if lado in con:
-                cad.punto("TOPO", x, y, z)
+        for _, x, y, z in list(levantados) + fuera + list(extra):
+            cad.punto("TOPO", x, y, z)
         cad.entmake([dot(0, "LWPOLYLINE"), dot(8, "ARROYO"), dot(90, len(pol)), dot(70, 1)]
                     + [[10, float(x), float(y)] for x, y in pol])
         return L, cad
@@ -797,188 +831,199 @@ def arroyo():
     def malla(cad):
         return {(round(x, 3), round(y, 3)): z for x, y, z in (campo(d, 10) for d in cad.vivas("POINT", "MALLA_PUNTOS"))}
 
+    def proyectados(txt):
+        m = re.search(r"Cauce: (\d+) puntos proyectados", txt)
+        return int(m.group(1)) if m else 0
+
     esquinas = [[-20.0, -90.0], [620.0, 90.0]]
     es_pol = lambda d: campo(d, 0) == "LWPOLYLINE"
     con_arroyo = {"eb_dx": "4", "eb_dy": "4", "tgl_arroyo": "1"}
     sin_arroyo = {"eb_dx": "4", "eb_dy": "4", "tgl_arroyo": "0"}
-    estaciones = list(range(30, int(s[-1]), 60))
-    lados = cortes(estaciones, estaciones)
-    por_lado = len(lados) // 2
+    # levantado a todo lo ancho del cauce sólo en los dos extremos; en medio
+    # (de 62 a 700) no se pudo levantar
+    estaciones = list(range(2, 63, 10)) + list(range(700, 791, 10))
+    levantados = secciones(estaciones)
 
-    # H) cortes cada 60 m, de frente: confirma los extremos que encontró
-    L, cad = dibujo(lados)
+    # H) extremos levantados: confirma los extremos que encontró
+    L, cad = dibujo(levantados)
     t0 = time.time()
     chk(correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol]),
         "H) siguiendo un arroyo: corre completo (%.1f s)" % (time.time() - t0))
     txt = cad.texto()
     malla_h = malla(cad)
-    m = re.search(r"Cauce: (\d+) puntos proyectados.*?ancho medio ([\d.]+) m", txt)
-    proyectados, ancho_medio = (int(m.group(1)), float(m.group(2))) if m else (0, 0.0)
-    chk('key = "tgl_arroyo"; label = "Seguir un arroyo' in cad.dcl.get("mp_config.dcl", ""),
-        "H) el cuadro trae la casilla 'Seguir un arroyo'")
+    n_h = proyectados(txt)
+    m = re.search(r"Cauce: \d+ puntos proyectados.*?ancho medio ([\d.]+) m", txt)
+    ancho_medio = float(m.group(1)) if m else 0.0
+    dcl = cad.dcl.get("mp_config.dcl", "")
+    chk('key = "tgl_arroyo"; label = "Seguir un arroyo' in dcl and 'key = "tgl_relleno"; label = "Rellenar hasta el borde' in dcl,
+        "H) el cuadro trae las dos casillas aparte: 'Rellenar hasta el borde' y 'Seguir un arroyo'")
     colores = sorted(set(t[2] for t in cad.trazos))
     verdes = [math.dist(t[0][:2], t[1][:2]) for t in cad.trazos if t[2] == 3]
     chk(len(cad.trazos) == (len(A) - 1) + (len(B) - 1) + 25 and colores == [2, 3, 4] and max(verdes) < 14
         and any("los cortes (verde) deben cruzar el arroyo" in p for p in cad.preguntas) and "Ojo:" not in txt,
         "H) marca en pantalla las orillas (amarillo y azul) y 25 cortes (verde) de orilla a orilla (de %.1f a %.1f m) "
         "y pregunta si están bien" % (min(verdes), max(verdes)))
-    real = sum(ancho(s[-1] * i / 1000) for i in range(1001)) / 1001
+    real = sum(ancho(66 + 630 * i / 1000) for i in range(1001)) / 1001      # el del tramo que falta
     chk(re.search(r"Arroyo: eje de 79\d\.\d\d m", txt) and abs(ancho_medio - real) < 0.15,
-        "H) el eje mide lo del arroyo (~792 m) y los cortes van de frente: ancho medio %.2f m (real %.2f)" % (ancho_medio, real))
-    chk("Puntos de los lados: %d de un lado y %d del otro (a menos" % (por_lado, por_lado) in txt and proyectados > 500
-        and ("Puntos utilizados: %d + %d proyectados en el arroyo" % (2 * por_lado + len(fuera), proyectados)) in txt
-        and "de los %d y %d puntos más cercanos" % (len(estaciones), len(estaciones)) in txt
-        and "Talud de 50% del último punto de cada lado a la orilla; fondo con 10% hacia el centro" in txt,
-        "H) usa los %d puntos de cada lado (no los de más allá de los extremos), de ellos los %d de la orilla, "
-        "y proyecta %d (talud 50%%, fondo 10%%)" % (por_lado, len(estaciones), proyectados))
-    # más allá de los puntos de los dos lados (antes de 30 y después de 750,
-    # a más de ~5 m): el cauce sigue con la Z de los últimos
-    m = re.search(r"En (\d+) cortes \(más allá de los puntos levantados\) el cauce sigue con la Z de los últimos", txt)
-    # (antes de 10 el corte es el de 30 y después de 770 el de 750: sin
-    # seguir bajando con el arroyo; el cadenamiento del comando puede ir en
-    # cualquier sentido, así que se revisan los dos extremos)
-    e_fin, n_ini = [], 0
-    for (x, y), z in malla_h.items():
-        sc, o = proyectar(x, y)
-        if dentro_pol(pol, x, y) and (sc < 10 or sc > 770):
-            v = (ancho(sc) / 2 - o) / ancho(sc)
-            ult = 30 if sc < 10 else 750
-            n_ini += sc < 10
-            za, zb = f(ult) + 0.15 + 0.3 - 0.75, f(ult) + 0.15 - 0.3 - 0.75
-            e_fin.append(abs(z - (za + (zb - za) * v - 0.1 * ancho(sc) * min(v, 1 - v))))
-    chk(m and 12 <= int(m.group(1)) <= 20 and "sólo un lado tiene puntos cerca" not in txt
-        and len(e_fin) - n_ini > 10 and n_ini > 3 and max(e_fin) < 0.06,
-        "H) en los extremos, más allá de los puntos, el cauce sigue con la Z de los últimos (%s cortes de %d; "
-        "error máximo %.3f m)" % (m.group(1) if m else "0", int(round(792 / 3.98)) + 1, max(e_fin or [9])))
-    e1 = errores(cad)
+        "H) el eje mide lo del arroyo (~792 m) y los cortes van de frente: ancho medio %.2f m en el tramo que falta "
+        "(real %.2f)" % (ancho_medio, real))
+    chk("Puntos levantados en el cauce: %d dentro del polígono." % len(levantados) in txt
+        and "de los %d y %d puntos levantados más cercanos a cada una" % (len(estaciones), len(estaciones)) in txt
+        and re.search(r"Tramos sin levantar: 1, de unos 6[23]\d m en total \(entre puntos, los de más de 31 m", txt)
+        and ("Puntos utilizados: %d + %d proyectados en el arroyo" % (len(levantados) + len(fuera), n_h)) in txt
+        and n_h > 400 and "Fondo con 10% de cada orilla hacia el centro" in txt
+        and "Talud" not in txt and "sólo un lado" not in txt and "más allá de los puntos" not in txt,
+        "H) usa los %d puntos del cauce (no los de más allá de los extremos), las orillas con los %d de cada una, "
+        "y proyecta %d en el tramo sin levantar (fondo 10%%, sin talud)" % (len(levantados), len(estaciones), n_h))
+    e1 = errores(cad, 80, 680)
     chk(len(e1) > 300 and resumen(e1)[1] < 0.06 and resumen(e1)[0] < 0.02,
-        "H) dentro del cauce sigue el arroyo, con el fondo 10%% más bajo hacia el centro: error medio %.3f m, "
-        "máximo %.3f m (%d puntos de malla)" % (resumen(e1) + (len(e1),)))
-    et = errores_talud(cad)
-    chk(len(et) > 50 and resumen(et)[1] < 0.06 and resumen(et)[0] < 0.02,
-        "H) del último punto de cada lado a la orilla, talud de 50%%: error medio %.3f m, máximo %.3f m (%d puntos)"
-        % (resumen(et) + (len(et),)))
+        "H) en el tramo sin levantar sigue el arroyo: cada orilla con la Z de los puntos de los dos extremos, el fondo "
+        "10%% más bajo hacia el centro: error medio %.3f m, máximo %.3f m (%d puntos de malla)" % (resumen(e1) + (len(e1),)))
     # la misma malla sin seguir el arroyo (red normal)
     correr(L, cad, sin_arroyo, [""] + esquinas, [None])
+    malla_0 = malla(cad)
     chk(cad.inicial.get("tgl_arroyo") == "1", "H) la siguiente vez el cuadro ya trae marcada la casilla")
-    e0 = errores(cad)
+    e0 = errores(cad, 80, 680)
     chk(e0 and resumen(e0)[1] > 3 * resumen(e1)[1] and resumen(e0)[0] > 3 * resumen(e1)[0],
         "H) sin seguir el arroyo no sale así: error medio %.3f m, máximo %.3f m" % resumen(e0))
+    lev = [p for p in malla_h if dentro_pol(pol, *p) and not 45 < proyectar(*p)[0] < 715]
+    chk(len(lev) > 50 and all(p in malla_0 and abs(malla_h[p] - malla_0[p]) < 1e-9 for p in lev),
+        "H) donde está levantado, la malla es la de los puntos, igual que sin el arroyo (%d puntos de malla)" % len(lev))
 
-    # H2) cortes de un lado a media distancia de los del otro y chuecos (25
-    # grados); talud 0 (de la orilla al último punto, plano) y fondo 10%
-    plano = {"MALLA_ARROYO_TALUD": "0"}
-    L, cad = dibujo(cortes(estaciones, [sc + 30 for sc in estaciones[:-1]], sesgo=25), cfg=plano)
+    # H2) fondo 0 (de orilla a orilla en línea recta) y un tramo mínimo más
+    # largo que el que falta: ya no proyecta nada
+    L, cad = dibujo(levantados, cfg={"MALLA_ARROYO_FONDO": "0"})
     correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
-    e2 = errores(cad, talud=0.0)
-    chk("Talud de 0% del último punto" in cad.texto(), "H2) MEMO_CONFIG > MALLA_ARROYO_TALUD = 0: sin talud")
-    correr(L, cad, sin_arroyo, [""] + esquinas, [None])
-    e3 = errores(cad, talud=0.0)
-    # (los puntos de un corte chueco quedan en otro cadenamiento que el del
-    # corte: la referencia ya no es exacta, pero un punto lejano tomado
-    # como orilla daría medio metro o más)
-    chk(len(e2) > 300 and resumen(e2)[1] < 0.10 and resumen(e2)[0] < 0.04 and resumen(e3)[0] > 5 * resumen(e2)[0],
-        "H2) cortes alternados y chuecos: error medio %.3f m, máximo %.3f m (sin arroyo: %.3f y %.3f)"
-        % (resumen(e2) + resumen(e3)))
+    e2 = errores(cad, 80, 680, fondo=0.0)
+    chk("Fondo con 0% de cada orilla" in cad.texto() and len(e2) > 300 and resumen(e2)[1] < 0.06,
+        "H2) MEMO_CONFIG > MALLA_ARROYO_FONDO = 0: de orilla a orilla en línea recta (error máximo %.3f m)" % resumen(e2)[1])
+    L, cad = dibujo(levantados, cfg={"MALLA_ARROYO_TRAMO": "700"})
+    correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
+    chk("El arroyo está levantado en todo su largo (ningún tramo de más de 700 m sin puntos): no se proyecta nada" in cad.texto()
+        and malla(cad) == malla_0,
+        "H2) MEMO_CONFIG > MALLA_ARROYO_TRAMO = 700: el hueco de 638 m no cuenta; la malla es la de los puntos")
 
-    # H3) un punto levantado dentro del cauce: se usa como está (ahí no se proyecta)
+    # H3) un punto levantado a media cauce, en el tramo que falta: se usa como
+    # está (parte el tramo en dos) y no cambia la Z de las orillas
     cx, cy, tx, ty = en_eje(400.0)
-    hondo = ("A", cx, cy, f(400.0) - 2.0)
-    L, cad = dibujo(lados, extra=[hondo])
+    hondo = ("T", cx, cy, f(400.0) - 2.0)
+    L, cad = dibujo(levantados, extra=[hondo])
     correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
     txt3 = cad.texto()
     malla_3 = malla(cad)
     cerca = sorted((math.dist(p, (cx, cy)), malla_3[p] - malla_h.get(p, 1e9)) for p in malla_3 if math.dist(p, (cx, cy)) < 3.0)
-    lejos = [abs(malla_3[p] - malla_h.get(p, 1e9)) for p in malla_3 if math.dist(p, (cx, cy)) > 15.0]
-    chk("; 1 dentro del cauce (se usan como están)" in txt3
-        and ("Cauce: %d puntos proyectados" % (proyectados - 1)) in txt3
-        and ("Puntos utilizados: %d + %d proyectados" % (2 * por_lado + len(fuera) + 1, proyectados - 1)) in txt3
+    lejos = [abs(malla_3[p] - malla_h.get(p, 1e9)) for p in malla_3 if math.dist(p, (cx, cy)) > 15.0 and dentro_pol(pol, *p)]
+    chk("Puntos levantados en el cauce: %d dentro del polígono." % (len(levantados) + 1) in txt3
+        and "Tramos sin levantar: 2," in txt3 and 0 < n_h - proyectados(txt3) <= 15
+        and "de los %d y %d puntos levantados" % (len(estaciones), len(estaciones)) in txt3
         and cerca and cerca[0][1] < -0.1 and all(dz < -0.01 for _, dz in cerca)
         and len(malla_3) == len(malla_h) and max(lejos) < 1e-9,
-        "H3) un punto levantado dentro del cauce se usa como está: la malla junto a él baja (%s) y a más de "
-        "15 m queda igual" % ", ".join("%.2f m a %.1f m" % (dz, dd) for dd, dz in cerca))
+        "H3) un punto levantado a media cauce se usa como está: la malla junto a él baja (%s) y en el cauce, a más "
+        "de 15 m, queda igual" % ", ".join("%.2f m a %.1f m" % (dz, dd) for dd, dz in cerca))
+
+    # H4) las dos casillas juntas: dentro del polígono del arroyo, lo mismo;
+    # fuera de él (y de los puntos), sube al 50% hasta las esquinas
+    L, cad = dibujo(levantados)
+    t0 = time.time()
+    chk(correr(L, cad, dict(con_arroyo, tgl_relleno="1"), [""] + esquinas + [""], [None, es_pol]),
+        "H4) seguir un arroyo y rellenar hasta el borde juntos: corre completo (%.1f s)" % (time.time() - t0))
+    malla_4 = malla(cad)
+    nx, ny = int((esquinas[1][0] - esquinas[0][0]) / 4) + 1, int((esquinas[1][1] - esquinas[0][1]) / 4) + 1
+    txt4 = cad.texto()
+    chk(proyectados(txt4) == n_h and "Relleno hasta el borde:" in txt4 and "Malla ajustada" not in txt4
+        and len(malla_4) == nx * ny and all(abs(malla_4.get(p, 1e9) - z) < 1e-9 for p, z in malla_h.items()),
+        "H4) con las dos casillas: la misma malla del arroyo y además todo el rectángulo (%d puntos de malla)" % len(malla_4))
 
     # I) los extremos no le gustan al usuario: los marca con dos clics
-    L, cad = dibujo(lados)
+    L, cad = dibujo(levantados)
     clic1 = [(A[-1][0] + B[-1][0]) / 2 + 1.0, (A[-1][1] + B[-1][1]) / 2]
     clic2 = [(A[0][0] + B[0][0]) / 2 - 1.0, (A[0][1] + B[0][1]) / 2]
     chk(correr(L, cad, con_arroyo, [""] + esquinas + ["N", clic1, clic2, ""], [None, es_pol])
-        and ("Cauce: %d puntos proyectados" % proyectados) in cad.texto()
-        and resumen(errores(cad))[1] < 0.06 and sum("los cortes (verde)" in p for p in cad.preguntas) == 2,
+        and proyectados(cad.texto()) == n_h and resumen(errores(cad, 80, 680))[1] < 0.06
+        and sum("los cortes (verde)" in p for p in cad.preguntas) == 2,
         "I) con No, se marcan los extremos con dos clics, se vuelven a mostrar los cortes y sale lo mismo")
 
     # I2) los clics, en las orillas en lugar de los extremos: los cortes salen
     # a lo largo del arroyo; avisa, y con No se vuelven a marcar
-    L, cad = dibujo(lados)
+    L, cad = dibujo(levantados)
     mal1, mal2 = list(A[len(A) // 2]), list(B[len(B) // 2])
     chk(correr(L, cad, con_arroyo, [""] + esquinas + ["N", mal1, mal2, "N", clic1, clic2, ""], [None, es_pol])
         and "Ojo: los cortes miden" in cad.texto() and "parece que los extremos no son los correctos" in cad.texto()
-        and ("Cauce: %d puntos proyectados" % proyectados) in cad.texto(),
+        and proyectados(cad.texto()) == n_h,
         "I2) clics en las orillas en vez de los extremos: avisa que los cortes no cruzan el arroyo y se vuelven a marcar")
 
-    # J) sin puntos de un lado: avisa y no crea malla
-    L, cad = dibujo(lados, con=("A",))
-    chk(correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol]),
-        "J) puntos de un solo lado: corre sin error")
-    chk("no hay puntos con elevación de un lado del arroyo" in cad.texto() and not cad.vivas("POINT", "MALLA_PUNTOS")
-        and L.glob.get(Sym("MPT:*X*")) is None,
-        "J) avisa que falta un lado, no crea malla y libera la memoria")
-    # J2) con MEMO_CONFIG > MALLA_ARROYO_DIST = 1, los puntos (a 1.5 m) quedan lejos
-    L, cad = dibujo(lados, cfg={"MALLA_ARROYO_DIST": "1"})
+    # J) puntos sólo junto a una orilla (la A): la otra toma su Z
+    L, cad = dibujo(secciones(estaciones, vs=(0.02, 0.25)))
     correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
-    chk("Puntos de los lados: 0 de un lado y 0 del otro (a menos de 1.00 m" in cad.texto()
-        and "no hay puntos con elevación de un lado del arroyo" in cad.texto(),
-        "J2) MEMO_CONFIG > MALLA_ARROYO_DIST = 1: sólo busca a 1 m de las orillas")
-
-    # L) como en el dibujo del usuario: de un lado sólo hay puntos hasta la
-    # mitad del arroyo y más allá el terreno de ese lado (un cerro) queda
-    # lejos de la orilla. Antes ese tramo quedaba a la red normal, que subía
-    # hacia el cerro; ahora la orilla sin puntos toma la Z de la otra.
-    cerro = []
-    for sc in range(30, int(s[-1]), 20):
+    eJ = [abs(z - esperado(sc, v, za=f(sc) + ca, zb=f(sc) + ca)) for (x, y), z in malla(cad).items()
+          if dentro_pol(pol, x, y) for sc, o in [proyectar(x, y)] if 80 <= sc <= 680 for v in [(ancho(sc) / 2 - o) / ancho(sc)]]
+    chk("Sólo una orilla tiene puntos: la otra toma su Z." in cad.texto() and len(eJ) > 300 and resumen(eJ)[1] < 0.06,
+        "J) puntos sólo junto a una orilla: la otra toma su Z (error máximo %.3f m)" % resumen(eJ)[1])
+    # J2) sin puntos en el cauce (sólo los de más allá de los extremos): avisa y no crea malla
+    L, cad = dibujo([])
+    chk(correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
+        and "no hay puntos levantados en el cauce" in cad.texto() and not cad.vivas("POINT", "MALLA_PUNTOS")
+        and L.glob.get(Sym("MPT:*X*")) is None,
+        "J2) sin puntos en el cauce: avisa, no crea malla y libera la memoria")
+    # J3) sólo puntos por fuera, a 1.5 m de las orillas: cuentan como de la
+    # orilla (a menos de un cuarto del ancho); todo el polígono se proyecta.
+    # Con MEMO_CONFIG > MALLA_ARROYO_DIST = 1 ya no cuentan.
+    bordos = []
+    for sc in estaciones:
         cx, cy, tx, ty = en_eje(sc)
-        cerro += [("A", cx - ty * (ancho(sc) / 2 + d), cy + tx * (ancho(sc) / 2 + d), f(sc) + 0.8 * d) for d in (45.0, 60.0)]
-    medio = [p for p in lados if p[0] == "B" or proyectar(p[1], p[2])[0] <= 400]
-    L, cad = dibujo(medio, extra=cerro)
+        for sg, dz in ((1, 0.3), (-1, -0.3)):
+            o = sg * (ancho(sc) / 2 + 1.5)
+            bordos.append(("T", cx - ty * o, cy + tx * o, f(sc) + dz))
+    L, cad = dibujo(bordos)
+    correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
+    eB = [abs(z - esperado(sc, v, za=f(sc) + 0.3, zb=f(sc) - 0.3)) for (x, y), z in malla(cad).items()
+          if dentro_pol(pol, x, y) for sc, o in [proyectar(x, y)] if 80 <= sc <= 680 for v in [(ancho(sc) / 2 - o) / ancho(sc)]]
+    chk("Puntos levantados en el cauce: 0 dentro del polígono y %d junto a las orillas por fuera (a menos de 2.5" % len(bordos) in cad.texto()
+        and len(eB) > 300 and resumen(eB)[1] < 0.06,
+        "J3) puntos a 1.5 m por fuera de las orillas: cuentan como de la orilla (error máximo %.3f m)" % resumen(eB)[1])
+    L, cad = dibujo(bordos, cfg={"MALLA_ARROYO_DIST": "1"})
+    correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
+    chk("no hay puntos levantados en el cauce" in cad.texto() and not cad.vivas("POINT", "MALLA_PUNTOS"),
+        "J3) MEMO_CONFIG > MALLA_ARROYO_DIST = 1: los de 1.5 m por fuera ya no cuentan")
+
+    # J4) sin puntos junto a las orillas (sólo a media cauce): las orillas
+    # toman la Z de los más cercanos a cada una
+    L, cad = dibujo(secciones(estaciones, vs=(0.4, 0.5, 0.6)))
+    correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
+    eM = [abs(z - esperado(sc, v, za=zsec(sc, 0.4), zb=zsec(sc, 0.6))) for (x, y), z in malla(cad).items()
+          if dentro_pol(pol, x, y) for sc, o in [proyectar(x, y)] if 80 <= sc <= 680 for v in [(ancho(sc) / 2 - o) / ancho(sc)]]
+    chk("de los %d y %d puntos levantados" % (len(estaciones), len(estaciones)) in cad.texto() and "Sólo una orilla" not in cad.texto()
+        and len(eM) > 300 and resumen(eM)[1] < 0.06,
+        "J4) sin puntos junto a las orillas: cada orilla con los más cercanos a ella (error máximo %.3f m)" % resumen(eM)[1])
+
+    # L) levantado sólo a media arroyo (300 a 360): hacia los dos extremos
+    # del polígono el cauce sigue con la Z del primer y del último corte
+    L, cad = dibujo(secciones(range(300, 361, 10)))
     correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
     txt = cad.texto()
-    eL, alto, sube = [], [], []
-    for d in cad.vivas("POINT", "MALLA_PUNTOS"):
-        x, y, z = campo(d, 10)
-        sc, o = proyectar(x, y)
-        v = (ancho(sc) / 2 - o) / ancho(sc)
-        orilla_b = f(sc) + 0.1 * 1.5 - 0.3 - 0.5 * 1.5      # la orilla B (último punto a 1.5 m, talud 50%)
-        if dentro_pol(pol, x, y):
-            if 470 <= sc <= 720:
-                eL.append(abs(z - (orilla_b - 0.1 * ancho(sc) * min(v, 1 - v))))
-            if 420 <= sc < 470:
-                alto.append(z - orilla_b)
-        elif 470 <= sc <= 720 and o > 0 and 0.05 < o - ancho(sc) / 2 < 1.4:
-            # por fuera, del lado sin puntos: de la orilla sube hacia el cerro
-            # (no hay un "último punto" con su talud)
-            sube.append((z - orilla_b) / (o - ancho(sc) / 2))
+    eL = [abs(z - esperado(sc, v, za=f(300 if sc < 300 else 360) + ca, zb=f(300 if sc < 300 else 360) + cb))
+          for (x, y), z in malla(cad).items() if dentro_pol(pol, x, y)
+          for sc, o in [proyectar(x, y)] if sc < 280 or sc > 380 for v in [(ancho(sc) / 2 - o) / ancho(sc)]]
+    m = re.search(r"En (\d+) cortes \(más allá de los puntos levantados\) el cauce sigue con la Z de los últimos", txt)
+    chk("Tramos sin levantar: 2," in txt and m and int(m.group(1)) > 150 and len(eL) > 300 and resumen(eL)[1] < 0.06,
+        "L) más allá de los cortes levantados el cauce sigue con la Z del primero y del último (%s cortes; error máximo %.3f m)"
+        % (m.group(1) if m else "0", resumen(eL)[1]))
+
+    # L2) la orilla A levantada también de 500 a 560 y la B no: en el tramo
+    # que falta (360 a 500) la orilla B, lejos de sus puntos, pasa a la Z de la A
+    L, cad = dibujo(secciones(range(300, 361, 10)) + secciones(range(500, 561, 10), vs=(0.02,)))
+    correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
+    txt = cad.texto()
+    eU = [abs(z - esperado(sc, v, za=f(sc) + ca, zb=f(sc) + ca)) for (x, y), z in malla(cad).items()
+          if dentro_pol(pol, x, y) for sc, o in [proyectar(x, y)] if 400 <= sc <= 490 for v in [(ancho(sc) / 2 - o) / ancho(sc)]]
     m = re.search(r"En (\d+) cortes sólo un lado tiene puntos cerca: ahí la orilla sin puntos toma la Z de la otra", txt)
-    chk(m and int(m.group(1)) > 60 and len(eL) > 100 and resumen(eL)[1] < 0.06 and resumen(eL)[0] < 0.02
-        and alto and max(alto) < 0.02,
-        "L) un lado sin puntos desde media arroyo (y un cerro lejos de ese lado): la orilla sin puntos toma la Z de "
-        "la otra y no sube hacia el cerro: error medio %.3f m, máximo %.3f m (%s cortes)"
-        % (resumen(eL) + (m.group(1) if m else "0",)))
-    chk(len(sube) > 20 and max(sube) < 1.2,
-        "L) por fuera, del lado sin puntos, la malla sube de la orilla hacia el cerro sin un talud inventado "
-        "(hasta %.2f m por metro, %d puntos)" % (max(sube or [9]), len(sube)))
-    correr(L, cad, sin_arroyo, [""] + esquinas, [None])
-    eL0 = []
-    for d in cad.vivas("POINT", "MALLA_PUNTOS"):
-        x, y, z = campo(d, 10)
-        if dentro_pol(pol, x, y) and 470 <= proyectar(x, y)[0] <= 720:
-            sc, o = proyectar(x, y)
-            v = (ancho(sc) / 2 - o) / ancho(sc)
-            eL0.append(abs(z - (f(sc) + 0.1 * 1.5 - 0.3 - 0.75 - 0.1 * ancho(sc) * min(v, 1 - v))))
-    chk(resumen(eL0)[1] > 2.0, "L) con la red normal ese tramo sí sube hacia el cerro (hasta %.1f m)" % resumen(eL0)[1])
+    chk(m and 25 <= int(m.group(1)) <= 40 and len(eU) > 30 and resumen(eU)[1] < 0.06,
+        "L2) una orilla levantada más lejos que la otra: la que no tiene puntos toma la Z de la otra (%s cortes; "
+        "error máximo %.3f m en %d puntos de malla)" % (m.group(1) if m else "0", resumen(eU)[1], len(eU)))
 
     # M) el polígono es una POLYLINE 3D (de 3DPOLY) con un vértice de control
     # de curva (no cuenta): sale igual que con la LWPOLYLINE
-    L, cad = dibujo(lados)
+    L, cad = dibujo(levantados)
     for e in cad.ents:
         if campo(e[1], 0) == "LWPOLYLINE":
             e[2] = False
@@ -989,14 +1034,128 @@ def arroyo():
             cad.entmake([dot(0, "VERTEX"), dot(8, "ARROYO"), [10, 5000.0, 5000.0, 3.0], dot(70, 16)])
     cad.entmake([dot(0, "SEQEND"), dot(8, "ARROYO")])
     chk(correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, lambda d: campo(d, 0) == "POLYLINE"])
-        and ("Cauce: %d puntos proyectados" % proyectados) in cad.texto() and malla(cad) == malla_h,
+        and proyectados(cad.texto()) == n_h and malla(cad) == malla_h,
         "M) polígono del arroyo como POLYLINE 3D: la misma malla que con LWPOLYLINE")
 
     # K) Enter en vez del polígono: sigue sin arroyo
-    L, cad = dibujo(lados)
+    L, cad = dibujo(levantados)
     chk(correr(L, cad, con_arroyo, [""] + esquinas, [None, None])
-        and "Sin arroyo (no se seleccionó una polilínea)" in cad.texto() and len(cad.vivas("POINT", "MALLA_PUNTOS")) > 1000,
+        and "Sin arroyo (no se seleccionó una polilínea)" in cad.texto() and malla(cad) == malla_0,
         "K) Enter en lugar del polígono: hace la malla normal")
+
+
+def relleno():
+    print("\n5. RELLENAR HASTA EL BORDE (AutoCAD simulado)")
+    carpeta = tempfile.mkdtemp(prefix="relleno_")
+    rnd = random.Random(5)
+    plano = lambda x, y: 10.0 + 0.02 * x - 0.03 * y
+    # el fondo de un canal levantado; el polígono es la orilla del canal
+    pts = [(rnd.uniform(10, 90), rnd.uniform(6, 14)) for _ in range(300)]
+    canal = [(0.0, 0.0), (100.0, 0.0), (100.0, 20.0), (0.0, 20.0)]
+
+    def borde(H, x, y, z):
+        """(distancia, Z) del punto más cercano del contorno H; z: Z ahí."""
+        mejor = None
+        for i in range(len(H)):
+            (ax, ay), (bx, by) = H[i], H[(i + 1) % len(H)]
+            dx, dy = bx - ax, by - ay
+            t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+            px, py = ax + t * dx, ay + t * dy
+            d = math.hypot(x - px, y - py)
+            if mejor is None or d < mejor[0]:
+                mejor = (d, z(px, py))
+        return mejor
+
+    def dibujo(puntos, z, cfg=None, pol=canal):
+        L = nuevo_lisp(cfg)
+        cad = CAD(L, carpeta)
+        cad.capa("TOPO")
+        cad.capa("LIMITE")
+        cad.entmake([dot(0, "LWPOLYLINE"), dot(8, "LIMITE"), dot(90, len(pol)), dot(70, 1)] + [[10, x, y] for x, y in pol])
+        for x, y in puntos:
+            cad.punto("TOPO", x, y, z(x, y))
+        return L, cad
+
+    def correr(L, cad, cuadro):
+        cad.cuadro, cad.respuestas, cad.salida = cuadro, ["S", "N"], []
+        cad.selecciones = [lambda d: campo(d, 0) == "LWPOLYLINE", lambda d: campo(d, 8) == "TOPO"]
+        try:
+            L.llamar("c:MALLA-PUNTOS")
+            return True
+        except Exception as e:          # noqa: BLE001
+            print("   ERROR al correr: %r" % e)
+            return False
+
+    def revisar(cad, H, z, talud):
+        """Errores dentro del contorno de los puntos (contra z) y fuera (contra
+        la Z del borde más cercano más el talud por la distancia)."""
+        dentro, fuera = [], []
+        for d in cad.vivas("POINT", "MALLA_PUNTOS"):
+            x, y, zz = campo(d, 10)
+            if dist_contorno(H, x, y) > 1e-6:
+                dentro.append(abs(zz - z(x, y)))
+            else:
+                dist, zb = borde(H, x, y, z)
+                fuera.append(abs(zz - (zb + talud * dist)))
+        return dentro, fuera
+
+    H = casco(pts)
+    nodos = {(float(i), float(j)) for i in range(1, 100) for j in range(1, 20)}     # los de dentro del canal
+    # R) sin la casilla: como antes, sólo el contorno de los puntos
+    L, cad = dibujo(pts, plano)
+    chk(correr(L, cad, {"eb_dx": "1", "eb_dy": "1"}), "R) sin rellenar: corre completo")
+    sin = {(round(x, 3), round(y, 3)): zz for x, y, zz in (campo(d, 10) for d in cad.vivas("POINT", "MALLA_PUNTOS"))}
+    chk("Malla ajustada a la zona de los puntos" in cad.texto() and cad.inicial.get("tgl_relleno") == "0"
+        and all(dist_contorno(H, x, y) > 1e-6 for x, y in sin),
+        "R) sin la casilla: la malla sólo cubre el contorno de los puntos (%d puntos)" % len(sin))
+    # R1) con la casilla: todo el polígono; fuera de la interpolación, la Z del
+    # borde de los puntos más el 50% de la distancia a él
+    L, cad = dibujo(pts, plano)
+    t0 = time.time()
+    chk(correr(L, cad, {"eb_dx": "1", "eb_dy": "1", "tgl_relleno": "1"}),
+        "R1) rellenar hasta el borde: corre completo (%.1f s)" % (time.time() - t0))
+    txt = cad.texto()
+    con = {(round(x, 3), round(y, 3)): zz for x, y, zz in (campo(d, 10) for d in cad.vivas("POINT", "MALLA_PUNTOS"))}
+    dentro, fuera = revisar(cad, H, plano, 0.5)
+    m = re.search(r"Relleno hasta el borde: (\d+) puntos fuera de la interpolación, con talud de 50% \(hasta ([\d.]+) m", txt)
+    chk("Malla ajustada" not in txt and "relleno hasta el borde con talud" in txt
+        and nodos <= set(con) and all(0 <= x <= 100 and 0 <= y <= 20 for x, y in con),
+        "R1) cubre todo el polígono, no sólo el contorno de los puntos (%d puntos de malla)" % len(con))
+    chk(all(con.get(p) == v for p, v in sin.items()),
+        "R1) dentro del contorno de los puntos, la misma malla que sin rellenar")
+    chk(m and int(m.group(1)) == len(fuera) > 1000 and max(fuera) <= 0.0051,
+        "R1) fuera de la interpolación: Z del borde de los puntos más el 50%% de la distancia (%d puntos, error máximo %.4f; "
+        "hasta %s m)" % (len(fuera), max(fuera or [9]), m.group(2) if m else "?"))
+    chk(cad.inicial.get("tgl_relleno") == "0" and correr(L, cad, {"eb_dx": "1", "eb_dy": "1"})
+        and cad.inicial.get("tgl_relleno") == "1", "R1) la siguiente vez el cuadro ya trae marcada la casilla")
+    # R2) MEMO_CONFIG > MALLA_RELLENO_TALUD = 100: sube un metro por metro
+    L, cad = dibujo(pts, plano, cfg={"MALLA_RELLENO_TALUD": "100"})
+    correr(L, cad, {"eb_dx": "1", "eb_dy": "1", "tgl_relleno": "1"})
+    _, fuera = revisar(cad, H, plano, 1.0)
+    chk("talud de 100%" in cad.texto() and len(fuera) > 1000 and max(fuera) <= 0.0051,
+        "R2) MEMO_CONFIG > MALLA_RELLENO_TALUD = 100: 1 m por metro (error máximo %.4f)" % max(fuera or [9]))
+    # R3) dos grupos con lado máximo 15: el hueco entre ellos también se rellena
+    g1 = [(rnd.uniform(5, 25), rnd.uniform(3, 17)) for _ in range(60)]
+    g2 = [(rnd.uniform(75, 95), rnd.uniform(3, 17)) for _ in range(60)]
+    z2 = lambda x, y: 5.0 + 0.01 * x
+    L, cad = dibujo(g1 + g2, z2, cfg={"MALLA_LADO_MAX": "15"})
+    correr(L, cad, {"eb_dx": "1", "eb_dy": "1", "tgl_relleno": "1"})
+    hueco = {(round(x, 3), round(y, 3)): zz for x, y, zz in (campo(d, 10) for d in cad.vivas("POINT", "MALLA_PUNTOS"))
+             if 40 <= x <= 60}
+    H1, H2 = casco(g1), casco(g2)
+    eh = []
+    for (x, y), zz in hueco.items():
+        d1, b1 = borde(H1, x, y, z2)
+        d2, b2 = borde(H2, x, y, z2)
+        eh.append(abs(zz - min((d1, b1 + 0.5 * d1), (d2, b2 + 0.5 * d2))[1]))
+    chk(len(hueco) == len([p for p in con if 40 <= p[0] <= 60]) > 21 * 18 and max(eh) <= 0.0051,
+        "R3) con MALLA_LADO_MAX, el hueco sin triángulos también se rellena desde el borde más cercano (%d puntos, "
+        "error máximo %.4f)" % (len(hueco), max(eh or [9])))
+    # R4) los puntos quedan fuera del área: avisa y no crea nada, aunque rellene
+    L, cad = dibujo([(x + 500, y) for x, y in pts], plano)
+    correr(L, cad, {"eb_dx": "1", "eb_dy": "1", "tgl_relleno": "1"})
+    chk("quedan fuera del área de la malla" in cad.texto() and not cad.vivas("POINT", "MALLA_PUNTOS"),
+        "R4) puntos fuera del área: avisa y no crea malla (no rellena desde lejos)")
 
 
 def main():
@@ -1005,6 +1164,7 @@ def main():
     extremos()
     comando()
     arroyo()
+    relleno()
     print("\nRESULTADO:", "OK" if not FALLAS else "%d prueba(s) fallaron" % len(FALLAS))
     return 1 if FALLAS else 0
 

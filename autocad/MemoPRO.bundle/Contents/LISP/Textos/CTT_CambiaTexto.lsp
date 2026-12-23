@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.8 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.9 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Textos/Cambia Texto ( CTT ).lsp
 ;;; Parches aplicados: renombrar:CTT=CTX, ctx-portapapeles
 
