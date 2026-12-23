@@ -356,6 +356,16 @@ def extremos():
         o = ext and L.llamar("mpa:orillas", L.llamar("mpa:region", ext[0], ancho), L.llamar("mpa:region", ext[1], ancho))
         chk(ext is not None and sorted(ext) == fines and o and len(o[0]) == len(a) and len(o[1]) == len(b),
             "%s: encuentra sus 2 extremos y las orillas" % nombre)
+    # una orilla a la distancia "fuera" de sus puntos (la otra, a "otra" de
+    # los suyos) pasa a la Z de la otra: nada mientras la otra tenga puntos
+    # hasta w más allá, todo a 3w (con los dos lados más allá de sus puntos
+    # por casi lo mismo, cada uno sigue con lo suyo)
+    casos = [((0, 0), 0.0), ((5, 0), 0.0), ((10, 0), 0.5), ((15, 0), 1.0), ((40, 0), 1.0),
+             ((20, 12), 0.3), ((30.5, 29.6), 0.0), ((3, 10), 0.0), ((10, 10), 0.0), ((30, 40), 0.0)]
+    r = [L.llamar("mpa:mezcla", float(a), float(b), 5.0) for (a, b), _ in casos]
+    chk(all(abs(x - e) < 1e-9 for x, (_, e) in zip(r, casos)),
+        "una orilla lejos de sus puntos pasa poco a poco a la Z de la otra (de w a 3w): %s"
+        % ", ".join("%.2f" % x for x in r))
 
 
 def dot(a, b):
@@ -387,6 +397,8 @@ class CAD:
         B[Sym("ENTMAKE")] = self.entmake
         B[Sym("ENTGET")] = lambda e: [dot(-1, e)] + self.ents[e.i][1]
         B[Sym("ENTDEL")] = self.entdel
+        B[Sym("ENTNEXT")] = lambda e=None: (Ename(0 if e is None else e.i + 1)
+                                            if (0 if e is None else e.i + 1) < len(self.ents) else None)
         B[Sym("SSGET")] = self.ssget
         B[Sym("SSLENGTH")] = len
         B[Sym("SSNAME")] = lambda ss, i: ss[i] if i < len(ss) else None
@@ -805,10 +817,12 @@ def arroyo():
     chk('key = "tgl_arroyo"; label = "Seguir un arroyo' in cad.dcl.get("mp_config.dcl", ""),
         "H) el cuadro trae la casilla 'Seguir un arroyo'")
     colores = sorted(set(t[2] for t in cad.trazos))
-    chk(len(cad.trazos) == len(A) + len(B) and colores == [1, 2, 4]
-        and any("Orillas en amarillo y azul" in p for p in cad.preguntas),
-        "H) marca en pantalla las orillas (amarillo y azul) y los extremos (rojo) y pregunta si están bien")
-    real = sum(ancho(estaciones[0] + 0.5 * i) for i in range(2 * (estaciones[-1] - estaciones[0]) + 1)) / (2 * (estaciones[-1] - estaciones[0]) + 1)
+    verdes = [math.dist(t[0][:2], t[1][:2]) for t in cad.trazos if t[2] == 3]
+    chk(len(cad.trazos) == (len(A) - 1) + (len(B) - 1) + 25 and colores == [2, 3, 4] and max(verdes) < 14
+        and any("los cortes (verde) deben cruzar el arroyo" in p for p in cad.preguntas) and "Ojo:" not in txt,
+        "H) marca en pantalla las orillas (amarillo y azul) y 25 cortes (verde) de orilla a orilla (de %.1f a %.1f m) "
+        "y pregunta si están bien" % (min(verdes), max(verdes)))
+    real = sum(ancho(s[-1] * i / 1000) for i in range(1001)) / 1001
     chk(re.search(r"Arroyo: eje de 79\d\.\d\d m", txt) and abs(ancho_medio - real) < 0.15,
         "H) el eje mide lo del arroyo (~792 m) y los cortes van de frente: ancho medio %.2f m (real %.2f)" % (ancho_medio, real))
     chk("Puntos de los lados: %d de un lado y %d del otro (a menos" % (por_lado, por_lado) in txt and proyectados > 500
@@ -817,12 +831,25 @@ def arroyo():
         and "Talud de 50% del último punto de cada lado a la orilla; fondo con 10% hacia el centro" in txt,
         "H) usa los %d puntos de cada lado (no los de más allá de los extremos), de ellos los %d de la orilla, "
         "y proyecta %d (talud 50%%, fondo 10%%)" % (por_lado, len(estaciones), proyectados))
-    # sin puntos de los dos lados a menos de ~5 m (antes de 30 y después de
-    # 750): ahí no se proyecta
-    m = re.search(r"(\d+) cortes sin puntos de los dos lados cerca", txt)
-    chk(m and 12 <= int(m.group(1)) <= 18,
-        "H) en los extremos sin puntos cerca no proyecta (%s cortes de %d)"
-        % (m.group(1) if m else "0", int(round(792 / 3.98)) + 1))
+    # más allá de los puntos de los dos lados (antes de 30 y después de 750,
+    # a más de ~5 m): el cauce sigue con la Z de los últimos
+    m = re.search(r"En (\d+) cortes \(más allá de los puntos levantados\) el cauce sigue con la Z de los últimos", txt)
+    # (antes de 10 el corte es el de 30 y después de 770 el de 750: sin
+    # seguir bajando con el arroyo; el cadenamiento del comando puede ir en
+    # cualquier sentido, así que se revisan los dos extremos)
+    e_fin, n_ini = [], 0
+    for (x, y), z in malla_h.items():
+        sc, o = proyectar(x, y)
+        if dentro_pol(pol, x, y) and (sc < 10 or sc > 770):
+            v = (ancho(sc) / 2 - o) / ancho(sc)
+            ult = 30 if sc < 10 else 750
+            n_ini += sc < 10
+            za, zb = f(ult) + 0.15 + 0.3 - 0.75, f(ult) + 0.15 - 0.3 - 0.75
+            e_fin.append(abs(z - (za + (zb - za) * v - 0.1 * ancho(sc) * min(v, 1 - v))))
+    chk(m and 12 <= int(m.group(1)) <= 20 and "sólo un lado tiene puntos cerca" not in txt
+        and len(e_fin) - n_ini > 10 and n_ini > 3 and max(e_fin) < 0.06,
+        "H) en los extremos, más allá de los puntos, el cauce sigue con la Z de los últimos (%s cortes de %d; "
+        "error máximo %.3f m)" % (m.group(1) if m else "0", int(round(792 / 3.98)) + 1, max(e_fin or [9])))
     e1 = errores(cad)
     chk(len(e1) > 300 and resumen(e1)[1] < 0.06 and resumen(e1)[0] < 0.02,
         "H) dentro del cauce sigue el arroyo, con el fondo 10%% más bajo hacia el centro: error medio %.3f m, "
@@ -875,10 +902,19 @@ def arroyo():
     L, cad = dibujo(lados)
     clic1 = [(A[-1][0] + B[-1][0]) / 2 + 1.0, (A[-1][1] + B[-1][1]) / 2]
     clic2 = [(A[0][0] + B[0][0]) / 2 - 1.0, (A[0][1] + B[0][1]) / 2]
-    chk(correr(L, cad, con_arroyo, [""] + esquinas + ["N", clic1, clic2], [None, es_pol])
+    chk(correr(L, cad, con_arroyo, [""] + esquinas + ["N", clic1, clic2, ""], [None, es_pol])
         and ("Cauce: %d puntos proyectados" % proyectados) in cad.texto()
-        and resumen(errores(cad))[1] < 0.06,
-        "I) con No, se marcan los extremos con dos clics y sale lo mismo")
+        and resumen(errores(cad))[1] < 0.06 and sum("los cortes (verde)" in p for p in cad.preguntas) == 2,
+        "I) con No, se marcan los extremos con dos clics, se vuelven a mostrar los cortes y sale lo mismo")
+
+    # I2) los clics, en las orillas en lugar de los extremos: los cortes salen
+    # a lo largo del arroyo; avisa, y con No se vuelven a marcar
+    L, cad = dibujo(lados)
+    mal1, mal2 = list(A[len(A) // 2]), list(B[len(B) // 2])
+    chk(correr(L, cad, con_arroyo, [""] + esquinas + ["N", mal1, mal2, "N", clic1, clic2, ""], [None, es_pol])
+        and "Ojo: los cortes miden" in cad.texto() and "parece que los extremos no son los correctos" in cad.texto()
+        and ("Cauce: %d puntos proyectados" % proyectados) in cad.texto(),
+        "I2) clics en las orillas en vez de los extremos: avisa que los cortes no cruzan el arroyo y se vuelven a marcar")
 
     # J) sin puntos de un lado: avisa y no crea malla
     L, cad = dibujo(lados, con=("A",))
@@ -894,10 +930,72 @@ def arroyo():
         and "no hay puntos con elevación de un lado del arroyo" in cad.texto(),
         "J2) MEMO_CONFIG > MALLA_ARROYO_DIST = 1: sólo busca a 1 m de las orillas")
 
+    # L) como en el dibujo del usuario: de un lado sólo hay puntos hasta la
+    # mitad del arroyo y más allá el terreno de ese lado (un cerro) queda
+    # lejos de la orilla. Antes ese tramo quedaba a la red normal, que subía
+    # hacia el cerro; ahora la orilla sin puntos toma la Z de la otra.
+    cerro = []
+    for sc in range(30, int(s[-1]), 20):
+        cx, cy, tx, ty = en_eje(sc)
+        cerro += [("A", cx - ty * (ancho(sc) / 2 + d), cy + tx * (ancho(sc) / 2 + d), f(sc) + 0.8 * d) for d in (45.0, 60.0)]
+    medio = [p for p in lados if p[0] == "B" or proyectar(p[1], p[2])[0] <= 400]
+    L, cad = dibujo(medio, extra=cerro)
+    correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
+    txt = cad.texto()
+    eL, alto, sube = [], [], []
+    for d in cad.vivas("POINT", "MALLA_PUNTOS"):
+        x, y, z = campo(d, 10)
+        sc, o = proyectar(x, y)
+        v = (ancho(sc) / 2 - o) / ancho(sc)
+        orilla_b = f(sc) + 0.1 * 1.5 - 0.3 - 0.5 * 1.5      # la orilla B (último punto a 1.5 m, talud 50%)
+        if dentro_pol(pol, x, y):
+            if 470 <= sc <= 720:
+                eL.append(abs(z - (orilla_b - 0.1 * ancho(sc) * min(v, 1 - v))))
+            if 420 <= sc < 470:
+                alto.append(z - orilla_b)
+        elif 470 <= sc <= 720 and o > 0 and 0.05 < o - ancho(sc) / 2 < 1.4:
+            # por fuera, del lado sin puntos: de la orilla sube hacia el cerro
+            # (no hay un "último punto" con su talud)
+            sube.append((z - orilla_b) / (o - ancho(sc) / 2))
+    m = re.search(r"En (\d+) cortes sólo un lado tiene puntos cerca: ahí la orilla sin puntos toma la Z de la otra", txt)
+    chk(m and int(m.group(1)) > 60 and len(eL) > 100 and resumen(eL)[1] < 0.06 and resumen(eL)[0] < 0.02
+        and alto and max(alto) < 0.02,
+        "L) un lado sin puntos desde media arroyo (y un cerro lejos de ese lado): la orilla sin puntos toma la Z de "
+        "la otra y no sube hacia el cerro: error medio %.3f m, máximo %.3f m (%s cortes)"
+        % (resumen(eL) + (m.group(1) if m else "0",)))
+    chk(len(sube) > 20 and max(sube) < 1.2,
+        "L) por fuera, del lado sin puntos, la malla sube de la orilla hacia el cerro sin un talud inventado "
+        "(hasta %.2f m por metro, %d puntos)" % (max(sube or [9]), len(sube)))
+    correr(L, cad, sin_arroyo, [""] + esquinas, [None])
+    eL0 = []
+    for d in cad.vivas("POINT", "MALLA_PUNTOS"):
+        x, y, z = campo(d, 10)
+        if dentro_pol(pol, x, y) and 470 <= proyectar(x, y)[0] <= 720:
+            sc, o = proyectar(x, y)
+            v = (ancho(sc) / 2 - o) / ancho(sc)
+            eL0.append(abs(z - (f(sc) + 0.1 * 1.5 - 0.3 - 0.75 - 0.1 * ancho(sc) * min(v, 1 - v))))
+    chk(resumen(eL0)[1] > 2.0, "L) con la red normal ese tramo sí sube hacia el cerro (hasta %.1f m)" % resumen(eL0)[1])
+
+    # M) el polígono es una POLYLINE 3D (de 3DPOLY) con un vértice de control
+    # de curva (no cuenta): sale igual que con la LWPOLYLINE
+    L, cad = dibujo(lados)
+    for e in cad.ents:
+        if campo(e[1], 0) == "LWPOLYLINE":
+            e[2] = False
+    cad.entmake([dot(0, "POLYLINE"), dot(8, "ARROYO"), dot(66, 1), dot(70, 9), [10, 0.0, 0.0, 0.0]])
+    for k, (x, y) in enumerate(pol):
+        cad.entmake([dot(0, "VERTEX"), dot(8, "ARROYO"), [10, float(x), float(y), 3.0], dot(70, 32)])
+        if k == 40:
+            cad.entmake([dot(0, "VERTEX"), dot(8, "ARROYO"), [10, 5000.0, 5000.0, 3.0], dot(70, 16)])
+    cad.entmake([dot(0, "SEQEND"), dot(8, "ARROYO")])
+    chk(correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, lambda d: campo(d, 0) == "POLYLINE"])
+        and ("Cauce: %d puntos proyectados" % proyectados) in cad.texto() and malla(cad) == malla_h,
+        "M) polígono del arroyo como POLYLINE 3D: la misma malla que con LWPOLYLINE")
+
     # K) Enter en vez del polígono: sigue sin arroyo
     L, cad = dibujo(lados)
     chk(correr(L, cad, con_arroyo, [""] + esquinas, [None, None])
-        and "Sin arroyo." in cad.texto() and len(cad.vivas("POINT", "MALLA_PUNTOS")) > 1000,
+        and "Sin arroyo (no se seleccionó una polilínea)" in cad.texto() and len(cad.vivas("POINT", "MALLA_PUNTOS")) > 1000,
         "K) Enter en lugar del polígono: hace la malla normal")
 
 

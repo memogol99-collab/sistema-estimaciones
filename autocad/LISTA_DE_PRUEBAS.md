@@ -1,4 +1,4 @@
-# Lista de pruebas - MemoPRO 3.2.7
+# Lista de pruebas - MemoPRO 3.2.8
 
 > Archivo generado por `herramientas/construir_bundle.py`, a partir de `catalogo.py`.
 > Imprime esta lista o cópiala a Excel y marca cada prueba.
@@ -6,25 +6,28 @@
 ## 0. Prueba automática (2 minutos, en cada programa)
 
 1. Abre un **dibujo nuevo** (con plantilla vacía) en AutoCAD o en ZWCAD.
-2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.7 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
+2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.8 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.7: malla siguiendo un arroyo (probar primero)
+## 1. Lo nuevo en 3.2.7 y 3.2.8: malla siguiendo un arroyo (probar primero)
 
 Para un arroyo que no se pudo levantar: dibuja una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orillas) y usa la casilla *Seguir un arroyo* de `MLL`.
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
-| A1 | `MLL` → *Puntos con elevacion* + *Seguir un arroyo* → polígono o esquinas → Enter (todos los puntos) → selecciona el polígono del arroyo | Marca las orillas en amarillo y azul y los extremos en rojo y pregunta *¿Están bien?* | |
+| A1 | `MLL` → *Puntos con elevacion* + *Seguir un arroyo* → polígono o esquinas → Enter (todos los puntos) → selecciona el polígono del arroyo | Marca las orillas en amarillo y azul y 25 cortes en verde que cruzan el arroyo de una orilla a la otra, y pregunta *¿Están bien?* | |
 | A2 | Enter (Sí) | Dice *Arroyo: eje de ... m*, *Puntos de los lados: ...*, *Cauce: ... puntos proyectados* y *Talud de 50% ... fondo con 10% hacia el centro* | |
 | A3 | Revisa la malla dentro del cauce | Sigue las curvas del arroyo: baja a lo largo con la pendiente entre los puntos levantados, aunque estén lejos | |
 | A4 | Revisa un corte de lado a lado | Del último punto levantado de cada lado baja al 50% hasta la orilla del polígono, y de cada orilla baja al 10% hacia el centro | |
-| A5 | Responde *No* a *¿Están bien?* y haz clic junto a cada extremo del arroyo | Sale lo mismo que con los extremos que encontró solo | |
+| A5 | Responde *No* a *¿Están bien?* y haz clic junto a cada extremo del arroyo | Vuelve a mostrar los cortes y a preguntar; con Enter sale lo mismo que con los extremos que encontró solo | |
+| A5b | Igual, pero haz los clics en las dos orillas (no en los extremos) | Avisa *Ojo: los cortes miden ... parece que los extremos no son los correctos*; con *No* se vuelven a marcar | |
 | A6 | `MEMO_CONFIG`: *talud* = 0 y *fondo* = 0 → `MLL` | De orilla a orilla el cauce queda en línea recta (sin canal) | |
 | A7 | Un arroyo sin puntos de un lado | Avisa *no hay puntos con elevación de un lado del arroyo* y no crea la malla | |
-| A8 | Enter en lugar de seleccionar el polígono del arroyo | Dice *Sin arroyo.* y hace la malla normal | |
-| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.7* | |
+| A7b | Un arroyo con puntos de un lado sólo en una parte (más allá, ese lado sube lejos, por ejemplo un cerro) | Dice *En N cortes sólo un lado tiene puntos cerca*; en ese tramo el cauce queda al nivel de la otra orilla, con el 10% hacia el centro, sin subir hacia el cerro | |
+| A7c | El polígono del arroyo es una polilínea 3D (`3DPOLY`) | Lo acepta y sale igual que con una polilínea normal | |
+| A8 | Enter en lugar de seleccionar el polígono del arroyo | Dice *Sin arroyo (no se seleccionó una polilínea)* y hace la malla normal | |
+| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.8* | |
 
 ## 1b. Versión 3.2.5 y 3.2.6: malla de puntos desde PUNTOS
 
@@ -56,7 +59,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
 | Z1c | Con una copia vieja en `%APPDATA%\Autodesk\ApplicationPlugins\MEMO_SISTEMA.bundle` (o `MemoPRO.bundle`): `INSTALAR.bat` | La borra antes de pedir permiso de administrador. Al abrir AutoCAD ya no sale *MEMO SISTEMA 2.5.2 listo* ni *se reemplazó la versión...* | |
 | Z1d | Con una carpeta vieja que tenga `MEMO_Cargador.lsp` dentro de `C:\Program Files\Autodesk\AutoCAD 20xx\Support`: `INSTALAR.bat` | Al final dice *ATENCION: hay copias viejas ... dentro de AutoCAD* con esa carpeta (o el `.bundle` completo) y **no** la borra | |
-| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.7 listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
+| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.8 listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
 | Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de MemoPRO instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\MemoPRO` (misma versión) no sale ese aviso | |
 | Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú MemoPRO queda en la barra de menús | |
 | Z2c | AutoCAD: ficha *MemoPRO* | Paneles en el orden del menú Memo original (Textos, Secciones, Hatch, Estimaciones, Bacheo, Vistas / Layout, Nube de Puntos, Topografía, Batimetría, Bloques, MEMO), cada uno con los comandos que tenía ese grupo | |

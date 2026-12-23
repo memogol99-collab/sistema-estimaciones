@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.7 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.8 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp
 ;;; Parches aplicados: quitar-mp, malla-entrecurvas, malla-puntos-tin
 
@@ -530,6 +530,11 @@
 ;;;  proyectan puntos en el talud y dentro del cauce, que se suman a los
 ;;;  levantados para la red normal de la malla.
 ;;;
+;;;  Todo el polígono sigue el arroyo: donde un lado ya no tiene puntos
+;;;  cerca (antes del primero o después del último de ese lado), su orilla
+;;;  pasa poco a poco a la Z de la otra; más allá de los puntos de los dos
+;;;  lados, el cauce sigue con la Z de los últimos.
+;;;
 ;;;  MEMO_CONFIG:
 ;;;   MALLA_ARROYO_DIST   distancia máxima de los puntos a las orillas para
 ;;;                       usarlos; 0 = automática (30 m o 3 anchos del cauce)
@@ -549,15 +554,25 @@
   (if (> l 1e-12) (list (/ dx l) (/ dy l)) (list 0.0 0.0)))
 (defun mpa:dot (a b) (+ (* (car a) (car b)) (* (cadr a) (cadr b))))
 
-;; Vértices (x y) de una LWPOLYLINE, sin repetidos seguidos ni el de cierre
-(defun mpa:vertices (ent / r p)
-  (foreach it (entget ent)
-    (if (= (car it) 10)
-      (progn
-        (setq p (list (float (cadr it)) (float (caddr it))))
-        (if (or (null r) (> (distance p (car r)) 1e-6)) (setq r (cons p r))))))
+;; Vértices (x y) de una LWPOLYLINE o POLYLINE (2D o 3D; de ésta, sin los
+;; vértices de control de una curva), sin repetidos seguidos ni el de cierre
+(defun mpa:vertices (ent / d r e)
+  (setq d (entget ent))
+  (if (= (cdr (assoc 0 d)) "POLYLINE")
+    (progn
+      (setq e (entnext ent))
+      (while (and e (= (cdr (assoc 0 (setq d (entget e)))) "VERTEX"))
+        (if (= (logand 16 (cond ((cdr (assoc 70 d))) (0))) 0)
+          (setq r (mpa:otro-vertice (cdr (assoc 10 d)) r)))
+        (setq e (entnext e))))
+    (foreach it d
+      (if (= (car it) 10) (setq r (mpa:otro-vertice (cdr it) r)))))
   (if (and r (cdr r) (< (distance (car r) (last r)) 1e-6)) (setq r (cdr r)))
   (reverse r))
+
+(defun mpa:otro-vertice (xy r / p)
+  (setq p (list (float (car xy)) (float (cadr xy))))
+  (if (or (null r) (> (distance p (car r)) 1e-6)) (cons p r) r))
 
 ;; Área del polígono (sin signo)
 (defun mpa:area (pts / a p)
@@ -681,37 +696,6 @@
     (if (< d mejor) (setq mejor d r i))
     (setq i (1+ i)))
   r)
-
-;; Marca en pantalla las orillas (amarillo y azul) y los extremos (rojo)
-(defun mpa:dibujar (orillas / o1 o2)
-  (setq o1 (car orillas) o2 (cadr orillas))
-  (mapcar '(lambda (a b) (grdraw a b 2)) o1 (cdr o1))
-  (mapcar '(lambda (a b) (grdraw a b 4)) o2 (cdr o2))
-  (grdraw (car o1) (car o2) 1)
-  (grdraw (last o1) (last o2) 1))
-
-;; Orillas del polígono cargado: las busca solo y pide confirmarlas; si no
-;; están bien, se marcan los extremos con dos clics. Devuelve (o1 o2) o nil.
-(defun mpa:buscar-orillas (ancho / ext orillas resp p1 p2)
-  (if (setq ext (mpa:extremos (* 2.5 ancho)))
-    (setq orillas (mpa:orillas (mpa:region (car ext) ancho) (mpa:region (cadr ext) ancho))))
-  (if orillas
-    (progn
-      (mpa:dibujar orillas)
-      (setq resp (getstring "\nOrillas en amarillo y azul, extremos en rojo. ¿Están bien? [Si/No] <Si>: "))
-      (redraw)
-      (if (and resp (wcmatch (strcase resp) "N*")) (setq orillas nil)))
-    (princ "\nNo se encontraron solos los extremos del polígono del arroyo."))
-  (if (null orillas)
-    (progn
-      (setq p1 (getpoint "\nHaga clic junto a un extremo del arroyo: ")
-            p2 (if p1 (getpoint "\nHaga clic junto al otro extremo: ")))
-      (if (and p1 p2)
-        (progn
-          (setq orillas (mpa:orillas (mpa:region (mpa:arista-cercana p1) 0.0)
-                                     (mpa:region (mpa:arista-cercana p2) 0.0)))
-          (if (null orillas) (princ "\nERROR: los dos clics marcan el mismo extremo."))))))
-  orillas)
 
 ;;; --- polilíneas en arreglos ---------------------------------------------
 ;; (n xs ys cs nb bx0 by0 bx1 by1): n vértices, cs = largo acumulado y, en
@@ -869,6 +853,68 @@
            (if (<= (mpt:gh ss m) s) (setq lo m) (setq hi m)))
          (* (nth 2 orilla) (+ lo (/ (- s (mpt:gh ss lo)) (- (mpt:gh ss hi) (mpt:gh ss lo))))))))
 
+;; Las dos orillas unidas con cortes cada ancho/4 (a lo más 4000):
+;; (lin1 lin2 orilla1 orilla2 largo-del-eje largo-medio-de-los-cortes)
+(defun mpa:cortes (orillas ancho / lin1 lin2 l1 l2 paso m1 m2 c or1 or2 ls i suma)
+  (setq lin1 (mpa:linea (car orillas)) lin2 (mpa:linea (cadr orillas))
+        l1 (mpa:largo-linea lin1) l2 (mpa:largo-linea lin2)
+        paso (max (/ ancho 4.0) (/ (max l1 l2) 4000.0))
+        m1 (mpa:muestras lin1 (max 1 (fix (+ 0.5 (/ l1 paso)))))
+        m2 (mpa:muestras lin2 (max 1 (fix (+ 0.5 (/ l2 paso)))))
+        c (mpa:costuras m1 m2)
+        or1 (list lin1 (car m1) (cadddr m1) (car c))
+        or2 (list lin2 (car m2) (cadddr m2) (cadr c))
+        ls (caddr c) i 0 suma 0.0)
+  (while (<= i 50)
+    (setq suma (+ suma (distance (mpa:corte-a lin1 or1 (* ls (/ i 50.0))) (mpa:corte-a lin2 or2 (* ls (/ i 50.0)))))
+          i (1+ i)))
+  (list lin1 lin2 or1 or2 ls (/ suma 51.0)))
+
+;; Punto de la orilla en el cadenamiento s del eje
+(defun mpa:corte-a (lin orilla s) (mpa:punto-en lin (mpa:t-de-s s orilla)))
+
+;; Marca en pantalla las orillas (amarillo y azul) y 25 cortes (verde)
+(defun mpa:dibujar (orillas g / o1 o2 i s)
+  (setq o1 (car orillas) o2 (cadr orillas) i 0)
+  (mapcar '(lambda (a b) (grdraw a b 2)) o1 (cdr o1))
+  (mapcar '(lambda (a b) (grdraw a b 4)) o2 (cdr o2))
+  (while (<= i 24)
+    (setq s (* (nth 4 g) (/ i 24.0)))
+    (grdraw (mpa:corte-a (car g) (nth 2 g) s) (mpa:corte-a (cadr g) (nth 3 g) s) 3)
+    (setq i (1+ i))))
+
+;; Orillas y cortes del polígono cargado: los extremos los busca solo y
+;; pide confirmar los cortes en pantalla; si no están bien, se marcan los
+;; extremos con dos clics (y se vuelve a preguntar). Devuelve lo de
+;; mpa:cortes, o nil (Enter en lugar de un clic).
+(defun mpa:geometria (ancho / ext orillas g resp p1 p2 fin)
+  (if (setq ext (mpa:extremos (* 2.5 ancho)))
+    (setq orillas (mpa:orillas (mpa:region (car ext) ancho) (mpa:region (cadr ext) ancho))))
+  (if orillas
+    (setq g (mpa:cortes orillas ancho))
+    (princ "\nNo se encontraron solos los extremos del polígono del arroyo."))
+  (while (not fin)
+    (if g
+      (progn
+        (mpa:dibujar orillas g)
+        (if (> (nth 5 g) (* 3.0 ancho))
+          (princ (strcat "\nOjo: los cortes miden " (rtos (nth 5 g) 2 1) " m en promedio y el arroyo unos "
+                         (rtos ancho 2 1) " m de ancho; parece que los extremos no son los correctos.")))
+        (setq resp (getstring "\nOrillas en amarillo y azul; los cortes (verde) deben cruzar el arroyo de una orilla a la otra. ¿Están bien? [Si/No] <Si>: "))
+        (redraw)
+        (if (and resp (wcmatch (strcase resp) "N*")) (setq g nil) (setq fin T))))
+    (if (not fin)
+      (progn
+        (setq p1 (getpoint "\nHaga clic junto a un extremo del arroyo (donde empieza o donde termina, no en una orilla), o Enter para cancelar: ")
+              p2 (if p1 (getpoint "\nHaga clic junto al otro extremo: ")))
+        (cond
+          ((not (and p1 p2)) (princ "\nSin los extremos no se puede seguir el arroyo.") (setq fin T))
+          ((setq orillas (mpa:orillas (mpa:region (mpa:arista-cercana p1) 0.0)
+                                      (mpa:region (mpa:arista-cercana p2) 0.0)))
+           (setq g (mpa:cortes orillas ancho)))
+          (T (princ "\nLos dos clics marcan el mismo extremo."))))))
+  g)
+
 ;;; --- Z de las orillas ---------------------------------------------------
 ;; De los puntos (s d z) de un lado (s = cadenamiento, d = distancia a la
 ;; orilla), deja los más cercanos a la orilla: un punto más cercano tapa a
@@ -914,16 +960,16 @@
         (mpt:sh za i (caddr p)))
       (list n sa da za))))
 
-;; (d z) de la orilla en el cadenamiento s: entre dos puntos, en línea
-;; recta; hasta lim antes del primero o después del último, los de ese
-;; punto; más lejos, nil
-(defun mpa:en-perfil (pf s lim / n ss ds zs lo hi m f)
+;; (d z fuera) de la orilla en el cadenamiento s: entre dos puntos, en
+;; línea recta (fuera = 0); antes del primero o después del último, los de
+;; ese punto y fuera = lo que s queda lejos de él
+(defun mpa:en-perfil (pf s / n ss ds zs lo hi m f)
   (setq n (car pf) ss (nth 1 pf) ds (nth 2 pf) zs (nth 3 pf))
   (cond
     ((<= s (mpt:gh ss 0))
-     (if (<= (- (mpt:gh ss 0) s) lim) (list (mpt:gh ds 0) (mpt:gh zs 0))))
+     (list (mpt:gh ds 0) (mpt:gh zs 0) (- (mpt:gh ss 0) s)))
     ((>= s (mpt:gh ss (1- n)))
-     (if (<= (- s (mpt:gh ss (1- n))) lim) (list (mpt:gh ds (1- n)) (mpt:gh zs (1- n)))))
+     (list (mpt:gh ds (1- n)) (mpt:gh zs (1- n)) (- s (mpt:gh ss (1- n)))))
     (T
      (setq lo 0 hi (1- n))
      (while (> (- hi lo) 1)
@@ -931,7 +977,14 @@
        (if (<= (mpt:gh ss m) s) (setq lo m) (setq hi m)))
      (setq f (/ (- s (mpt:gh ss lo)) (- (mpt:gh ss hi) (mpt:gh ss lo))))
      (list (+ (mpt:gh ds lo) (* f (- (mpt:gh ds hi) (mpt:gh ds lo))))
-           (+ (mpt:gh zs lo) (* f (- (mpt:gh zs hi) (mpt:gh zs lo))))))))
+           (+ (mpt:gh zs lo) (* f (- (mpt:gh zs hi) (mpt:gh zs lo))))
+           0.0))))
+
+;; Cuánto pasa la Z de una orilla a la de la otra (0 a 1): fuera y otra,
+;; lo que cada una queda más allá de sus puntos. Nada mientras la otra tenga
+;; puntos hasta w más allá que ella; todo a 3w
+(defun mpa:mezcla (fuera otra w)
+  (max 0.0 (min 1.0 (/ (- fuera otra w) (* 2.0 w)))))
 
 ;; Pendiente de MEMO_CONFIG (en %, como fracción); sin valor, la de omisión
 (defun mpa:pendiente (clave omision / v)
@@ -941,11 +994,14 @@
 ;;; --- un arroyo -------------------------------------------------------------
 ;; Puntos proyectados en el cauce del polígono ent: lista de (capa x y z), o
 ;; el símbolo ERROR (ya avisó). datos: (capa x y z) de los puntos levantados.
-(defun mpa:arroyo (ent datos capa-malla cero dx dy / pts ancho orillas lin1 lin2 l1 l2 paso
-                   m1 m2 c or1 or2 ls ds jj kk margen talud fondo pol nb x0 y0 x1 y1 b lado1 lado2
-                   dentro x y z c1 c2 v w pf1 pf2 marcas r k s a e e1 e2 z1 z2 ux uy j falta suma cortes)
+(defun mpa:arroyo (ent datos capa-malla cero dx dy / pts ancho g lin1 lin2 or1 or2 ls ds jj kk
+                   margen talud fondo pol nb x0 y0 x1 y1 b lado1 lado2 dentro x y z c1 c2 v w pf1 pf2
+                   marcas r k s a e e1 e2 z1 z2 f1 f2 ux uy j unlado lejos suma cortes)
   (setq pts (mpa:vertices ent))
   (cond
+    ((and (= (cdr (assoc 0 (entget ent))) "POLYLINE") (/= (logand 80 (cond ((cdr (assoc 70 (entget ent)))) (0))) 0))
+     (princ "\nERROR: el polígono del arroyo debe ser una polilínea, no una malla.")
+     'ERROR)
     ((< (length pts) 4)
      (princ "\nERROR: el polígono del arroyo necesita al menos 4 vértices.")
      'ERROR)
@@ -954,19 +1010,10 @@
             (< ancho 1e-6))
      (princ "\nERROR: el polígono del arroyo no tiene área.")
      'ERROR)
-    ((null (setq orillas (mpa:buscar-orillas ancho)))
+    ((null (setq g (mpa:geometria ancho)))
      'ERROR)
     (T
-     ;; las dos orillas, unidas con cortes cada ancho/4 (a lo más 4000)
-     (setq lin1 (mpa:linea (car orillas)) lin2 (mpa:linea (cadr orillas))
-           l1 (mpa:largo-linea lin1) l2 (mpa:largo-linea lin2)
-           paso (max (/ ancho 4.0) (/ (max l1 l2) 4000.0))
-           m1 (mpa:muestras lin1 (max 1 (fix (+ 0.5 (/ l1 paso)))))
-           m2 (mpa:muestras lin2 (max 1 (fix (+ 0.5 (/ l2 paso)))))
-           c (mpa:costuras m1 m2)
-           or1 (list lin1 (car m1) (cadddr m1) (car c))
-           or2 (list lin2 (car m2) (cadddr m2) (cadr c))
-           ls (caddr c) m1 nil m2 nil c nil
+     (setq lin1 (car g) lin2 (cadr g) or1 (nth 2 g) or2 (nth 3 g) ls (nth 4 g)
            ;; puntos proyectados: un corte cada ds, con jj + 1 puntos de
            ;; orilla a orilla (jj par: uno queda en el centro)
            ds (max 0.5 dx dy (/ ancho 4.0))
@@ -982,8 +1029,8 @@
      (while (< b nb)
        (setq x0 (min x0 (mpt:gh (nth 5 pol) b)) y0 (min y0 (mpt:gh (nth 6 pol) b))
              x1 (max x1 (mpt:gh (nth 7 pol) b)) y1 (max y1 (mpt:gh (nth 8 pol) b)) b (1+ b)))
-     (princ (strcat "\nArroyo: eje de " (rtos ls 2 2) " m entre orillas de " (rtos l1 2 2)
-                    " y " (rtos l2 2 2) " m."))
+     (princ (strcat "\nArroyo: eje de " (rtos ls 2 2) " m entre orillas de " (rtos (mpa:largo-linea lin1) 2 2)
+                    " y " (rtos (mpa:largo-linea lin2) 2 2) " m."))
      ;; puntos levantados: de cada lado, (s d z); dentro del cauce, (s v)
      (setq lado1 nil lado2 nil dentro nil c1 nil c2 nil)
      (foreach d datos
@@ -1031,24 +1078,31 @@
         ;; corte k, de la orilla 1 (a, v = 0) a la 2 (b, v = 1): el último
         ;; punto de cada lado (a la distancia d de su orilla, con su Z), el
         ;; talud hasta la orilla y el fondo de una orilla a la otra, más
-        ;; bajo hacia el centro
-        (setq r nil k 0 falta 0 suma 0.0 cortes 0)
+        ;; bajo hacia el centro. Una orilla lejos de los puntos de su lado
+        ;; pasa a la Z de la otra.
+        (setq r nil k 0 unlado 0 lejos 0 suma 0.0 cortes 0)
         (while (<= k kk)
           (setq s (* ls (/ (float k) kk))
-                a (mpa:punto-en lin1 (mpa:t-de-s s or1))
-                b (mpa:punto-en lin2 (mpa:t-de-s s or2))
+                a (mpa:corte-a lin1 or1 s)
+                b (mpa:corte-a lin2 or2 s)
                 e (distance a b)
-                e1 (mpa:en-perfil pf1 s w) e2 (mpa:en-perfil pf2 s w))
-          (if (and e1 e2 (> e 1e-6))
+                e1 (mpa:en-perfil pf1 s) e2 (mpa:en-perfil pf2 s))
+          (if (> e 1e-6)
             (progn
               (setq z1 (- (cadr e1) (* talud (car e1)))          ; Z de cada orilla
                     z2 (- (cadr e2) (* talud (car e2)))
+                    f1 (mpa:mezcla (caddr e1) (caddr e2) w)
+                    f2 (mpa:mezcla (caddr e2) (caddr e1) w)
+                    z1 (+ z1 (* f1 (- z2 z1)))                  ; (sólo una de las dos cambia)
+                    z2 (+ z2 (* f2 (- z1 z2)))
                     ux (/ (- (car b) (car a)) e) uy (/ (- (cadr b) (cadr a)) e)
                     j 0 suma (+ suma e) cortes (1+ cortes))
-              ;; arriba del talud, por fuera del polígono
-              (if (> (car e1) 0.1)
+              (cond ((and (> (caddr e1) w) (> (caddr e2) w)) (setq lejos (1+ lejos)))
+                    ((or (> (caddr e1) w) (> (caddr e2) w)) (setq unlado (1+ unlado))))
+              ;; arriba del talud, por fuera del polígono (si el punto está cerca)
+              (if (and (> (car e1) 0.1) (<= (caddr e1) w))
                 (setq r (cons (list "MEMO_ARROYO" (- (car a) (* ux (car e1))) (- (cadr a) (* uy (car e1))) (cadr e1)) r)))
-              (if (> (car e2) 0.1)
+              (if (and (> (car e2) 0.1) (<= (caddr e2) w))
                 (setq r (cons (list "MEMO_ARROYO" (+ (car b) (* ux (car e2))) (+ (cadr b) (* uy (car e2))) (cadr e2)) r)))
               (while (<= j jj)
                 (if (= (mpt:gh marcas (+ (* (1+ jj) k) j)) 0)
@@ -1058,25 +1112,26 @@
                                       (+ (cadr a) (* v (- (cadr b) (cadr a))))
                                       (- (+ z1 (* v (- z2 z1))) (* fondo e (min v (- 1.0 v)))))
                                 r)))
-                (setq j (1+ j))))
-            (setq falta (1+ falta)))
+                (setq j (1+ j)))))
           (setq k (1+ k)))
         (princ (strcat "\n  Cauce: " (itoa (length r)) " puntos proyectados siguiendo el arroyo (cortes cada "
                        (rtos (/ ls kk) 2 2) " m, " (itoa (1+ jj)) " por corte"
                        (if (> cortes 0) (strcat "; ancho medio " (rtos (/ suma cortes) 2 2) " m") "") ")."))
         (princ (strcat "\n  Talud de " (rtos (* 100.0 talud) 2 0) "% del último punto de cada lado a la orilla; fondo con "
                        (rtos (* 100.0 fondo) 2 0) "% hacia el centro (MEMO_CONFIG > MALLA_ARROYO_TALUD y MALLA_ARROYO_FONDO)."))
-        (if (> falta 0)
-          (princ (strcat "\n  " (itoa falta) " cortes sin puntos de los dos lados cerca: ahí la malla usa la red normal.")))
+        (if (> unlado 0)
+          (princ (strcat "\n  En " (itoa unlado) " cortes sólo un lado tiene puntos cerca: ahí la orilla sin puntos toma la Z de la otra.")))
+        (if (> lejos 0)
+          (princ (strcat "\n  En " (itoa lejos) " cortes (más allá de los puntos levantados) el cauce sigue con la Z de los últimos.")))
         r)))))
 
 ;; Pide el o los polígonos de arroyo y devuelve (T . puntos proyectados), o
 ;; nil si hubo un error (ya avisó). Enter: sin arroyo.
 (defun mpa:arroyos (datos capa-malla cero dx dy / ss i r res)
   (princ "\nSeleccione el polígono del arroyo (polilínea cerrada a lo largo del cauce), o Enter para seguir sin arroyo:")
-  (setq ss (ssget '((0 . "LWPOLYLINE"))) i 0 res (list T))
+  (setq ss (ssget '((0 . "LWPOLYLINE,POLYLINE"))) i 0 res (list T))
   (if (null ss)
-    (princ "\n  Sin arroyo.")
+    (princ "\n  Sin arroyo (no se seleccionó una polilínea): la malla se hace con la red normal.")
     (while (and res (< i (sslength ss)))
       (setq r (mpa:arroyo (ssname ss i) datos capa-malla cero dx dy))
       (if (= r 'ERROR) (setq res nil) (setq res (append res r)))
@@ -2393,7 +2448,7 @@
 
   (princ "\n")
   (princ "============================================================\n")
-  (princ "      MALLA DE PUNTOS v4.7 + MemoPRO 3.2.7 (puntos o curvas)\n")
+  (princ "      MALLA DE PUNTOS v4.7 + MemoPRO 3.2.8 (puntos o curvas)\n")
   (princ "============================================================\n")
   (princ (strcat "\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))
   (princ (strcat "\n  Interpolar desde: "

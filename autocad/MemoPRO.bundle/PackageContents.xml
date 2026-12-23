@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MemoPRO 3.2.7 - Autoloader de AutoCAD 2018 o posterior (R22.0 en adelante).
+<!-- MemoPRO 3.2.8 - Autoloader de AutoCAD 2018 o posterior (R22.0 en adelante).
      En ZWCAD no se usa este archivo: vea LEEME.txt (MemoPRO_Instalar.lsp).
      Copie la carpeta MemoPRO.bundle a:
        %ProgramFiles%\Autodesk\ApplicationPlugins   (recomendado, ubicación de confianza)
        o %APPDATA%\Autodesk\ApplicationPlugins       (sin permisos de administrador)
      y reinicie AutoCAD. No hace falta APPLOAD, CUILOAD ni Startup Suite. -->
 <ApplicationPackage SchemaVersion="1.0" AutodeskProduct="AutoCAD" ProductType="Application"
-    Name="MemoPRO" AppVersion="3.2.7" Author="MEMO"
+    Name="MemoPRO" AppVersion="3.2.8" Author="MEMO"
     Description="Rutinas LISP para estimaciones, secciones, topografía y batimetría con menú de fichas."
     AppNameSpace="memo.sistema" HelpFile="./Contents/LEEME.txt"
-    ProductCode="{9D4F4BC0-FD4C-5D83-A299-3572544C4AC4}" UpgradeCode="{1108B24C-377B-5478-ACEA-A4874BA12CC7}">
+    ProductCode="{FFBE3345-AAAA-50BA-8456-732CA76E0131}" UpgradeCode="{1108B24C-377B-5478-ACEA-A4874BA12CC7}">
   <CompanyDetails Name="MEMO" />
   <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R22.0"
       SupportPath="./Contents;./Contents/Iconos;./Contents/Plantillas" />
   <Components Description="MemoPRO">
     <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R22.0" />
-    <ComponentEntry AppName="MEMO_Menu" Version="3.2.7" ModuleName="./Contents/MemoPRO.cuix"
+    <ComponentEntry AppName="MEMO_Menu" Version="3.2.8" ModuleName="./Contents/MemoPRO.cuix"
         AppDescription="Menú MEMO con fichas e iconos" LoadOnAutoCADStartup="True" />
-    <ComponentEntry AppName="MEMO_Cargador" Version="3.2.7" ModuleName="./Contents/MEMO_Cargador.lsp"
+    <ComponentEntry AppName="MEMO_Cargador" Version="3.2.8" ModuleName="./Contents/MEMO_Cargador.lsp"
         AppDescription="Cargador bajo demanda de los comandos MEMO" LoadOnAutoCADStartup="True" PerDocument="True" />
   </Components>
 </ApplicationPackage>

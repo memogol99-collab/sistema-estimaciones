@@ -31,7 +31,7 @@ import catalogo as cat  # noqa: E402
 import iconos
 import compat  # noqa: E402
 
-VERSION = "3.2.7"
+VERSION = "3.2.8"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -2038,21 +2038,24 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.7: malla siguiendo un arroyo (probar primero)
+## 1. Lo nuevo en 3.2.7 y 3.2.8: malla siguiendo un arroyo (probar primero)
 
 Para un arroyo que no se pudo levantar: dibuja una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orillas) y usa la casilla *Seguir un arroyo* de `MLL`.
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
-| A1 | `MLL` → *Puntos con elevacion* + *Seguir un arroyo* → polígono o esquinas → Enter (todos los puntos) → selecciona el polígono del arroyo | Marca las orillas en amarillo y azul y los extremos en rojo y pregunta *¿Están bien?* | |
+| A1 | `MLL` → *Puntos con elevacion* + *Seguir un arroyo* → polígono o esquinas → Enter (todos los puntos) → selecciona el polígono del arroyo | Marca las orillas en amarillo y azul y 25 cortes en verde que cruzan el arroyo de una orilla a la otra, y pregunta *¿Están bien?* | |
 | A2 | Enter (Sí) | Dice *Arroyo: eje de ... m*, *Puntos de los lados: ...*, *Cauce: ... puntos proyectados* y *Talud de 50% ... fondo con 10% hacia el centro* | |
 | A3 | Revisa la malla dentro del cauce | Sigue las curvas del arroyo: baja a lo largo con la pendiente entre los puntos levantados, aunque estén lejos | |
 | A4 | Revisa un corte de lado a lado | Del último punto levantado de cada lado baja al 50% hasta la orilla del polígono, y de cada orilla baja al 10% hacia el centro | |
-| A5 | Responde *No* a *¿Están bien?* y haz clic junto a cada extremo del arroyo | Sale lo mismo que con los extremos que encontró solo | |
+| A5 | Responde *No* a *¿Están bien?* y haz clic junto a cada extremo del arroyo | Vuelve a mostrar los cortes y a preguntar; con Enter sale lo mismo que con los extremos que encontró solo | |
+| A5b | Igual, pero haz los clics en las dos orillas (no en los extremos) | Avisa *Ojo: los cortes miden ... parece que los extremos no son los correctos*; con *No* se vuelven a marcar | |
 | A6 | `MEMO_CONFIG`: *talud* = 0 y *fondo* = 0 → `MLL` | De orilla a orilla el cauce queda en línea recta (sin canal) | |
 | A7 | Un arroyo sin puntos de un lado | Avisa *no hay puntos con elevación de un lado del arroyo* y no crea la malla | |
-| A8 | Enter en lugar de seleccionar el polígono del arroyo | Dice *Sin arroyo.* y hace la malla normal | |
-| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.7* | |
+| A7b | Un arroyo con puntos de un lado sólo en una parte (más allá, ese lado sube lejos, por ejemplo un cerro) | Dice *En N cortes sólo un lado tiene puntos cerca*; en ese tramo el cauce queda al nivel de la otra orilla, con el 10% hacia el centro, sin subir hacia el cerro | |
+| A7c | El polígono del arroyo es una polilínea 3D (`3DPOLY`) | Lo acepta y sale igual que con una polilínea normal | |
+| A8 | Enter en lugar de seleccionar el polígono del arroyo | Dice *Sin arroyo (no se seleccionó una polilínea)* y hace la malla normal | |
+| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.8* | |
 
 ## 1b. Versión 3.2.5 y 3.2.6: malla de puntos desde PUNTOS
 

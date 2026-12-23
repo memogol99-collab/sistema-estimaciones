@@ -31,6 +31,12 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.8
+
+* **Malla siguiendo un arroyo: todo el polígono sigue el arroyo.** En 3.2.7, donde un lado no tenía puntos levantados cerca (antes del primero o después del último de ese lado), ese tramo del cauce se dejaba a la red normal, que podía subir hacia un cerro lejano de ese lado (*el lado izquierdo muy elevado*). Ahora la orilla sin puntos toma poco a poco la Z de la otra orilla, y más allá de los puntos de los dos lados el cauce sigue con la Z de los últimos. El comando dice en cuántos cortes pasó cada cosa.
+* Al confirmar los extremos se ven, además de las orillas (amarillo y azul), **25 cortes en verde** que deben cruzar el arroyo de una orilla a la otra (antes los extremos se marcaban en rojo, que no se veía sobre un polígono rojo). Si los cortes salen a lo largo del arroyo (por ejemplo, con clics en las orillas en lugar de los extremos), avisa; después de marcar los extremos con clics vuelve a mostrar los cortes y a preguntar.
+* El polígono del arroyo también puede ser una **POLYLINE** 2D o 3D (de `3DPOLY` o de otros programas), no sólo una LWPOLYLINE.
+
 ## Novedades 3.2.7
 
 * **Malla siguiendo un arroyo** (`MALLA-PUNTOS` / `MLL`, con *Puntos con elevación*): para un arroyo que no se pudo levantar, con puntos sólo a los lados.
