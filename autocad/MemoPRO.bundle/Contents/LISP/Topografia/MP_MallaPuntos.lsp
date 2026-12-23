@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.10 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.11 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp
 ;;; Parches aplicados: quitar-mp, malla-entrecurvas, malla-puntos-tin
 
@@ -2704,7 +2704,7 @@
 
   (princ "\n")
   (princ "============================================================\n")
-  (princ "      MALLA DE PUNTOS v4.7 + MemoPRO 3.2.10 (puntos o curvas)\n")
+  (princ "      MALLA DE PUNTOS v4.7 + MemoPRO 3.2.11 (puntos o curvas)\n")
   (princ "============================================================\n")
   (princ (strcat "\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))
   (princ (strcat "\n  Interpolar desde: "

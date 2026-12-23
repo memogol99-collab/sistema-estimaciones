@@ -31,6 +31,17 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.11
+
+* **XYZ-Tools: Procesar también con puntos ya dibujados.** El cuadro *Procesar* (`PZ`, o el botón *Procesar Z (archivo o dibujo)* de `XYZ`) tiene arriba la **Fuente de datos**: *Archivo XYZ / TXT / CSV*, como antes, o *Puntos del dibujo (POINT seleccionados)*. Con puntos del dibujo:
+  * *Offset constante Z*, *Ajustar Z por rangos*, *Invertir Z*, *Eliminar rango Z* y *Analizar Z mínima / máxima* se aplican a los POINT seleccionados en pantalla.
+  * Los rangos funcionan igual que con archivos: `min max ajuste; ...`. Cada rango incluye su mínimo y no su máximo, salvo el último, que incluye los dos, y cada punto se ajusta una sola vez según su Z original. Con `3.00 3.50 -1.35; 2.50 3.00 -1.25; 2.00 2.50 -0.85`, un punto en 3.00 queda en 1.65 y uno en 3.50 en 2.15.
+  * Sólo cambia la Z de cada punto; X, Y, capa y propiedades quedan igual. Los puntos de capas bloqueadas no se tocan.
+  * *Seleccionar puntos...* elige los puntos antes y *Vista previa* dice cuántos cambiarían en cada rango, con ejemplos, sin modificar el dibujo. Si no se eligieron antes, *Ejecutar* los pide.
+  * Al terminar dice cuántos puntos cambiaron en cada rango. Todo se deshace con un solo `U`; si algo falla a medias, se restauran los puntos ya cambiados.
+  * Si los puntos son de un lote de `IXYZ`, el lote queda marcado como editado: sus etiquetas de Z, clases y leyenda no se recalculan, igual que con `IZ` y `OZ`.
+* XYZ-Tools pasa a la versión 2.7.0.
+
 ## Novedades 3.2.10
 
 * **Los porcentajes, en el cuadro de `MLL`**: debajo de *Rellenar hasta el borde* está *Porcentaje en talud* (50) y debajo de *Seguir un arroyo*, *De orilla a orilla baja hacia el centro* (10). Cada uno se puede escribir sólo con su casilla marcada. Son los mismos valores de `MEMO_CONFIG`: lo que se escribe en el cuadro queda guardado ahí y la siguiente vez el cuadro lo trae. Acepta `30`, `30 %` o `12,5`; si no es un número, lo avisa abajo del cuadro y no lo cierra.

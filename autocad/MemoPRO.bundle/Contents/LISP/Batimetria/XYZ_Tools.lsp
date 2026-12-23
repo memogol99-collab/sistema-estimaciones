@@ -1,13 +1,15 @@
-;;; MemoPRO 3.2.10 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.11 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp
+;;; Parches aplicados: xyz-dibujo
 
 ;;; ============================================================================
-;;; XYZ-Tools 2.6.2 | 2026-11-05 | MEJORA DE COMANDOS - Guillermo Michel
+;;; XYZ-Tools 2.7.0 | 2026-12-23 | MEJORA DE COMANDOS - Guillermo Michel
 ;;; Un solo LSP. DCL temporal integrado. AutoCAD / ZWCAD para Windows.
 ;;; COMANDOS: XYZ IXYZ PZ P-Z IZ OZ ZM XYZU XYZUNIR XYZAYUDA XYZLOTES XYZBORRAR XYZRESTAURAR XYZTEST
 ;;; BASE FUNCIONAL: XYZ-Tools 2.3 (archivo entregado por Guillermo).
 ;;; Conserva XYZ / IXYZ / PZ, etiquetas y los cinco modos de procesamiento.
 ;;; Integra correcciones del motor IXYZ 7.0.1 ya validado por el usuario.
+;;; 2.7.0: Procesar trabaja tambien con PUNTOS DEL DIBUJO (Fuente de datos).
 ;;; 2.6.2: corrige LAST en clases extremas, filtros por poligono y rangos Z.
 ;;; 2.6.1: simbologia con clases << inferior y >> superior.
 ;;; 2.6.0: exportar seleccion POINT; intervalos redondeados; simbologia tras importar.
@@ -17,7 +19,7 @@
 ;;; Pruebas automatizadas/simuladas; integracion nativa CAD pendiente.
 ;;; ============================================================================
 (vl-load-com)
-(setq *xyzt:version* "2.6.2")
+(setq *xyzt:version* "2.7.0")
 ;; Configuracion y estados de capa duran la sesion; datos de lote quedan en DWG.
 
 (defun xyzt:get (key cfg) (cdr (assoc key cfg)))
@@ -779,6 +781,7 @@
     "IZ/OZ cambian solo objetos seleccionados. Revisar etiquetas y leyendas.\n"
     "PZ: procesar directo. XYZUNIR: unir directo. Etiquetas: boton dedicado.\n"
     "Procesar: invierte Z, offset, rangos o elimina un rango.\n"
+    "Fuente Puntos del dibujo: lo mismo sobre POINT seleccionados (U deshace).\n"
     "Conserva X/Y y campos adicionales; normaliza separadores/comillas.\n"
     "Rangos ordenados [min,max); ultimo incluye max. No superposiciones.\n"
     "Unir: salida XYZ normalizada; mismas unidades y sistema en las fuentes.\n"
@@ -1056,12 +1059,12 @@
   (setq *xyzt:dclfile* (vl-filename-mktemp "xyztools_" nil ".dcl"))
   (if (not (setq f (open *xyzt:dclfile* "w"))) (xyzt:fail "No se pudo escribir DCL temporal."))
   (setq *xyzt:out* f)
-  (write-line "XYZ_MAIN : dialog { label=\"XYZ-Tools 2.6.2 - Importar, Procesar y Unir\";:row {:button {key=\"process_button\";label=\"Procesar archivo Z...\";}:button {key=\"merge_button\";label=\"Unir archivos...\";}:button {key=\"export_button\";label=\"Exportar puntos...\";}:button {key=\"labels_button\";label=\"Etiquetas...\";}:button {key=\"pointtools_button\";label=\"Operaciones en dibujo / P-Z...\";}}:row {:edit_box {key=\"file\";label=\"Archivo\";edit_width=85;edit_limit=1024;}:button {key=\"file_button\";label=\"Buscar...\";}}:row {:column {:boxed_column {label=\"1. Lectura\";:popup_list {key=\"sep\";label=\"Separador\";width=34;}:popup_list {key=\"decimal\";label=\"Decimales\";width=34;}:row {:edit_box {key=\"cx\";label=\"X col.\";edit_width=3;edit_limit=1024;}:edit_box {key=\"cy\";label=\"Y col.\";edit_width=3;edit_limit=1024;}:edit_box {key=\"cz\";label=\"Z col.\";edit_width=3;edit_limit=1024;}}:edit_box {key=\"skip\";label=\"Omitir primeras filas\";edit_width=5;edit_limit=1024;}:row {:button {key=\"preview\";label=\"Vista previa\";}:button {key=\"analyze\";label=\"Analizar\";}}}:boxed_column {label=\"2. Coordenadas\";:popup_list {key=\"units\";label=\"Unidades XYZ\";width=34;}:popup_list {key=\"zmode\";label=\"Interpretacion Z\";width=34;}:edit_box {key=\"dz\";label=\"Delta Z (m)\";edit_width=10;edit_limit=1024;}:edit_box {key=\"ref\";label=\"Ref. vertical\";edit_width=24;edit_limit=1024;}:edit_box {key=\"crs\";label=\"Sistema / zona\";edit_width=24;" f)
+  (write-line "XYZ_MAIN : dialog { label=\"XYZ-Tools 2.7.0 - Importar, Procesar y Unir\";:row {:button {key=\"process_button\";label=\"Procesar Z (archivo o dibujo)...\";}:button {key=\"merge_button\";label=\"Unir archivos...\";}:button {key=\"export_button\";label=\"Exportar puntos...\";}:button {key=\"labels_button\";label=\"Etiquetas...\";}:button {key=\"pointtools_button\";label=\"Operaciones en dibujo / P-Z...\";}}:row {:edit_box {key=\"file\";label=\"Archivo\";edit_width=85;edit_limit=1024;}:button {key=\"file_button\";label=\"Buscar...\";}}:row {:column {:boxed_column {label=\"1. Lectura\";:popup_list {key=\"sep\";label=\"Separador\";width=34;}:popup_list {key=\"decimal\";label=\"Decimales\";width=34;}:row {:edit_box {key=\"cx\";label=\"X col.\";edit_width=3;edit_limit=1024;}:edit_box {key=\"cy\";label=\"Y col.\";edit_width=3;edit_limit=1024;}:edit_box {key=\"cz\";label=\"Z col.\";edit_width=3;edit_limit=1024;}}:edit_box {key=\"skip\";label=\"Omitir primeras filas\";edit_width=5;edit_limit=1024;}:row {:button {key=\"preview\";label=\"Vista previa\";}:button {key=\"analyze\";label=\"Analizar\";}}}:boxed_column {label=\"2. Coordenadas\";:popup_list {key=\"units\";label=\"Unidades XYZ\";width=34;}:popup_list {key=\"zmode\";label=\"Interpretacion Z\";width=34;}:edit_box {key=\"dz\";label=\"Delta Z (m)\";edit_width=10;edit_limit=1024;}:edit_box {key=\"ref\";label=\"Ref. vertical\";edit_width=24;edit_limit=1024;}:edit_box {key=\"crs\";label=\"Sistema / zona\";edit_width=24;" f)
   (write-line "edit_limit=1024;}:text {label=\"Salida: METROS, coordenadas WCS.\";}:text {label=\"No reproyecta ni corrige sonar crudo.\";}}:boxed_column {label=\"Lote\";:text {key=\"replace_status\";width=34;}:row {:button {key=\"replace_button\";label=\"Elegir lote a reemplazar\";}:button {key=\"clear_replace\";label=\"Agregar nuevo\";}}}}:column {:boxed_column {label=\"3. Clasificacion\";:edit_box {key=\"prefix\";label=\"Prefijo\";edit_width=16;edit_limit=1024;}:popup_list {key=\"palette\";label=\"Colores\";width=34;}:popup_list {key=\"classmode\";label=\"Metodo\";width=34;}:row {:edit_box {key=\"classes\";label=\"Clases\";edit_width=4;edit_limit=1024;}:edit_box {key=\"step\";label=\"Intervalo (m)\";edit_width=7;edit_limit=1024;}}:row {:edit_box {key=\"base\";label=\"Desde (m)\";edit_width=8;edit_limit=1024;}:edit_box {key=\"top\";label=\"Hasta (m)\";edit_width=8;edit_limit=1024;}}:popup_list {key=\"outside\";label=\"Fuera de limites comunes\";width=34;}}:boxed_column {label=\"4. Filtros (metros de salida)\";:toggle {key=\"xyfilter\";label=\"Activar rectangulo XY\";}:row {:edit_box {key=\"xmin\";label=\"X min\";edit_width=10;edit_limit=1024;}:edit_box {key=\"xmax\";label=\"X max\";edit_width=10;edit_limit=1024;}}:row {:edit_box {key=\"ymin\";label=\"Y min\";edit_width=10;edit_limit=1024;}:edit_box {key=\"ymax\";label=\"Y max\";edit_width=10;edit_limit=1024;}}:toggle {key=\"zfilter\";label=\"Activar rango Z\";}:row {:edit_box {key=\"zmin\";label=\"Z min\";" f)
   (write-line "edit_width=10;edit_limit=1024;}:edit_box {key=\"zmax\";label=\"Z max\";edit_width=10;edit_limit=1024;}}:text {key=\"polygon_status\";width=34;}:row {:button {key=\"poly_button\";label=\"Elegir poligono\";}:button {key=\"clear_poly\";label=\"Quitar poligono\";}}}}:column {:boxed_column {label=\"5. Densidad\";:popup_list {key=\"reduce\";label=\"Reduccion\";width=34;}:row {:edit_box {key=\"every\";label=\"Cada N\";edit_width=6;edit_limit=1024;}:edit_box {key=\"spacing\";label=\"Celda / dist. (m)\";edit_width=7;edit_limit=1024;}}:popup_list {key=\"duplicates\";label=\"Duplicados\";width=34;}:edit_box {key=\"tol\";label=\"Tolerancia 3D (m)\";edit_width=8;edit_limit=1024;}:text {label=\"Somero = Z mayor; profundo = Z menor.\";}:text {label=\"Distancia minima: depende del orden.\";}}:boxed_column {label=\"6. Salida\";:toggle {key=\"legend\";label=\"Crear leyenda (insercion en Modelo)\";}:row {:edit_box {key=\"height\";label=\"Texto leyenda (m)\";edit_width=7;edit_limit=1024;}:edit_box {key=\"pdsize\";label=\"PDSIZE (0=conservar)\";edit_width=7;edit_limit=1024;}}:toggle {key=\"csv\";label=\"CSV de resultados y descartes\";}:toggle {key=\"backup\";label=\"Respaldar archivo XYZ fuente\";}:toggle {key=\"zoom\";label=\"Zoom al lote importado\";}:toggle {key=\"isolate\";label=\"Aislar lote y leyenda (reversible)\";}:edit_box {key=\"outdir\";label=\"Carpeta CSV / respaldo\";edit_width=27;edit_limit=1024;}:button {key=\"out_button\";label=\"Elegir carpeta...\";}}}}" f)
-  (write-line ":text {key=\"status\";width=110;}:row {:button {key=\"help\";label=\"Ayuda / comandos\";}:spacer {width=25;}:button {key=\"accept\";label=\"Importar\";is_default=true;}:button {key=\"cancel\";label=\"Cancelar\";is_cancel=true;}}}\nXYZ_PROCESS : dialog {label=\"XYZ-Tools - Procesar archivo / Unir XYZ\";:row {:edit_box {key=\"file\";label=\"Archivo\";edit_width=70;edit_limit=1024;}:button {key=\"pick_input\";label=\"Buscar...\";}}:row {:column {:boxed_column {label=\"Lectura\";:popup_list {key=\"sep\";label=\"Separador\";width=34;}:popup_list {key=\"decimal\";label=\"Decimales\";width=34;}:row {:edit_box {key=\"cx\";label=\"X col.\";edit_width=3;edit_limit=1024;}:edit_box {key=\"cy\";label=\"Y col.\";edit_width=3;edit_limit=1024;}:edit_box {key=\"cz\";label=\"Z col.\";edit_width=3;edit_limit=1024;}}:edit_box {key=\"skip\";label=\"Omitir primeras filas\";edit_width=5;edit_limit=1024;}}:boxed_column {label=\"Operacion\";:popup_list {key=\"operation\";label=\"Modo\";width=34;}:edit_box {key=\"amount\";label=\"Offset Z\";edit_width=10;edit_limit=1024;}:edit_box {key=\"ranges\";label=\"Rangos: min max ajuste; ...\";edit_width=38;edit_limit=1024;}:row {:edit_box {key=\"remove_min\";label=\"Eliminar desde Z\";edit_width=8;edit_limit=1024;}:edit_box {key=\"remove_max\";label=\"Hasta Z\";edit_width=8;edit_limit=1024;}}:popup_list {key=\"badrows\";label=\"Filas no numericas\";width=34;}}}:column {:boxed_column {label=\"Union (orden de prioridad)\";" f)
+  (write-line ":text {key=\"status\";width=110;}:row {:button {key=\"help\";label=\"Ayuda / comandos\";}:spacer {width=25;}:button {key=\"accept\";label=\"Importar\";is_default=true;}:button {key=\"cancel\";label=\"Cancelar\";is_cancel=true;}}}\nXYZ_PROCESS : dialog {label=\"XYZ-Tools - Procesar puntos XYZ (archivo o dibujo) / Unir XYZ\";:row {:popup_list {key=\"source\";label=\"Fuente de datos\";width=50;}:button {key=\"pick_points\";label=\"Seleccionar puntos...\";}:text {key=\"points_status\";width=34;}}:row {:edit_box {key=\"file\";label=\"Archivo\";edit_width=70;edit_limit=1024;}:button {key=\"pick_input\";label=\"Buscar...\";}}:row {:column {:boxed_column {label=\"Lectura\";:popup_list {key=\"sep\";label=\"Separador\";width=34;}:popup_list {key=\"decimal\";label=\"Decimales\";width=34;}:row {:edit_box {key=\"cx\";label=\"X col.\";edit_width=3;edit_limit=1024;}:edit_box {key=\"cy\";label=\"Y col.\";edit_width=3;edit_limit=1024;}:edit_box {key=\"cz\";label=\"Z col.\";edit_width=3;edit_limit=1024;}}:edit_box {key=\"skip\";label=\"Omitir primeras filas\";edit_width=5;edit_limit=1024;}}:boxed_column {label=\"Operacion\";:popup_list {key=\"operation\";label=\"Modo\";width=34;}:edit_box {key=\"amount\";label=\"Offset Z\";edit_width=10;edit_limit=1024;}:edit_box {key=\"ranges\";label=\"Rangos: min max ajuste; ...\";edit_width=38;edit_limit=1024;}:row {:edit_box {key=\"remove_min\";label=\"Eliminar desde Z\";edit_width=8;edit_limit=1024;}:edit_box {key=\"remove_max\";label=\"Hasta Z\";edit_width=8;edit_limit=1024;}}:popup_list {key=\"badrows\";label=\"Filas no numericas\";width=34;}}}:column {:boxed_column {label=\"Union (orden de prioridad)\";" f)
   (write-line ":list_box {key=\"files\";width=60;height=8;}:row {:button {key=\"add_file\";label=\"Agregar archivo\";}:button {key=\"remove_file\";label=\"Quitar seleccionado\";}}:popup_list {key=\"duplicates\";label=\"Duplicados\";width=34;}:edit_box {key=\"tol\";label=\"Tolerancia 3D\";edit_width=10;edit_limit=1024;}:text {label=\"Todas las fuentes deben usar mismo sistema y unidades.\";}}:boxed_column {label=\"Salida\";:edit_box {key=\"suffix\";label=\"Sufijo automatico\";edit_width=12;edit_limit=1024;}:edit_box {key=\"outdec\";label=\"Decimales (-1 = automatico)\";edit_width=5;edit_limit=1024;}:row {:edit_box {key=\"output\";label=\"Destino (vacio = automatico)\";edit_width=35;edit_limit=1024;}:button {key=\"pick_output\";label=\"Elegir...\";}}:toggle {key=\"import_after\";label=\"Importar resultado al dibujo con ajustes actuales\";}}}}:text {key=\"process_status\";width=34;}:row {:button {key=\"preview\";label=\"Vista previa\";}:spacer {width=15;}:button {key=\"accept\";label=\"Ejecutar\";is_default=true;}:button {key=\"cancel\";label=\"Cancelar\";is_cancel=true;}}}\nXYZ_LABELS : dialog {label=\"XYZ-Tools - Etiquetas de elevacion\";:toggle {key=\"labels\";label=\"Anotar Z de cada punto importado\";}:row {:edit_box {key=\"labelheight\";label=\"Altura\";edit_width=8;edit_limit=1024;}:edit_box {key=\"labelwidth\";label=\"Factor de ancho\";edit_width=8;edit_limit=1024;}}:row {:edit_box {key=\"labelsep\";label=\"Separacion en Y\";edit_width=8;edit_limit=1024;}" f)
-  (write-line ":edit_box {key=\"labeldec\";label=\"Decimales\";edit_width=4;edit_limit=1024;}}:edit_box {key=\"labelstyle\";label=\"Estilo (si falta se usa Standard)\";edit_width=20;edit_limit=1024;}:toggle {key=\"labelabs\";label=\"Mostrar valor absoluto de Z (solo texto)\";}:toggle {key=\"labelz\";label=\"Texto en elevacion del punto (desactivado = Z 0)\";}:toggle {key=\"labelone\";label=\"Todas las etiquetas en una capa del lote\";}:edit_box {key=\"labellayer\";label=\"Prefijo de capa de etiquetas\";edit_width=25;edit_limit=1024;}:text {label=\"El texto conserva el color de la clase del punto.\";}:row {:button {key=\"accept\";label=\"Guardar\";is_default=true;}:button {key=\"cancel\";label=\"Cancelar\";is_cancel=true;}}}\nXYZ_POINTTOOLS : dialog {label=\"XYZ-Tools - P-Z: Puntos Z\";:popup_list {key=\"pt_operation\";label=\"Operacion\";width=34;}:popup_list {key=\"pt_source\";label=\"Fuente de datos\";width=34;}:edit_box {key=\"pt_offset\";label=\"Desplazamiento Z (OZ)\";edit_width=12;edit_limit=1024;}:row {:edit_box {key=\"pt_file\";label=\"Archivo\";edit_width=50;edit_limit=1024;}:button {key=\"pick_file\";label=\"Buscar...\";}}:popup_list {key=\"pt_format\";label=\"Formato de archivo\";width=34;}:text {label=\"Archivo abre el procesador completo; permite revisar columnas y salida.\";}:text {label=\"IZ y ZM: puntos POINT. OZ: desplazamiento en Z mundial.\";}:row {:button {key=\"accept\";label=\"Continuar\";is_default=true;}:button {key=\"cancel\";" f)
+  (write-line ":edit_box {key=\"labeldec\";label=\"Decimales\";edit_width=4;edit_limit=1024;}}:edit_box {key=\"labelstyle\";label=\"Estilo (si falta se usa Standard)\";edit_width=20;edit_limit=1024;}:toggle {key=\"labelabs\";label=\"Mostrar valor absoluto de Z (solo texto)\";}:toggle {key=\"labelz\";label=\"Texto en elevacion del punto (desactivado = Z 0)\";}:toggle {key=\"labelone\";label=\"Todas las etiquetas en una capa del lote\";}:edit_box {key=\"labellayer\";label=\"Prefijo de capa de etiquetas\";edit_width=25;edit_limit=1024;}:text {label=\"El texto conserva el color de la clase del punto.\";}:row {:button {key=\"accept\";label=\"Guardar\";is_default=true;}:button {key=\"cancel\";label=\"Cancelar\";is_cancel=true;}}}\nXYZ_POINTTOOLS : dialog {label=\"XYZ-Tools - P-Z: Puntos Z\";:popup_list {key=\"pt_operation\";label=\"Operacion\";width=34;}:popup_list {key=\"pt_source\";label=\"Fuente de datos\";width=34;}:edit_box {key=\"pt_offset\";label=\"Desplazamiento Z (OZ)\";edit_width=12;edit_limit=1024;}:row {:edit_box {key=\"pt_file\";label=\"Archivo\";edit_width=50;edit_limit=1024;}:button {key=\"pick_file\";label=\"Buscar...\";}}:popup_list {key=\"pt_format\";label=\"Formato de archivo\";width=34;}:text {label=\"Archivo abre el procesador completo; permite revisar columnas y salida.\";}:text {label=\"IZ y ZM: puntos POINT. OZ: desplazamiento en Z mundial.\";}:text {label=\"Offset o rangos Z en el dibujo: PZ, Fuente Puntos del dibujo.\";}:row {:button {key=\"accept\";label=\"Continuar\";is_default=true;}:button {key=\"cancel\";" f)
   (write-line "label=\"Cancelar\";is_cancel=true;}}}" f)
   (close f) (setq *xyzt:out* nil))
 ;;; ============================================================================
@@ -1127,11 +1130,11 @@
   (setq cfg (xyzt:put 'xyfactor 1.0 cfg) cfg (xyzt:put 'zfactor 1.0 cfg) cfg (xyzt:put 'offset 0.0 cfg)) cfg)
 (defun xyz:process-defaults (file / cfg pair)
   (setq cfg (xyzt:defaults) cfg (xyzt:put "file" file cfg))
-  (foreach pair '(("operation" . "0") ("amount" . "0") ("ranges" . "-20 -10 0.1; -10 0 0.2")
+  (foreach pair '(("source" . "0") ("operation" . "0") ("amount" . "0") ("ranges" . "-20 -10 0.1; -10 0 0.2")
       ("remove_min" . "-9999") ("remove_max" . "-9998") ("outdec" . "-1")
       ("suffix" . "_MOD") ("output" . "") ("badrows" . "0") ("import_after" . "0"))
     (setq cfg (xyzt:put (car pair) (cdr pair) cfg))) cfg)
-(setq xyz:process-keys '("file" "sep" "decimal" "cx" "cy" "cz" "skip" "operation" "amount"
+(setq xyz:process-keys '("source" "file" "sep" "decimal" "cx" "cy" "cz" "skip" "operation" "amount"
   "ranges" "remove_min" "remove_max" "outdec" "suffix" "output" "badrows" "import_after" "duplicates" "tol"))
 (defun xyz:process-save (/ key)
   (foreach key xyz:process-keys (setq *xyz:process-ui* (xyzt:put key (get_tile key) *xyz:process-ui*))))
@@ -1140,6 +1143,7 @@
   (if (not (new_dialog "XYZ_PROCESS" *xyzt:dclid*)) (xyzt:fail "No se pudo abrir Procesar/Unir."))
   (xyzt:fill-popup "sep" '("Automatico" "Espacios/TAB" "TAB" "Punto y coma" "Coma"))
   (xyzt:fill-popup "decimal" '("Punto decimal" "Coma decimal"))
+  (xyzt:fill-popup "source" xyz:draw-sources)
   (xyzt:fill-popup "operation" '("Invertir Z" "Offset constante Z" "Ajustar Z por rangos" "Eliminar rango Z" "Unir archivos XYZ" "Analizar Z minima / maxima"))
   (xyzt:fill-popup "badrows" '("Conservar filas no numericas (procesar)" "Omitir filas no numericas (procesar)"))
   (xyzt:fill-popup "duplicates" '("Conservar duplicados (union)" "Eliminar XYZ exactos (union)" "Tolerancia distancia 3D (union)"))
@@ -1153,6 +1157,9 @@
   (action_tile "preview" "(xyz:process-exit 6)")
   (action_tile "accept" "(xyz:process-exit 1)")
   (action_tile "cancel" "(xyz:process-exit 0)")
+  (action_tile "pick_points" "(xyz:process-exit 7)")
+  (action_tile "source" "(xyz:process-state)")
+  (xyz:process-state)
   (start_dialog))
 (defun xyz:validate-process (cfg files / key value mode file)
   (setq mode (atoi (xyzt:get "operation" cfg)))
@@ -1267,12 +1274,14 @@
   (xyzt:close-input) (alert text))
 (defun xyz:process-flow (merge / cfg code result path validated output item n rest)
   (if (not *xyz:last-process*) (setq *xyz:last-process* (xyz:process-defaults (xyzt:get "file" *xyzt:ui*))))
-  (setq *xyz:process-ui* *xyz:last-process* *xyz:files* nil code -1 result nil)
+  (setq *xyz:process-ui* *xyz:last-process* *xyz:files* nil code -1 result nil *xyz:draw-sel* nil)
+  (if (not (xyzt:get "source" *xyz:process-ui*)) (setq *xyz:process-ui* (xyzt:put "source" "0" *xyz:process-ui*)))
   (if (/= (xyzt:get "file" *xyzt:ui*) "")
     (setq *xyz:process-ui* (xyzt:put "file" (xyzt:get "file" *xyzt:ui*) *xyz:process-ui*)))
   (if merge
     (progn
-      (setq *xyz:process-ui* (xyzt:put "operation" "4" *xyz:process-ui*))
+      (setq *xyz:process-ui* (xyzt:put "operation" "4" *xyz:process-ui*)
+            *xyz:process-ui* (xyzt:put "source" "0" *xyz:process-ui*))
       (if (findfile (xyzt:get "file" *xyz:process-ui*)) (setq *xyz:files* (list (xyzt:get "file" *xyz:process-ui*))))))
   (while (and (/= code 0) (/= code 1))
     (setq code (xyz:process-dialog))
@@ -1293,6 +1302,14 @@
       ((= code 5)
         (setq path (getfiled "Destino XYZ (si existe se usa un nombre nuevo)" (xyzt:get "output" *xyz:process-ui*) "xyz" 33))
         (if path (setq *xyz:process-ui* (xyzt:put "output" path *xyz:process-ui*))))
+      ((= code 7) (xyzt:try 'xyz:draw-select nil))
+      ((and (member code '(1 6)) (= (xyzt:get "source" *xyz:process-ui*) "1"))
+        (setq cfg (xyzt:try 'xyz:validate-draw (list *xyz:process-ui*)))
+        (cond
+          ((vl-catch-all-error-p cfg) (alert (xyzt:errmsg cfg)) (setq cfg nil code -1))
+          ((= code 6)
+            (setq validated (xyzt:try 'xyz:draw-preview (list cfg)))
+            (if (vl-catch-all-error-p validated) (alert (xyzt:errmsg validated))))))
       ((member code '(1 6))
         (setq validated (xyzt:try 'xyz:validate-process (list *xyz:process-ui* *xyz:files*)))
         (if (vl-catch-all-error-p validated) (progn (alert (xyzt:errmsg validated)) (setq code -1))
@@ -1305,6 +1322,7 @@
               (if (/= (xyzt:get "operation" cfg) "5")
                 (setq output (xyz:process-output cfg (if (= (xyzt:get "operation" cfg) "4") *xyz:files* (list (xyzt:get "file" cfg))))))))))))
   (setq *xyz:last-process* *xyz:process-ui*)
+  (if (and (= code 1) (xyzt:get 'draw cfg)) (progn (xyz:draw-process cfg) (setq code 0)))
   (if (= code 1)
     (if (= (xyzt:get "operation" cfg) "5")
       (progn (xyz:file-z-stats cfg) (setq result nil))
@@ -1533,6 +1551,7 @@
           (setq *xyzt:ui* (xyzt:put "file" path *xyzt:ui*))
           (if (not *xyz:last-process*) (setq *xyz:last-process* (xyz:process-defaults path)))
           (setq *xyz:last-process* (xyzt:put "file" path *xyz:last-process*)
+                *xyz:last-process* (xyzt:put "source" "0" *xyz:last-process*)
                 *xyz:last-process* (xyzt:put "operation" (nth mode '("0" "1" "5")) *xyz:last-process*)
                 *xyz:last-process* (xyzt:put "amount" (xyzt:get "pt_offset" *xyz:point-ui*) *xyz:last-process*)
                 *xyz:last-process* (xyzt:put "import_after" (if (= mode 2) "0" "1") *xyz:last-process*))
@@ -1602,6 +1621,251 @@
   (mode_tile "pt_format" (if (and (= source "1") (/= mode "3")) 0 1)))
 (defun c:EXYZ () (setq *xyz:entry* "export") (c:XYZ))
 (defun c:XYZEXPORTAR () (c:EXYZ))
+
+;;; ============================================================================
+;;; MemoPRO 3.2.11 - PROCESAR TAMBIEN PUNTOS DEL DIBUJO (no solo archivos)
+;;;
+;;; En el cuadro Procesar (PZ, o el boton "Procesar Z" de XYZ) la "Fuente de
+;;; datos" puede ser "Puntos del dibujo": Invertir Z, Offset constante Z,
+;;; Ajustar Z por rangos, Eliminar rango Z y Analizar Z minima / maxima se
+;;; aplican a los POINT seleccionados en pantalla.
+;;;  - La regla es la MISMA que con archivos (xyz:transform): rangos
+;;;    [min,max), el ultimo incluye su maximo, sin superposiciones; cada punto
+;;;    se ajusta UNA sola vez segun su Z original.
+;;;  - Solo cambia la Z de cada POINT: X, Y, capa y propiedades se conservan.
+;;;  - Capas bloqueadas: sus puntos no se tocan (se informan).
+;;;  - Todo queda en un solo paso de deshacer (U). Si algo falla a medias se
+;;;    restauran los puntos ya cambiados.
+;;;  - Vista previa: cuenta los puntos que cambian (por rango) sin modificar.
+;;;  - Lotes de XYZ-Tools: se marcan como editados (revisar etiquetas, clases
+;;;    y leyenda), igual que con IZ / OZ.
+;;; ============================================================================
+(setq xyz:draw-sources '("Archivo XYZ / TXT / CSV" "Puntos del dibujo (POINT seleccionados)"))
+(setq xyz:draw-ops '("Invertir Z" "Offset constante Z" "Ajustar Z por rangos" "Eliminar rango Z"
+                     "Unir archivos XYZ" "Analizar Z minima / maxima"))
+(setq xyz:draw-tags '("INVERTIR_Z" "OFFSET_Z" "RANGOS_Z" "ELIMINAR_RANGO_Z" "" ""))
+(setq xyz:draw-file-keys '("file" "pick_input" "sep" "decimal" "cx" "cy" "cz" "skip" "badrows"
+  "files" "add_file" "remove_file" "duplicates" "tol" "suffix" "outdec" "output" "pick_output" "import_after"))
+(setq *xyz:draw-sel* nil)
+
+;;; Cuadro: con Puntos del dibujo se apagan lectura, union y salida de archivo.
+(defun xyz:process-state (/ draw key)
+  (setq draw (= (get_tile "source") "1"))
+  (foreach key xyz:draw-file-keys (mode_tile key (if draw 1 0)))
+  (mode_tile "pick_points" (if draw 0 1))
+  (set_tile "points_status"
+    (cond ((not draw) "")
+          (*xyz:draw-sel* (strcat (itoa (sslength *xyz:draw-sel*)) " puntos seleccionados"))
+          (T "Al ejecutar se piden los puntos"))))
+
+;;; Seleccion en pantalla, siempre FUERA del cuadro. Queda para Vista previa y
+;;; Ejecutar (no se vuelve a pedir).
+(defun xyz:draw-select (/ ss)
+  (princ "\nSeleccione los puntos (POINT) a procesar: ")
+  (setq ss (ssget '((0 . "POINT"))) *xyz:draw-sel* ss)
+  (princ (if ss (strcat "\n" (itoa (sslength ss)) " puntos seleccionados.") "\nNo se seleccionaron puntos."))
+  ss)
+
+;;; Validacion con Puntos del dibujo: solo lo que usa la operacion elegida.
+(defun xyz:validate-draw (cfg / mode value key)
+  (setq mode (atoi (xyzt:get "operation" cfg)))
+  (if (= mode 4)
+    (xyzt:fail "Unir archivos XYZ trabaja con archivos: elija Fuente de datos Archivo. Para pasar puntos del dibujo a un archivo use Exportar."))
+  (if (= mode 1)
+    (progn
+      (setq value (xyzt:setting-number (xyzt:get "amount" cfg)))
+      (if (or (null value) (> (abs value) 1e10)) (xyzt:fail "Offset Z: escriba un numero (por ejemplo -0.50)."))
+      (setq cfg (xyzt:put 'p-amount value cfg))))
+  (if (= mode 2) (setq cfg (xyzt:put 'p-ranges (xyz:parse-ranges (xyzt:get "ranges" cfg)) cfg)))
+  (if (= mode 3)
+    (progn
+      (foreach key '("remove_min" "remove_max")
+        (setq value (xyzt:setting-number (xyzt:get key cfg)))
+        (if (or (null value) (> (abs value) 1e10))
+          (xyzt:fail "Eliminar rango Z: escriba Eliminar desde Z y Hasta Z como numeros."))
+        (setq cfg (xyzt:put (if (= key "remove_min") 'p-remove_min 'p-remove_max) value cfg)))
+      (if (> (xyzt:get 'p-remove_min cfg) (xyzt:get 'p-remove_max cfg))
+        (xyzt:fail "Limites del rango a eliminar invertidos."))))
+  (xyzt:put 'draw T cfg))
+
+;;; Rango de un punto: mismo criterio que xyz:transform ([min,max); el ultimo
+;;; incluye su maximo). Devuelve la posicion del rango o nil.
+(defun xyz:range-of (z ranges / i k entry lastentry)
+  (setq i 0 k nil lastentry (last ranges))
+  (foreach entry ranges
+    (if (and (null k) (>= z (car entry))
+             (or (< z (cadr entry)) (and (equal entry lastentry) (<= z (cadr entry)))))
+      (setq k i))
+    (setq i (1+ i)))
+  k)
+(defun xyz:draw-locked (layer / rec)
+  (setq rec (tblsearch "LAYER" layer))
+  (and rec (= 4 (logand 4 (cdr (assoc 70 rec))))))
+(defun xyz:draw-lot (xd / app)
+  (setq app (cadr xd))
+  (if (equal (car app) "IXYZ7") (cdr (assoc 1000 (cdr app)))))
+
+;;; Recorre la seleccion. Con commit = nil solo cuenta (vista previa); con T
+;;; cambia la Z de cada POINT (o lo borra en Eliminar rango Z) y anota en
+;;; *xyz:screen-log* como restaurarlo.
+(defun xyz:draw-plan (cfg ss commit / mode amount ranges lo hi n i en ed xd p z value k lay locks lot
+                       total locked omitted same changed removed counts samples before after lots)
+  (setq mode (atoi (xyzt:get "operation" cfg))
+        amount (cond ((xyzt:get 'p-amount cfg)) (T 0.0))
+        ranges (xyzt:get 'p-ranges cfg)
+        lo (cond ((xyzt:get 'p-remove_min cfg)) (T 0.0))
+        hi (cond ((xyzt:get 'p-remove_max cfg)) (T 0.0))
+        n (if ss (sslength ss) 0) i 0 locks nil lots nil samples nil
+        total 0 locked 0 omitted 0 same 0 changed 0 removed 0
+        counts (mapcar '(lambda (r) 0) ranges)
+        before (xyzt:empty-stat) after (xyzt:empty-stat))
+  (while (< i n)
+    (setq en (ssname ss (float i)) i (1+ i)
+          ed (if en (entget en '("IXYZ7"))) xd (assoc -3 ed) p (cdr (assoc 10 ed)))
+    (if xd (setq ed (vl-remove xd ed)))
+    (cond
+      ((or (/= (cdr (assoc 0 ed)) "POINT") (/= (length p) 3) (not (numberp (caddr p))))
+        (setq omitted (1+ omitted)))
+      ((and (/= mode 5)
+            (progn
+              (setq lay (strcase (cdr (assoc 8 ed))))
+              (if (not (assoc lay locks)) (setq locks (cons (cons lay (xyz:draw-locked lay)) locks)))
+              (cdr (assoc lay locks))))
+        (setq locked (1+ locked)))
+      (T
+        (setq total (1+ total) z (caddr p) before (xyzt:stat-add before p)
+              value (xyz:transform z mode amount ranges lo hi))
+        (if (and (= mode 2) (setq k (xyz:range-of z ranges)))
+          (setq counts (xyz:replace-index counts k (1+ (nth k counts)))))
+        (cond
+          ((null value)
+            (if commit
+              (progn
+                (if (not (entdel en)) (xyzt:fail "No se pudo borrar un punto. Se restauran los cambios."))
+                (setq *xyz:screen-log* (cons (list "DEL" en) *xyz:screen-log*))))
+            (setq removed (1+ removed)))
+          ((= value z) (setq same (1+ same) after (xyzt:stat-add after p)))
+          (T
+            (if commit
+              (progn
+                (if (not (entmod (subst (cons 10 (list (car p) (cadr p) value)) (assoc 10 ed) ed)))
+                  (xyzt:fail "No se pudo cambiar un punto. Se restauran los cambios."))
+                (setq *xyz:screen-log* (cons (list "Z" en z) *xyz:screen-log*))))
+            (setq changed (1+ changed) after (xyzt:stat-add after (list (car p) (cadr p) value)))))
+        (if (or (null value) (/= value z))
+          (progn
+            (if (< (length samples) 6) (setq samples (cons (list z value) samples)))
+            (if (and (setq lot (xyz:draw-lot xd)) (not (member lot lots))) (setq lots (cons lot lots)))))))
+    (if (= 0 (rem i 10000)) (princ (strcat "\rXYZ-Tools: " (itoa i) " de " (itoa n) " puntos..."))))
+  (list (cons 'selected n) (cons 'total total) (cons 'locked locked) (cons 'omitted omitted)
+        (cons 'same same) (cons 'changed changed) (cons 'removed removed) (cons 'counts counts)
+        (cons 'samples (reverse samples)) (cons 'before before) (cons 'after after)
+        (cons 'lots lots) (cons 'applied commit)))
+
+;;; Deshace lo anotado: "Z" (Z original de un POINT), "DEL" (el punto borrado
+;;; vuelve) y "ENTMOD" (historial de un lote). Devuelve cuantos fallaron.
+(defun xyz:draw-restore (changes / change ed res failed)
+  (setq failed 0)
+  (foreach change changes
+    (setq res
+      (cond
+        ((= (car change) "DEL") (vl-catch-all-apply 'entdel (list (cadr change))))
+        ((= (car change) "Z")
+          (if (setq ed (entget (cadr change)))
+            (vl-catch-all-apply 'entmod
+              (list (subst (cons 10 (list (cadr (assoc 10 ed)) (caddr (assoc 10 ed)) (caddr change)))
+                           (assoc 10 ed) ed)))))
+        (T (vl-catch-all-apply 'entmod (list (caddr change))))))
+    (if (or (null res) (vl-catch-all-error-p res)) (setq failed (1+ failed))))
+  failed)
+
+(defun xyz:draw-num (v) (rtos v 2 3))
+(defun xyz:draw-text (cfg plan title / mode ranges counts text k r b a s)
+  (setq mode (atoi (xyzt:get "operation" cfg)) ranges (xyzt:get 'p-ranges cfg)
+        counts (xyzt:get 'counts plan) b (xyzt:get 'before plan) a (xyzt:get 'after plan))
+  (setq text (strcat title "\n" (nth mode xyz:draw-ops) " - puntos del dibujo"
+                     "\nPuntos seleccionados: " (itoa (xyzt:get 'selected plan))))
+  (cond
+    ((= mode 1) (setq text (strcat text "\nOffset Z: " (xyz:draw-num (xyzt:get 'p-amount cfg)))))
+    ((= mode 2)
+      (setq k 0)
+      (foreach r ranges
+        (setq text (strcat text "\n  Z " (xyz:draw-num (car r)) " a " (xyz:draw-num (cadr r))
+                           (if (= k (1- (length ranges))) " (incluye el maximo)" "")
+                           ", ajuste " (xyz:draw-num (caddr r)) ": " (itoa (nth k counts)) " puntos")
+              k (1+ k))))
+    ((= mode 3)
+      (setq text (strcat text "\nEliminar Z de " (xyz:draw-num (xyzt:get 'p-remove_min cfg))
+                         " a " (xyz:draw-num (xyzt:get 'p-remove_max cfg))))))
+  (if (= mode 5)
+    (if (> (car (car b)) 0)
+      (setq text (strcat text "\nZ minima: " (xyz:draw-num (cadr b)) " | Z maxima: " (xyz:draw-num (caddr b))
+                         "\nPromedio de Z: " (xyz:draw-num (cadr (car b))))))
+    (progn
+      (setq text (strcat text
+        (if (= mode 3)
+          (strcat (if (xyzt:get 'applied plan) "\nPuntos eliminados: " "\nSe eliminarian: ") (itoa (xyzt:get 'removed plan)))
+          (strcat (if (xyzt:get 'applied plan) "\nPuntos modificados: " "\nCambiarian de Z: ") (itoa (xyzt:get 'changed plan))))
+        (if (= mode 2) "\nFuera de los rangos, sin cambio: " "\nSin cambio: ") (itoa (xyzt:get 'same plan))))
+      (if (> (car (car b)) 0)
+        (setq text (strcat text "\nZ antes: " (xyz:draw-num (cadr b)) " a " (xyz:draw-num (caddr b)))))
+      (if (> (car (car a)) 0)
+        (setq text (strcat text "\nZ despues: " (xyz:draw-num (cadr a)) " a " (xyz:draw-num (caddr a)))))
+      (if (xyzt:get 'samples plan)
+        (progn
+          (setq text (strcat text "\nEjemplos:"))
+          (foreach s (xyzt:get 'samples plan)
+            (setq text (strcat text "\n  Z " (xyz:draw-num (car s)) " -> "
+                               (if (cadr s) (xyz:draw-num (cadr s)) "se elimina"))))))))
+  (if (> (xyzt:get 'locked plan) 0)
+    (setq text (strcat text "\nEn capas bloqueadas (no se tocan): " (itoa (xyzt:get 'locked plan)))))
+  (if (> (xyzt:get 'omitted plan) 0)
+    (setq text (strcat text "\nOmitidos (no son POINT o ya no existen): " (itoa (xyzt:get 'omitted plan)))))
+  (if (and (xyzt:get 'applied plan) (/= mode 5))
+    (setq text (strcat text
+                       (if (xyzt:get 'lots plan) "\nLotes de XYZ-Tools marcados como editados: revise etiquetas, clases y leyenda." "")
+                       "\nU deshace toda la operacion.")))
+  text)
+
+(defun xyz:draw-preview (cfg / ss)
+  (setq ss (cond (*xyz:draw-sel*) ((xyz:draw-select))))
+  (alert (if ss (xyz:draw-text cfg (xyz:draw-plan cfg ss nil) "Vista previa (no modifica el dibujo)")
+           "Vista previa: no se seleccionaron puntos.")))
+
+;;; Ejecutar con Puntos del dibujo (despues de cerrar el cuadro).
+(defun xyz:draw-process (cfg / *error* doc mark ss mode plan rollback-failed text)
+  (setq doc (vla-get-ActiveDocument (vlax-get-acad-object)) mark nil *xyz:screen-log* nil
+        mode (atoi (xyzt:get "operation" cfg)) *xyzt:failure* nil)
+  (defun *error* (msg)
+    (setq msg (if *xyzt:failure* *xyzt:failure* msg) *xyzt:failure* nil)
+    (setq rollback-failed (xyz:draw-restore *xyz:screen-log*))
+    (if mark (vl-catch-all-apply 'vla-EndUndoMark (list doc)))
+    ;; Tambien se libera la interfaz temporal de XYZ y sus variables.
+    (if (and *xyzt:dclid* (numberp savedcm) (numberp saveddz) (numberp savedpd))
+      (progn (xyzt:cleanup) (setvar "CMDECHO" savedcm) (setvar "DIMZIN" saveddz) (setvar "PDSIZE" savedpd)))
+    (princ (strcat "\nProcesar puntos del dibujo detenido: " (if msg msg "sin mensaje")))
+    (cond
+      ((> rollback-failed 0)
+        (princ (strcat "\nNo se pudieron restaurar " (itoa rollback-failed) " cambios; revise el dibujo y use U.")))
+      (*xyz:screen-log* (princ "\nSe restauraron los puntos modificados.")))
+    (setq *xyz:screen-log* nil *xyz:draw-sel* nil)
+    (princ))
+  (setq ss (cond (*xyz:draw-sel*) ((xyz:draw-select))))
+  (cond
+    ((null ss) (princ "\nNo se seleccionaron puntos; no se cambio nada."))
+    ((= mode 5)
+      (xyz:print-z-stats (xyzt:get 'before (xyz:draw-plan cfg ss nil)) "Z Min / Max - puntos del dibujo"))
+    (T
+      (if (= 0 (logand 1 (getvar "UNDOCTL"))) (xyzt:fail "Active DESHACER (UNDO) antes de modificar puntos."))
+      (vla-StartUndoMark doc) (setq mark T)
+      (setq plan (xyz:draw-plan cfg ss T))
+      (xyz:mark-edited-lots (xyzt:get 'lots plan) (nth mode xyz:draw-tags) *xyz:screen-log*)
+      (vla-EndUndoMark doc) (setq mark nil *xyz:screen-log* nil)
+      (vl-catch-all-apply 'vla-Regen (list doc 1))
+      (setq text (xyz:draw-text cfg plan "Puntos del dibujo procesados"))
+      (princ (strcat "\n" text)) (alert text)))
+  (setq *xyz:draw-sel* nil)
+  (princ))
 
 ;;; Pruebas integradas SIN modificar el dibujo. Ejecute XYZTEST.
 (defun xyzt:test-check (label actual expected tol)
@@ -1677,6 +1941,10 @@
   (xyzt:test-check "Etiqueta intervalo normal" (xyzt:class-label '("CLASE" -25.0 -24.5 (0 0 0))) "-25.00 a -24.50" nil)
   (xyzt:test-check "LAST de clases devuelve clase" (last '(("A" 1) ("B" 2))) '("B" 2) nil)
   (xyzt:test-check "LAST de poligono devuelve vertice" (last '((0 0) (1 0) (1 1))) '(1 1) nil)
+  (xyzt:test-check "Rango de punto del dibujo" (xyz:range-of -5 '((-10 0 1) (0 10 2))) 0 nil)
+  (xyzt:test-check "Rango de punto: frontera" (xyz:range-of 0 '((-10 0 1) (0 10 2))) 1 nil)
+  (xyzt:test-check "Rango de punto: ultimo incluye max" (xyz:range-of 10 '((-10 0 1) (0 10 2))) 1 nil)
+  (xyzt:test-check "Rango de punto: fuera" (xyz:range-of 11 '((-10 0 1) (0 10 2))) nil nil)
   (princ (strcat "\nXYZTEST: " (itoa *xyzt:test-ok*) " correctas; " (itoa *xyzt:test-bad*)
     " fallidas. No verifica DCL, ActiveX, archivos ni entidades CAD.")) (princ))
 (princ (strcat "\nXYZ-Tools " *xyzt:version* " cargado. Comandos XYZ / IXYZ / PZ / P-Z / IZ / OZ / ZM / XYZU | Ayuda XYZAYUDA | Pruebas XYZTEST"))

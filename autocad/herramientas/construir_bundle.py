@@ -31,7 +31,7 @@ import catalogo as cat  # noqa: E402
 import iconos
 import compat  # noqa: E402
 
-VERSION = "3.2.10"
+VERSION = "3.2.11"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -403,6 +403,79 @@ MALLA_PUNTOS_TIN = [
 ]
 
 
+# XYZ-Tools: el cuadro Procesar (PZ) también trabaja con PUNTOS DEL DIBUJO.
+# El código nuevo está en fuente/XYZ_PuntosDibujo.lsp; estos pares conectan el
+# cuadro y el flujo de Procesar. Cada texto viejo debe aparecer una sola vez.
+XYZ_DIBUJO = [
+    # versión de XYZ-Tools
+    (";;; XYZ-Tools 2.6.2 | 2026-11-05 | MEJORA DE COMANDOS",
+     ";;; XYZ-Tools 2.7.0 | 2026-12-23 | MEJORA DE COMANDOS"),
+    (";;; 2.6.2: corrige LAST en clases extremas, filtros por poligono y rangos Z.\n",
+     ";;; 2.7.0: Procesar trabaja tambien con PUNTOS DEL DIBUJO (Fuente de datos).\n"
+     ";;; 2.6.2: corrige LAST en clases extremas, filtros por poligono y rangos Z.\n"),
+    ('(setq *xyzt:version* "2.6.2")', '(setq *xyzt:version* "2.7.0")'),
+    ('label=\\"XYZ-Tools 2.6.2 - Importar, Procesar y Unir\\";',
+     'label=\\"XYZ-Tools 2.7.0 - Importar, Procesar y Unir\\";'),
+    ('label=\\"Procesar archivo Z...\\";', 'label=\\"Procesar Z (archivo o dibujo)...\\";'),
+    # cuadro Procesar: Fuente de datos + Seleccionar puntos
+    ('XYZ_PROCESS : dialog {label=\\"XYZ-Tools - Procesar archivo / Unir XYZ\\";:row {:edit_box {key=\\"file\\";',
+     'XYZ_PROCESS : dialog {label=\\"XYZ-Tools - Procesar puntos XYZ (archivo o dibujo) / Unir XYZ\\";'
+     ':row {:popup_list {key=\\"source\\";label=\\"Fuente de datos\\";width=50;}'
+     ':button {key=\\"pick_points\\";label=\\"Seleccionar puntos...\\";}'
+     ':text {key=\\"points_status\\";width=34;}}'
+     ':row {:edit_box {key=\\"file\\";'),
+    (':text {label=\\"IZ y ZM: puntos POINT. OZ: desplazamiento en Z mundial.\\";}',
+     ':text {label=\\"IZ y ZM: puntos POINT. OZ: desplazamiento en Z mundial.\\";}'
+     ':text {label=\\"Offset o rangos Z en el dibujo: PZ, Fuente Puntos del dibujo.\\";}'),
+    ("(setq xyz:process-keys '(\"file\" \"sep\"", "(setq xyz:process-keys '(\"source\" \"file\" \"sep\""),
+    ("(foreach pair '((\"operation\" . \"0\") (\"amount\" . \"0\")",
+     "(foreach pair '((\"source\" . \"0\") (\"operation\" . \"0\") (\"amount\" . \"0\")"),
+    ("  (xyzt:fill-popup \"operation\" '(\"Invertir Z\"",
+     "  (xyzt:fill-popup \"source\" xyz:draw-sources)\n  (xyzt:fill-popup \"operation\" '(\"Invertir Z\""),
+    ("  (action_tile \"cancel\" \"(xyz:process-exit 0)\")\n  (start_dialog))",
+     "  (action_tile \"cancel\" \"(xyz:process-exit 0)\")\n"
+     "  (action_tile \"pick_points\" \"(xyz:process-exit 7)\")\n"
+     "  (action_tile \"source\" \"(xyz:process-state)\")\n"
+     "  (xyz:process-state)\n"
+     "  (start_dialog))"),
+    # flujo de Procesar
+    ("  (setq *xyz:process-ui* *xyz:last-process* *xyz:files* nil code -1 result nil)\n",
+     "  (setq *xyz:process-ui* *xyz:last-process* *xyz:files* nil code -1 result nil *xyz:draw-sel* nil)\n"
+     "  (if (not (xyzt:get \"source\" *xyz:process-ui*)) (setq *xyz:process-ui* (xyzt:put \"source\" \"0\" *xyz:process-ui*)))\n"),
+    ("      (setq *xyz:process-ui* (xyzt:put \"operation\" \"4\" *xyz:process-ui*))\n",
+     "      (setq *xyz:process-ui* (xyzt:put \"operation\" \"4\" *xyz:process-ui*)\n"
+     "            *xyz:process-ui* (xyzt:put \"source\" \"0\" *xyz:process-ui*))\n"),
+    ("      ((member code '(1 6))\n        (setq validated (xyzt:try 'xyz:validate-process",
+     "      ((= code 7) (xyzt:try 'xyz:draw-select nil))\n"
+     "      ((and (member code '(1 6)) (= (xyzt:get \"source\" *xyz:process-ui*) \"1\"))\n"
+     "        (setq cfg (xyzt:try 'xyz:validate-draw (list *xyz:process-ui*)))\n"
+     "        (cond\n"
+     "          ((vl-catch-all-error-p cfg) (alert (xyzt:errmsg cfg)) (setq cfg nil code -1))\n"
+     "          ((= code 6)\n"
+     "            (setq validated (xyzt:try 'xyz:draw-preview (list cfg)))\n"
+     "            (if (vl-catch-all-error-p validated) (alert (xyzt:errmsg validated))))))\n"
+     "      ((member code '(1 6))\n        (setq validated (xyzt:try 'xyz:validate-process"),
+    ("  (setq *xyz:last-process* *xyz:process-ui*)\n  (if (= code 1)\n",
+     "  (setq *xyz:last-process* *xyz:process-ui*)\n"
+     "  (if (and (= code 1) (xyzt:get 'draw cfg)) (progn (xyz:draw-process cfg) (setq code 0)))\n"
+     "  (if (= code 1)\n"),
+    # P-Z con Fuente Archivo abre Procesar con Fuente Archivo
+    ("          (setq *xyz:last-process* (xyzt:put \"file\" path *xyz:last-process*)\n",
+     "          (setq *xyz:last-process* (xyzt:put \"file\" path *xyz:last-process*)\n"
+     "                *xyz:last-process* (xyzt:put \"source\" \"0\" *xyz:last-process*)\n"),
+    # ayuda y pruebas integradas
+    ("    \"Procesar: invierte Z, offset, rangos o elimina un rango.\\n\"\n",
+     "    \"Procesar: invierte Z, offset, rangos o elimina un rango.\\n\"\n"
+     "    \"Fuente Puntos del dibujo: lo mismo sobre POINT seleccionados (U deshace).\\n\"\n"),
+    ("  (princ (strcat \"\\nXYZTEST: \"",
+     "  (xyzt:test-check \"Rango de punto del dibujo\" (xyz:range-of -5 '((-10 0 1) (0 10 2))) 0 nil)\n"
+     "  (xyzt:test-check \"Rango de punto: frontera\" (xyz:range-of 0 '((-10 0 1) (0 10 2))) 1 nil)\n"
+     "  (xyzt:test-check \"Rango de punto: ultimo incluye max\" (xyz:range-of 10 '((-10 0 1) (0 10 2))) 1 nil)\n"
+     "  (xyzt:test-check \"Rango de punto: fuera\" (xyz:range-of 11 '((-10 0 1) (0 10 2))) nil nil)\n"
+     "  (princ (strcat \"\\nXYZTEST: \""),
+]
+
+
 def aplicar_parches(texto, parches, nombre, bitacora):
     for p in parches:
         if p.startswith("prefijo:"):
@@ -515,6 +588,20 @@ def aplicar_parches(texto, parches, nombre, bitacora):
             bitacora.append("  - opción Rellenar hasta el borde: donde termina la interpolación, la malla sigue hasta el borde del polígono subiendo con talud (50%)")
             bitacora.append("  - opción Seguir un arroyo: polígono a lo largo del cauce; en los tramos sin levantar proyecta cortes entre los puntos levantados a lo ancho del cauce, siguiendo su camino, con fondo 10% hacia el centro")
             bitacora.append("  - en el cuadro, el Porcentaje en talud y De orilla a orilla baja hacia el centro (%), guardados en MEMO_CONFIG")
+        elif p == "xyz-dibujo":
+            # Procesar (PZ): Fuente de datos Archivo o Puntos del dibujo
+            anexo, _ = leer_fuente("@fuente/XYZ_PuntosDibujo.lsp")
+            for viejo, nuevo_ in XYZ_DIBUJO:
+                v, w = ansi_crlf(viejo), ansi_crlf(nuevo_)
+                if texto.count(v) != 1:
+                    raise SystemExit("Parche xyz-dibujo fallido (%d veces): %r" % (texto.count(v), viejo[:70]))
+                texto = texto.replace(v, w)
+            prueba = ";;; Pruebas integradas SIN modificar el dibujo. Ejecute XYZTEST."
+            if texto.count(prueba) != 1:
+                raise SystemExit("Parche xyz-dibujo fallido: no se encontró la sección de pruebas")
+            texto = texto.replace(prueba, anexo + "\r\n" + prueba)
+            bitacora.append("  - Procesar (PZ): nueva Fuente de datos Archivo / Puntos del dibujo; con Puntos del dibujo, Invertir Z, Offset, Ajustar Z por rangos, Eliminar rango Z y Analizar Z trabajan sobre los POINT seleccionados (misma regla que en archivos, un solo deshacer, capas bloqueadas sin tocar, vista previa)")
+            bitacora.append("  - XYZ-Tools 2.7.0")
         elif p == "rs-libre":
             # RS: sin rejilla de 0.1 m; largo y ancho exactos (al centímetro)
             texto = reemplazar(texto, "(setvar \"SNAPUNIT\" '(0.1 0.1))",
@@ -2123,7 +2210,23 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.9 y 3.2.10: rellenar hasta el borde y seguir un arroyo (probar primero)
+## 1. Lo nuevo en 3.2.11: Procesar Z con puntos del dibujo (probar primero)
+
+En el cuadro *Procesar* de XYZ-Tools (`PZ`, o el botón *Procesar Z (archivo o dibujo)* de `XYZ`), la *Fuente de datos* puede ser un archivo (como antes) o **Puntos del dibujo**: el offset, los rangos, invertir, eliminar un rango y analizar se aplican a los POINT seleccionados.
+
+Para probar: unos POINT dibujados (por ejemplo, importados con `IXYZ`) con Z entre 1.5 y 4, y algunos justo en 2.00, 2.50, 3.00 y 3.50.
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| X1 | `PZ` | Arriba del cuadro está *Fuente de datos*. Con *Puntos del dibujo* se apagan Archivo, Lectura, Unión y Salida, y se enciende *Seleccionar puntos...* | |
+| X2 | *Puntos del dibujo*, Modo *Ajustar Z por rangos*, Rangos `3.00 3.50 -1.35; 2.50 3.00 -1.25;2.00 2.50 -0.85` → *Ejecutar* → selecciona los puntos → Enter | Dice cuántos puntos cambiaron en cada rango. El de 3.00 queda en 1.65, el de 3.50 en 2.15, el de 2.50 en 1.25 y el de 2.00 en 1.15; los que están fuera de los rangos no cambian | |
+| X3 | `U` | Todos los puntos regresan a su Z con un solo `U` | |
+| X4 | *Seleccionar puntos...* → selecciona → *Vista previa* | Dice cuántos cambiarían en cada rango, con ejemplos, y el dibujo no cambia. Luego *Ejecutar* ya no vuelve a pedir los puntos | |
+| X5 | Modo *Offset constante Z*, Offset `-0.50` → *Ejecutar* → selecciona, incluyendo puntos de una capa bloqueada | Los puntos bajan 0.50; los de la capa bloqueada no, y el resumen lo dice | |
+| X6 | *Fuente de datos: Archivo* con los mismos rangos sobre un archivo XYZ | Igual que antes: genera el archivo *_MOD* con las mismas Z que en X2 | |
+| X7 | Modo *Unir archivos XYZ* con *Puntos del dibujo* → *Ejecutar* | Avisa que Unir trabaja con archivos y vuelve al cuadro | |
+
+## 1a. Versión 3.2.9 y 3.2.10: rellenar hasta el borde y seguir un arroyo
 
 En el cuadro de `MLL`, con *Puntos con elevacion*, hay dos casillas aparte, para usos distintos, y debajo de cada una su porcentaje (3.2.10):
 
@@ -2189,7 +2292,7 @@ Una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orilla
 | 10 | Pocos puntos y un polígono (o 2 esquinas) mucho más grande que la zona de los puntos, con separación 0.50 | Dice *Malla ajustada a la zona de los puntos* y termina en segundos, sin la advertencia de millones de puntos | |
 | 11 | `MLL` con pocos puntos | Termina en segundos y la malla sale sólo en la zona de los puntos | |
 
-## 1a. Versión 3.2: AutoCAD y ZWCAD, en inglés y en español
+## 1c. Versión 3.2: AutoCAD y ZWCAD, en inglés y en español
 
 Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en español**, **AutoCAD en inglés**, **ZWCAD en español** y **ZWCAD en inglés**. En la columna OK anota cuál probaste (por ejemplo *ACAD-ES, ZW-EN*).
 
@@ -2236,7 +2339,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z24 | `PERFIL`: Cancelar en el cuadro, o Enter sin elegir líneas | Sale sin mensajes de error (en ZWCAD también) | |
 | Z25 | `EXR` y `EA` en ZWCAD con Excel instalado | Llenan Excel igual que en AutoCAD | |
 
-## 1b. Versión 3.0 y 3.1: MemoPRO, bacheo y áreas
+## 1d. Versión 3.0 y 3.1: MemoPRO, bacheo y áreas
 
 ### Instalación con el nombre nuevo
 
@@ -2288,7 +2391,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 19 | `CAS` sobre un círculo | "CIRCULO =PI*r²" (antes salía como RECTANGULO) | |
 | 20 | `HA2`, `AM2`, `QA`, `HAPREF`, `AHINFO` | Ya no existen (todo está en MAREA) | |
 
-## 1c. Versión 2.5
+## 1e. Versión 2.5
 
 ### Menú
 
@@ -2312,7 +2415,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 11 | `MEMO_CONFIG` → *patrón del tipo BASE* = `*BASE*,*BAS-*` | Las capas "BAS-..." se reconocen como BASE | |
 | 12 | `MEMO_CONFIG` → *tipos que son RELLENO* agrega SUBBASE | En RESUMEN, SUBBASE suma al relleno | |
 
-## 1d. Versión 2.4: EA
+## 1f. Versión 2.4: EA
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -2326,7 +2429,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 8 | Un texto "AREA..." en el membrete o en la capa NOTAS | Se ignora | |
 | 9 | `MEMO_CONFIG` → *EA: decimales* = 3 → `EA-HA` | El área se escribe con 3 decimales (12.500) aunque DIMZIN suprima ceros | |
 
-## 1e. Versión 2.3: malla de puntos desde curvas
+## 1g. Versión 2.3: malla de puntos desde curvas
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -2339,7 +2442,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 7 | Batimetría con curva de nivel 0: `MEMO_CONFIG` → *usar curvas con elevación 0* = `SI` | La curva 0 se toma en cuenta (antes se ignoraba siempre) | |
 | 8 | Compara el tiempo con la versión anterior en el mismo dibujo | Igual o más rápido (en las pruebas fue unas 9 veces más rápido) | |
 
-## 1f. Versión 2.2
+## 1h. Versión 2.2
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -2357,7 +2460,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 12 | `MEMO_CONFIG` → *Tablas: tomar datos del portapapeles* = `PREGUNTAR` → `COP` | Vuelve a preguntar antes de usar lo copiado | |
 | 13 | `MEMO_CONFIG` → *Un solo Deshacer...* = `NO` → abre otro dibujo → `COP` → `U` | Deshace paso por paso, como antes (sirve si algún comando se comportara raro) | |
 
-## 1g. Versión 2.1
+## 1i. Versión 2.1
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|

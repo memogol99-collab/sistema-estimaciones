@@ -73,7 +73,7 @@ ARCHIVOS = [
     ("LISP_Topografia/Borra_pol ( BPOL ).lsp",                 "Topografia/BPOL_BorraPol.lsp",               ["bpol-error"]),
     ("@fuente/TOPO_CLIPIT.lsp",                               "Topografia/CLIPIT.lsp",                      []),   # corregido (original en originales/)
     # --- Batimetría / Nube de puntos --------------------------------------
-    ("LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp",                "Batimetria/XYZ_Tools.lsp",                   []),
+    ("LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp",                "Batimetria/XYZ_Tools.lsp",                   ["xyz-dibujo"]),
     ("LISP_NubePuntos/PTO-INS-TEXTO  ( PIT ).lsp",             "Batimetria/PIT_PuntoInsTexto.lsp",           []),
     ("LISP_NubePuntos/perfil_transversal.lsp",                 "Batimetria/PERFIL_Transversal.lsp",          ["getfiled-c"]),
     # --- Bloques -----------------------------------------------------------
@@ -398,7 +398,7 @@ COMANDOS = {
     # XYZ
     "XYZ":          ("XYZ-Tools",        "Menú principal de XYZ-Tools (importar, procesar, unir, exportar).", "agua", "xyz"),
     "IXYZ":         ("Importar XYZ",     "Importa archivos XYZ con simbología por profundidad.", "import", "xyz"),
-    "PZ":           ("Procesar XYZ",     "Procesa archivos XYZ (5 modos de procesamiento).", "agua", "xyz"),
+    "PZ":           ("Procesar XYZ",     "Procesa puntos XYZ de un archivo o del dibujo: invertir, offset, rangos de Z, eliminar rango, Z mín/máx.", "agua", "xyz"),
     "P-Z":          ("Puntos Z",         "Herramientas de puntos (Procesa_Puntos).", "puntos", "xyz"),
     "XYZU":         ("Unir XYZ",         "Une varios archivos XYZ.", "fusion", "xyz"),
     "XYZUNIR":      ("Unir XYZ",         "Igual que XYZU.", "fusion", "xyz"),

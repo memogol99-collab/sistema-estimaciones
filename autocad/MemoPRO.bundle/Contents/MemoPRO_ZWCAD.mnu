@@ -1,4 +1,4 @@
-//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.10 para ZWCAD (menú clásico)
+//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.11 para ZWCAD (menú clásico)
 //  Archivo generado por construir_bundle.py: no editar a mano.
 //  Se carga con MEMO_MENU (o con MemoPRO_Instalar.lsp).
 ***MENUGROUP=MemoPRO_ZW
@@ -326,7 +326,7 @@ ID_ZP_X_Y [Exporta las coordenadas X Y de una polilínea a TXT.]
 ID_ZP_CCN_2 [Colorea curvas de nivel existentes por intervalos (no modifica geometría).]
 ID_ZP_XYZ [Menú principal de XYZ-Tools (importar, procesar, unir, exportar).]
 ID_ZP_IXYZ [Importa archivos XYZ con simbología por profundidad.]
-ID_ZP_PZ [Procesa archivos XYZ (5 modos de procesamiento).]
+ID_ZP_PZ [Procesa puntos XYZ de un archivo o del dibujo: invertir, offset, rangos de Z, eliminar rango, Z mín/máx.]
 ID_ZP_P_Z [Herramientas de puntos (Procesa_Puntos).]
 ID_ZP_XYZU [Une varios archivos XYZ.]
 ID_ZP_EXYZ [Exporta puntos seleccionados a XYZ.]

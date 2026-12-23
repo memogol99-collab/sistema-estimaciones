@@ -130,7 +130,8 @@ class Lisp:
                 else:
                     dest.append(a)
             f = Func(x[1], params, locales, x[3:])
-            self.glob[x[1]] = f
+            # como AutoLISP: (defun *error* ...) con *error* local queda local
+            self.set(x[1], f)
             return x[1]
         if h == "LAMBDA":
             params = list(x[1] or [])
