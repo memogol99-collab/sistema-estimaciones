@@ -41,7 +41,8 @@
       mpt:*t* nil mpt:*h* nil mpt:*nt* 0            ; triángulos, aristas vecinas, cuántas
       mpt:*hprev* nil mpt:*hnext* nil mpt:*htri* nil mpt:*hhash* nil  ; casco al triangular
       mpt:*nh* 1 mpt:*cx* 0.0 mpt:*cy* 0.0 mpt:*inicio* 0
-      mpt:*saltados* 0 mpt:*ultimo* 0 mpt:*lado2* 0.0 mpt:*capas* nil)
+      mpt:*saltados* 0 mpt:*ultimo* 0 mpt:*lado2* 0.0 mpt:*capas* nil
+      mpt:*proyectados* 0)                          ; puntos proyectados en un arroyo
 
 ;;; --- arreglos (safearray): acceso directo por índice ------------------
 ;; tipo: 3 = entero largo (vbLong), 5 = real (vbDouble)
@@ -468,8 +469,10 @@
       (setq mpt:*capas* (cons (cons (strcase lay) v) mpt:*capas*))
       v)))
 
-;; Pide los puntos (POINT con Z) y arma la red; devuelve lo de mpt:preparar
-(defun mpt:desde-dibujo (capa-malla / ss todos i d datos ocultos)
+;; Pide los puntos (POINT con Z) y arma la red; devuelve lo de mpt:preparar.
+;; arroyo: nil, o (dx dy) de la malla para seguir uno o más arroyos
+;; (MEMO_MallaArroyo.lsp): sus puntos proyectados se suman a los levantados.
+(defun mpt:desde-dibujo (capa-malla arroyo / ss todos i d datos ocultos cero extra)
   (princ "\nSeleccione los puntos con elevación (objetos PUNTO), o Enter para usar todos los visibles:")
   (setq ss (ssget '((0 . "POINT"))) mpt:*capas* nil i 0 ocultos 0)
   (if (null ss) (setq ss (ssget "X" '((0 . "POINT") (410 . "Model"))) todos T))
@@ -481,8 +484,13 @@
         (setq datos (cons (cons (cdr (assoc 8 d)) (cdr (assoc 10 d))) datos)))
       (setq i (1+ i))))
   (if (> ocultos 0) (princ (strcat "\n  " (itoa ocultos) " puntos en capas apagadas o congeladas: no se usan.")))
-  (if datos
-    (mpt:preparar datos capa-malla (= (strcase (mpt:cfg "MALLA_CURVA_CERO")) "SI") (mpt:cfg-num "MALLA_LADO_MAX"))
-    (progn
-      (princ "\nERROR: no hay puntos (POINT) para interpolar. Impórtelos con ICE o IXYZ.")
-      nil)))
+  (setq cero (= (strcase (mpt:cfg "MALLA_CURVA_CERO")) "SI") mpt:*proyectados* 0)
+  (cond
+    ((null datos)
+     (princ "\nERROR: no hay puntos (POINT) para interpolar. Impórtelos con ICE o IXYZ.")
+     nil)
+    ((and arroyo (null (setq extra (mpa:arroyos datos capa-malla cero (car arroyo) (cadr arroyo)))))
+     nil)
+    (T
+     (setq mpt:*proyectados* (length (cdr extra)))
+     (mpt:preparar (append datos (cdr extra)) capa-malla cero (mpt:cfg-num "MALLA_LADO_MAX")))))

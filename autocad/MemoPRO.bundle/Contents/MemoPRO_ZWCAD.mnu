@@ -1,4 +1,4 @@
-//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.6 para ZWCAD (menú clásico)
+//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.7 para ZWCAD (menú clásico)
 //  Archivo generado por construir_bundle.py: no editar a mano.
 //  Se carga con MEMO_MENU (o con MemoPRO_Instalar.lsp).
 ***MENUGROUP=MemoPRO_ZW
@@ -308,7 +308,7 @@ ID_ZP_UPP [Une puntos con una polilínea.]
 ID_ZP_PCC [Clasifica puntos y textos de CivilCAD en capas.]
 ID_ZP_CCN [Colorea curvas de nivel existentes por intervalos (no modifica geometría).]
 ID_ZP_ECN [Asigna elevación a curvas de nivel y las etiqueta (menú principal).]
-ID_ZP_MALLA_PUNTOS [Genera malla de puntos desde puntos con elevación (red de triángulos) o desde curvas de nivel, con coloreo y etiquetas.]
+ID_ZP_MALLA_PUNTOS [Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas.]
 ID_ZP_CLIPIT [Recorta una imagen con una polilínea cerrada (rectángulo o polígono).]
 ID_ZP_UPPA [UPP con referencia a objetos automática (nodo, punto medio, intersección).]
 ID_ZP_EXPORTAR_PUNTOS [Exporta puntos a CSV.]
@@ -410,7 +410,7 @@ TBB_MEMOPRO_7_UPP [Une puntos con una polilínea.]
 TBB_MEMOPRO_7_PCC [Clasifica puntos y textos de CivilCAD en capas.]
 TBB_MEMOPRO_7_CCN [Colorea curvas de nivel existentes por intervalos (no modifica geometría).]
 TBB_MEMOPRO_7_ECN [Asigna elevación a curvas de nivel y las etiqueta (menú principal).]
-TBB_MEMOPRO_7_MALLA_PUNTOS [Genera malla de puntos desde puntos con elevación (red de triángulos) o desde curvas de nivel, con coloreo y etiquetas.]
+TBB_MEMOPRO_7_MALLA_PUNTOS [Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas.]
 TBB_MEMOPRO_7_CLIPIT [Recorta una imagen con una polilínea cerrada (rectángulo o polígono).]
 TBB_MEMOPRO_8_X_Y [Exporta las coordenadas X Y de una polilínea a TXT.]
 TBB_MEMOPRO_8_CCN [Colorea curvas de nivel existentes por intervalos (no modifica geometría).]

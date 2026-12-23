@@ -31,6 +31,16 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.7
+
+* **Malla siguiendo un arroyo** (`MALLA-PUNTOS` / `MLL`, con *Puntos con elevación*): para un arroyo que no se pudo levantar, con puntos sólo a los lados.
+  * Se dibuja una **polilínea cerrada a lo largo del cauce**: sus lados largos son las orillas. En el cuadro se marca *Seguir un arroyo* y, después de los puntos, se selecciona el polígono (Enter = sin arroyo; se pueden seleccionar varios).
+  * Los extremos del polígono se encuentran solos: se marcan en pantalla (orillas en amarillo y azul, extremos en rojo) y se confirman con Enter; con *No* se indican con un clic junto a cada extremo.
+  * Las orillas se unen con cortes de orilla a orilla y sobre el eje del arroyo se mide el cadenamiento. De cada lado se toma el **último punto levantado** (el más cercano a la orilla); a lo largo del arroyo su Z va de uno a otro con la pendiente entre ellos, aunque estén lejos: sigue las curvas del arroyo, no la línea recta.
+  * En cada corte: del último punto de cada lado baja con **talud de 50%** hasta la orilla del polígono; de una orilla a la otra el fondo va en línea recta (la diferencia entre los lados) y además baja **10% hacia el centro**, para que quede acanalado. Se cambian en `MEMO_CONFIG` → *Malla siguiendo un arroyo: pendiente (%) ...* (0 = sin talud / fondo recto).
+  * Esos puntos proyectados se suman a los levantados para la red de triángulos (*Puntos utilizados: N + M proyectados en el arroyo*). Un punto levantado dentro del cauce se respeta tal cual.
+  * Sólo se usan los puntos a menos de 30 m (o 3 anchos del cauce) de las orillas; para buscar más lejos: `MEMO_CONFIG` → *Malla siguiendo un arroyo: distancia máx. de los puntos a las orillas*.
+
 ## Novedades 3.2.6
 
 * **Malla desde puntos más rápida**: la malla sólo cubre la zona de los puntos seleccionados. Con un polígono o unas esquinas mucho más grandes que esa zona (por ejemplo 800 × 1200 m a 0.50 m con unos cuantos puntos) se calculaban millones de nodos vacíos y tardaba horas; ahora dice *Malla ajustada a la zona de los puntos* y quedan los mismos nodos. Si los puntos quedan fuera del área elegida, avisa y no crea nada.

@@ -1,4 +1,4 @@
-# Lista de pruebas - MemoPRO 3.2.6
+# Lista de pruebas - MemoPRO 3.2.7
 
 > Archivo generado por `herramientas/construir_bundle.py`, a partir de `catalogo.py`.
 > Imprime esta lista o cópiala a Excel y marca cada prueba.
@@ -6,11 +6,27 @@
 ## 0. Prueba automática (2 minutos, en cada programa)
 
 1. Abre un **dibujo nuevo** (con plantilla vacía) en AutoCAD o en ZWCAD.
-2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.6 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
+2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.7 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.5 y 3.2.6: malla de puntos desde PUNTOS (probar primero)
+## 1. Lo nuevo en 3.2.7: malla siguiendo un arroyo (probar primero)
+
+Para un arroyo que no se pudo levantar: dibuja una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orillas) y usa la casilla *Seguir un arroyo* de `MLL`.
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| A1 | `MLL` → *Puntos con elevacion* + *Seguir un arroyo* → polígono o esquinas → Enter (todos los puntos) → selecciona el polígono del arroyo | Marca las orillas en amarillo y azul y los extremos en rojo y pregunta *¿Están bien?* | |
+| A2 | Enter (Sí) | Dice *Arroyo: eje de ... m*, *Puntos de los lados: ...*, *Cauce: ... puntos proyectados* y *Talud de 50% ... fondo con 10% hacia el centro* | |
+| A3 | Revisa la malla dentro del cauce | Sigue las curvas del arroyo: baja a lo largo con la pendiente entre los puntos levantados, aunque estén lejos | |
+| A4 | Revisa un corte de lado a lado | Del último punto levantado de cada lado baja al 50% hasta la orilla del polígono, y de cada orilla baja al 10% hacia el centro | |
+| A5 | Responde *No* a *¿Están bien?* y haz clic junto a cada extremo del arroyo | Sale lo mismo que con los extremos que encontró solo | |
+| A6 | `MEMO_CONFIG`: *talud* = 0 y *fondo* = 0 → `MLL` | De orilla a orilla el cauce queda en línea recta (sin canal) | |
+| A7 | Un arroyo sin puntos de un lado | Avisa *no hay puntos con elevación de un lado del arroyo* y no crea la malla | |
+| A8 | Enter en lugar de seleccionar el polígono del arroyo | Dice *Sin arroyo.* y hace la malla normal | |
+| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.7* | |
+
+## 1b. Versión 3.2.5 y 3.2.6: malla de puntos desde PUNTOS
 
 `MALLA-PUNTOS` (`MLL`) ahora interpola también desde **puntos con elevación**, con una red de triángulos como la de CivilCAD.
 
@@ -26,7 +42,7 @@
 | 8 | Malla de más de 50000 puntos: responde N a la advertencia | Dice *Cancelado* y no crea puntos (antes los creaba igual) | |
 | 9 | Una nube grande (10 000 puntos o más) | Anota cuánto tarda en tu equipo | |
 | 10 | Pocos puntos y un polígono (o 2 esquinas) mucho más grande que la zona de los puntos, con separación 0.50 | Dice *Malla ajustada a la zona de los puntos* y termina en segundos, sin la advertencia de millones de puntos | |
-| 11 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.6* | |
+| 11 | `MLL` con pocos puntos | Termina en segundos y la malla sale sólo en la zona de los puntos | |
 
 ## 1a. Versión 3.2: AutoCAD y ZWCAD, en inglés y en español
 
@@ -40,7 +56,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
 | Z1c | Con una copia vieja en `%APPDATA%\Autodesk\ApplicationPlugins\MEMO_SISTEMA.bundle` (o `MemoPRO.bundle`): `INSTALAR.bat` | La borra antes de pedir permiso de administrador. Al abrir AutoCAD ya no sale *MEMO SISTEMA 2.5.2 listo* ni *se reemplazó la versión...* | |
 | Z1d | Con una carpeta vieja que tenga `MEMO_Cargador.lsp` dentro de `C:\Program Files\Autodesk\AutoCAD 20xx\Support`: `INSTALAR.bat` | Al final dice *ATENCION: hay copias viejas ... dentro de AutoCAD* con esa carpeta (o el `.bundle` completo) y **no** la borra | |
-| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.6 listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
+| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.7 listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
 | Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de MemoPRO instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\MemoPRO` (misma versión) no sale ese aviso | |
 | Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú MemoPRO queda en la barra de menús | |
 | Z2c | AutoCAD: ficha *MemoPRO* | Paneles en el orden del menú Memo original (Textos, Secciones, Hatch, Estimaciones, Bacheo, Vistas / Layout, Nube de Puntos, Topografía, Batimetría, Bloques, MEMO), cada uno con los comandos que tenía ese grupo | |
@@ -324,7 +340,7 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | `PCC` | Clasifica puntos y textos de CivilCAD en capas. | |
 | `CCN` | Colorea curvas de nivel existentes por intervalos (no modifica geometría). | |
 | `ECN` | Asigna elevación a curvas de nivel y las etiqueta (menú principal). | |
-| `MALLA-PUNTOS` | Genera malla de puntos desde puntos con elevación (red de triángulos) o desde curvas de nivel, con coloreo y etiquetas. | |
+| `MALLA-PUNTOS` | Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas. | |
 | `CLIPIT` | Recorta una imagen con una polilínea cerrada (rectángulo o polígono). | |
 | `UPPA` | UPP con referencia a objetos automática (nodo, punto medio, intersección). | |
 | `EXPORTAR-PUNTOS` | Exporta puntos a CSV. | |

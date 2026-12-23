@@ -31,7 +31,7 @@ import catalogo as cat  # noqa: E402
 import iconos
 import compat  # noqa: E402
 
-VERSION = "3.2.6"
+VERSION = "3.2.7"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -136,7 +136,8 @@ MALLA_PUNTOS_TIN = [
     # opción recordada mientras el dibujo esté abierto
     ('(setq *mp-def-csv-nom*     "MALLA_PUNTOS")\n',
      '(setq *mp-def-csv-nom*     "MALLA_PUNTOS")\n'
-     '(setq *mp-def-datos*      "PUNTOS")    ; PUNTOS o CURVAS (recuerda la última mientras el dibujo esté abierto)\n'),
+     '(setq *mp-def-datos*      "PUNTOS")    ; PUNTOS o CURVAS (recuerda la última mientras el dibujo esté abierto)\n'
+     '(setq *mp-def-arroyo*     "0")         ; 1 = desde puntos, seguir un arroyo (polígono a lo largo del cauce)\n'),
     # cuadro: Interpolar desde (o) Puntos con elevación ( ) Curvas de nivel
     ('  (write-line "      label = \\"Malla de Puntos\\";" f)\n',
      '  (write-line "      label = \\"Malla de Puntos\\";" f)\n'
@@ -146,18 +147,30 @@ MALLA_PUNTOS_TIN = [
      '  (write-line "          : radio_button { key = \\"rb_puntos\\"; label = \\"Puntos con elevacion\\"; }" f)\n'
      '  (write-line "          : radio_button { key = \\"rb_curvas\\"; label = \\"Curvas de nivel\\"; }" f)\n'
      '  (write-line "        }" f)\n'
+     '  (write-line "      }" f)\n'
+     '  (write-line "      : row {" f)\n'
+     '  (write-line "        : text { label = \\"\\"; width = 18; fixed_width = true; }" f)\n'
+     '  (write-line "        : toggle { key = \\"tgl_arroyo\\"; label = \\"Seguir un arroyo (poligono a lo largo del cauce; con Puntos)\\"; }" f)\n'
      '  (write-line "      }" f)\n'),
     ('    (if (= (get_tile "eb_csv_nom") "") "MALLA_PUNTOS" (get_tile "eb_csv_nom"))\n',
      '    (if (= (get_tile "eb_csv_nom") "") "MALLA_PUNTOS" (get_tile "eb_csv_nom"))\n'
-     '    (if (= (get_tile "rb_curvas") "1") "CURVAS" "PUNTOS")\n'),
+     '    (if (= (get_tile "rb_curvas") "1") "CURVAS" "PUNTOS")\n'
+     '    (get_tile "tgl_arroyo")\n'),
     ('(defun mp:dlg-inicializar ()\n',
      '(defun mp:dlg-inicializar ()\n'
-     '  (set_tile (if (= *mp-def-datos* "CURVAS") "rb_curvas" "rb_puntos") "1")\n'),
+     '  (set_tile (if (= *mp-def-datos* "CURVAS") "rb_curvas" "rb_puntos") "1")\n'
+     '  (set_tile "tgl_arroyo" (if (= *mp-def-arroyo* "1") "1" "0"))\n'),
     # ayuda
     ('      "1. Configure las distancias de la malla (X/Y).\\n"\n',
      '      "1. Elija de donde interpolar:\\n"\n'
      '      "   - PUNTOS con elevacion: red de triangulos (TIN), como\\n"\n'
      '      "     CivilCAD. La malla pasa por los puntos medidos.\\n"\n'
+     '      "   - Seguir un arroyo (con PUNTOS): seleccione un poligono\\n"\n'
+     '      "     cerrado a lo largo del cauce; con los puntos de cada\\n"\n'
+     '      "     lado proyecta cortes dentro del cauce siguiendo su\\n"\n'
+     '      "     camino, con la pendiente entre cortes lejanos;\\n"\n'
+     '      "     talud 50% a la orilla y fondo 10% al centro\\n"\n'
+     '      "     (MEMO_CONFIG: MALLA_ARROYO_TALUD y _FONDO).\\n"\n'
      '      "   - CURVAS de nivel: entre la curva cercana y la siguiente.\\n"\n'
      '      "   Configure las distancias de la malla (X/Y).\\n"\n'),
     ('      "  - O indicar el area de la malla (No).\\n\\n"\n',
@@ -174,28 +187,32 @@ MALLA_PUNTOS_TIN = [
     # comando
     ('  resp-poly resp-poly-ok old-pdmode old-pdsize)\n',
      '  resp-poly resp-poly-ok old-pdmode old-pdsize\n'
-     '  datos-modo red-info caja i0 i1 j0 j1)\n'),
+     '  datos-modo red-info caja i0 i1 j0 j1 arroyo-on)\n'),
     ('    (if old-pdsize (setvar "PDSIZE" old-pdsize))\n    (if (not (wcmatch (strcase msg)',
      '    (if old-pdsize (setvar "PDSIZE" old-pdsize))\n    (mpt:liberar)\n    (if (not (wcmatch (strcase msg)'),
     ('  (setq csv-nom          (nth 16 cfg))\n',
      '  (setq csv-nom          (nth 16 cfg))\n'
      '  (setq datos-modo (if (= (nth 17 cfg) "CURVAS") "CURVAS" "PUNTOS"))\n'
-     '  (setq *mp-def-datos* datos-modo)\n'),
+     '  (setq *mp-def-datos* datos-modo)\n'
+     '  (setq *mp-def-arroyo* (if (= (nth 18 cfg) "1") "1" "0")\n'
+     '        arroyo-on (and (= datos-modo "PUNTOS") (= *mp-def-arroyo* "1")))\n'),
     ('MALLA DE PUNTOS v4.7 + MEMO (entre curvas)', 'MALLA DE PUNTOS v4.7 + MemoPRO ' + VERSION + ' (puntos o curvas)'),
     ('  (princ (strcat "\\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))\n',
      '  (princ (strcat "\\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))\n'
      '  (princ (strcat "\\n  Interpolar desde: "\n'
-     '    (if (= datos-modo "CURVAS") "CURVAS DE NIVEL" "PUNTOS con elevación (red de triángulos)")))\n'),
+     '    (cond ((= datos-modo "CURVAS") "CURVAS DE NIVEL")\n'
+     '          (arroyo-on "PUNTOS con elevación, siguiendo un arroyo")\n'
+     '          (T "PUNTOS con elevación (red de triángulos)"))))\n'),
     # 5) puntos: red de triángulos; curvas: como antes
     (';; 5) Buscar curvas y preparar capas\n', ';; 5) Puntos o curvas, y capas de color\n'),
     ('  (if ok\n    (progn\n      (princ "\\nBuscando curvas con elevacion...")\n',
      '  (if (and ok (= datos-modo "PUNTOS"))\n'
      '    (progn\n'
-     '      (setq red-info (mpt:desde-dibujo pt-layer))\n'
+     '      (setq red-info (mpt:desde-dibujo pt-layer (if arroyo-on (list mp-dx mp-dy))))\n'
      '      (if (not red-info)\n'
      '        (setq ok nil)\n'
      '        (progn\n'
-     '          (setq contour-count (car red-info))\n'
+     '          (setq contour-count (- (car red-info) mpt:*proyectados*))\n'
      '          (if color-on\n'
      '            (progn\n'
      '              (setq min-z (cadr red-info) max-z (caddr red-info))\n'
@@ -286,6 +303,8 @@ MALLA_PUNTOS_TIN = [
     ('      (princ (strcat "\\n  Curvas utilizadas: " (itoa contour-count)))\n',
      '      (if red-info\n'
      '        (princ (strcat "\\n  Puntos utilizados: " (itoa contour-count)\n'
+     '                       (if (> mpt:*proyectados* 0)\n'
+     '                         (strcat " + " (itoa mpt:*proyectados*) " proyectados en el arroyo") "")\n'
      '                       " (" (itoa (nth 3 red-info)) " triángulos)"))\n'
      '        (princ (strcat "\\n  Curvas utilizadas: " (itoa contour-count)))\n'
      '      )\n'),
@@ -399,7 +418,8 @@ def aplicar_parches(texto, parches, nombre, bitacora):
         elif p == "malla-puntos-tin":
             # MALLA-PUNTOS también desde PUNTOS con elevación (red de triángulos)
             anexo, _ = leer_fuente("@fuente/MEMO_MallaTIN.lsp")
-            texto = anexo + "\r\n" + texto
+            arroyo, _ = leer_fuente("@fuente/MEMO_MallaArroyo.lsp")
+            texto = anexo + "\r\n" + arroyo + "\r\n" + texto
             for viejo, nuevo_ in MALLA_PUNTOS_TIN:
                 v, w = ansi_crlf(viejo), ansi_crlf(nuevo_)
                 if texto.count(v) != 1:
@@ -409,6 +429,7 @@ def aplicar_parches(texto, parches, nombre, bitacora):
             bitacora.append("  - BATIMETRIA sólo invierte la escala de colores (antes invertía también el rango y todos los puntos salían de un color)")
             bitacora.append("  - al responder No a la advertencia de muchos puntos ya no genera la malla")
             bitacora.append("  - desde puntos, la malla sólo cubre la zona de los puntos (con un polígono mucho mayor salían millones de nodos vacíos)")
+            bitacora.append("  - opción Seguir un arroyo: polígono a lo largo del cauce; con los puntos de cada lado proyecta cortes dentro del cauce siguiendo su camino, con talud a la orilla y fondo hacia el centro")
         elif p == "rs-libre":
             # RS: sin rejilla de 0.1 m; largo y ancho exactos (al centímetro)
             texto = reemplazar(texto, "(setvar \"SNAPUNIT\" '(0.1 0.1))",
@@ -2017,7 +2038,23 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.5 y 3.2.6: malla de puntos desde PUNTOS (probar primero)
+## 1. Lo nuevo en 3.2.7: malla siguiendo un arroyo (probar primero)
+
+Para un arroyo que no se pudo levantar: dibuja una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orillas) y usa la casilla *Seguir un arroyo* de `MLL`.
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| A1 | `MLL` → *Puntos con elevacion* + *Seguir un arroyo* → polígono o esquinas → Enter (todos los puntos) → selecciona el polígono del arroyo | Marca las orillas en amarillo y azul y los extremos en rojo y pregunta *¿Están bien?* | |
+| A2 | Enter (Sí) | Dice *Arroyo: eje de ... m*, *Puntos de los lados: ...*, *Cauce: ... puntos proyectados* y *Talud de 50% ... fondo con 10% hacia el centro* | |
+| A3 | Revisa la malla dentro del cauce | Sigue las curvas del arroyo: baja a lo largo con la pendiente entre los puntos levantados, aunque estén lejos | |
+| A4 | Revisa un corte de lado a lado | Del último punto levantado de cada lado baja al 50% hasta la orilla del polígono, y de cada orilla baja al 10% hacia el centro | |
+| A5 | Responde *No* a *¿Están bien?* y haz clic junto a cada extremo del arroyo | Sale lo mismo que con los extremos que encontró solo | |
+| A6 | `MEMO_CONFIG`: *talud* = 0 y *fondo* = 0 → `MLL` | De orilla a orilla el cauce queda en línea recta (sin canal) | |
+| A7 | Un arroyo sin puntos de un lado | Avisa *no hay puntos con elevación de un lado del arroyo* y no crea la malla | |
+| A8 | Enter en lugar de seleccionar el polígono del arroyo | Dice *Sin arroyo.* y hace la malla normal | |
+| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.7* | |
+
+## 1b. Versión 3.2.5 y 3.2.6: malla de puntos desde PUNTOS
 
 `MALLA-PUNTOS` (`MLL`) ahora interpola también desde **puntos con elevación**, con una red de triángulos como la de CivilCAD.
 
@@ -2033,7 +2070,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | 8 | Malla de más de 50000 puntos: responde N a la advertencia | Dice *Cancelado* y no crea puntos (antes los creaba igual) | |
 | 9 | Una nube grande (10 000 puntos o más) | Anota cuánto tarda en tu equipo | |
 | 10 | Pocos puntos y un polígono (o 2 esquinas) mucho más grande que la zona de los puntos, con separación 0.50 | Dice *Malla ajustada a la zona de los puntos* y termina en segundos, sin la advertencia de millones de puntos | |
-| 11 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.6* | |
+| 11 | `MLL` con pocos puntos | Termina en segundos y la malla sale sólo en la zona de los puntos | |
 
 ## 1a. Versión 3.2: AutoCAD y ZWCAD, en inglés y en español
 
