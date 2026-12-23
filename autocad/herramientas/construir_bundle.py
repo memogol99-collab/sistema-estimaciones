@@ -31,7 +31,7 @@ import catalogo as cat  # noqa: E402
 import iconos
 import compat  # noqa: E402
 
-VERSION = "3.2.5"
+VERSION = "3.2.6"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -174,14 +174,14 @@ MALLA_PUNTOS_TIN = [
     # comando
     ('  resp-poly resp-poly-ok old-pdmode old-pdsize)\n',
      '  resp-poly resp-poly-ok old-pdmode old-pdsize\n'
-     '  datos-modo red-info)\n'),
+     '  datos-modo red-info caja i0 i1 j0 j1)\n'),
     ('    (if old-pdsize (setvar "PDSIZE" old-pdsize))\n    (if (not (wcmatch (strcase msg)',
      '    (if old-pdsize (setvar "PDSIZE" old-pdsize))\n    (mpt:liberar)\n    (if (not (wcmatch (strcase msg)'),
     ('  (setq csv-nom          (nth 16 cfg))\n',
      '  (setq csv-nom          (nth 16 cfg))\n'
      '  (setq datos-modo (if (= (nth 17 cfg) "CURVAS") "CURVAS" "PUNTOS"))\n'
      '  (setq *mp-def-datos* datos-modo)\n'),
-    ('MALLA DE PUNTOS v4.7 + MEMO (entre curvas)', 'MALLA DE PUNTOS v4.7 + MEMO (puntos o curvas)'),
+    ('MALLA DE PUNTOS v4.7 + MEMO (entre curvas)', 'MALLA DE PUNTOS v4.7 + MemoPRO ' + VERSION + ' (puntos o curvas)'),
     ('  (princ (strcat "\\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))\n',
      '  (princ (strcat "\\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))\n'
      '  (princ (strcat "\\n  Interpolar desde: "\n'
@@ -226,6 +226,52 @@ MALLA_PUNTOS_TIN = [
      '                  ;; MemoPRO: BATIMETRIA sólo invierte la escala de colores; antes invertía\n'
      '                  ;; también este rango (no la Z de cada punto) y todo salía de un color\n'),
     # 6) Z de cada punto de la malla
+    # 6) desde puntos, la malla sólo cubre la zona de los puntos (mismos nodos)
+    ('      (if (< mp-ny 1) (setq mp-ny 1))\n'
+     '      (setq total (* (1+ mp-nx) (1+ mp-ny)))\n'
+     '      (if (and use-poly (not (= use-poly "N")))\n'
+     '        (princ (strcat\n'
+     '          "\\nMalla: " (itoa (1+ mp-nx)) " x " (itoa (1+ mp-ny))\n'
+     '          " = " (itoa total) " pts (poligono)."\n'
+     '        ))\n'
+     '        (princ (strcat\n'
+     '          "\\nMalla: " (itoa (1+ mp-nx)) " x " (itoa (1+ mp-ny))\n'
+     '          " = " (itoa total) " pts."\n'
+     '        ))\n'
+     '      )\n'
+     '      (if (> total *mp-max-pts*)\n',
+     '      (if (< mp-ny 1) (setq mp-ny 1))\n'
+     '      ;; MemoPRO: desde puntos, sólo las filas y columnas de la zona de los\n'
+     '      ;; puntos (fuera de ella no hay malla). Con un polígono mucho más grande\n'
+     '      ;; salían millones de nodos vacíos y tardaba horas. Los nodos son los mismos.\n'
+     '      (if red-info\n'
+     '        (progn\n'
+     '          (setq caja (nth 6 red-info))\n'
+     '          (if (or (> (car caja) xmax) (< (caddr caja) xmin)\n'
+     '                  (> (cadr caja) ymax) (< (cadddr caja) ymin))\n'
+     '            (progn\n'
+     '              (princ "\\nLos puntos con elevación quedan fuera del área de la malla: no se crea nada.")\n'
+     '              (setq ok nil))\n'
+     '            (progn\n'
+     '              (setq i0 (max 0 (fix (/ (- (car caja) xmin) mp-dx)))\n'
+     '                    i1 (min mp-nx (1+ (fix (/ (- (caddr caja) xmin) mp-dx))))\n'
+     '                    j0 (max 0 (fix (/ (- (cadr caja) ymin) mp-dy)))\n'
+     '                    j1 (min mp-ny (1+ (fix (/ (- (cadddr caja) ymin) mp-dy)))))\n'
+     '              (if (or (> i0 0) (< i1 mp-nx) (> j0 0) (< j1 mp-ny))\n'
+     '                (progn\n'
+     '                  (princ (strcat "\\nMalla ajustada a la zona de los puntos (el área completa daba "\n'
+     '                                 (itoa (1+ mp-nx)) " x " (itoa (1+ mp-ny)) ")."))\n'
+     '                  (setq xmin (+ xmin (* i0 mp-dx)) ymin (+ ymin (* j0 mp-dy))\n'
+     '                        mp-nx (- i1 i0) mp-ny (- j1 j0))))))))\n'
+     '      (setq total (* (1+ mp-nx) (1+ mp-ny)))\n'
+     '      (if ok\n'
+     '        (princ (strcat\n'
+     '          "\\nMalla: " (itoa (1+ mp-nx)) " x " (itoa (1+ mp-ny))\n'
+     '          " = " (itoa total) " pts"\n'
+     '          (if (and use-poly (not (= use-poly "N"))) " (poligono)." ".")\n'
+     '        ))\n'
+     '      )\n'
+     '      (if (and ok (> total *mp-max-pts*))\n'),
     ('(setq gz (mpi:elevacion pt prepared-curves power))',
      '(setq gz (if red-info (mpt:z pt) (mpi:elevacion pt prepared-curves power)))'),
     # No a la advertencia de muchos puntos: no generar
@@ -362,6 +408,7 @@ def aplicar_parches(texto, parches, nombre, bitacora):
             bitacora.append("  - interpola también desde PUNTOS con elevación: red de triángulos (TIN de Delaunay) y plano de cada triángulo; opción Puntos / Curvas en el cuadro")
             bitacora.append("  - BATIMETRIA sólo invierte la escala de colores (antes invertía también el rango y todos los puntos salían de un color)")
             bitacora.append("  - al responder No a la advertencia de muchos puntos ya no genera la malla")
+            bitacora.append("  - desde puntos, la malla sólo cubre la zona de los puntos (con un polígono mucho mayor salían millones de nodos vacíos)")
         elif p == "rs-libre":
             # RS: sin rejilla de 0.1 m; largo y ancho exactos (al centímetro)
             texto = reemplazar(texto, "(setvar \"SNAPUNIT\" '(0.1 0.1))",
@@ -1970,7 +2017,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.5: malla de puntos desde PUNTOS (probar primero)
+## 1. Lo nuevo en 3.2.5 y 3.2.6: malla de puntos desde PUNTOS (probar primero)
 
 `MALLA-PUNTOS` (`MLL`) ahora interpola también desde **puntos con elevación**, con una red de triángulos como la de CivilCAD.
 
@@ -1985,6 +2032,8 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | 7 | Vuelve a abrir `MLL` en el mismo dibujo | El cuadro trae marcada la última opción (Puntos o Curvas) | |
 | 8 | Malla de más de 50000 puntos: responde N a la advertencia | Dice *Cancelado* y no crea puntos (antes los creaba igual) | |
 | 9 | Una nube grande (10 000 puntos o más) | Anota cuánto tarda en tu equipo | |
+| 10 | Pocos puntos y un polígono (o 2 esquinas) mucho más grande que la zona de los puntos, con separación 0.50 | Dice *Malla ajustada a la zona de los puntos* y termina en segundos, sin la advertencia de millones de puntos | |
+| 11 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.6* | |
 
 ## 1a. Versión 3.2: AutoCAD y ZWCAD, en inglés y en español
 

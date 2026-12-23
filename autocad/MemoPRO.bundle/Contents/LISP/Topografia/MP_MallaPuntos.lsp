@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.5 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.6 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp
 ;;; Parches aplicados: quitar-mp, malla-entrecurvas, malla-puntos-tin
 
@@ -375,7 +375,8 @@
 ;; datos: lista de (capa x y z). Deja fuera los puntos de la capa de la
 ;; malla (son de una malla anterior) y los de Z = 0 (salvo cero = T); junta
 ;; los repetidos (misma X,Y) promediando su Z, y arma la red.
-;; Devuelve (puntos zmin zmax triángulos lado-típico lado-mayor) o nil.
+;; Devuelve (puntos zmin zmax triángulos lado-típico lado-mayor (x0 y0 x1 y1))
+;; o nil; (x0 y0 x1 y1) es el rectángulo de los puntos usados.
 (defun mpt:preparar (datos capa-malla cero lado-max / pts de-malla ceros x0 y0 x1 y1 m u
                        lx ly lz rx ry rz claves xx yy z gx gy gs cuenta rep n zmin zmax ntri lados)
   (setq de-malla 0 ceros 0 x0 1e99 y0 1e99 x1 -1e99 y1 -1e99 zmin 1e99 zmax -1e99)
@@ -455,7 +456,7 @@
           (princ (strcat "\n  Sin malla en triángulos con un lado mayor de " (rtos lado-max 2 2)
                          " (MEMO_CONFIG > MALLA_LADO_MAX)."))
           (princ "\n  La malla cubre el contorno de los puntos; para quitar triángulos largos sobre zonas sin datos: MEMO_CONFIG > MALLA_LADO_MAX."))
-        (list n zmin zmax ntri (car lados) (cadr lados)))))))
+        (list n zmin zmax ntri (car lados) (cadr lados) (list x0 y0 x1 y1)))))))
 
 ;; Libera la memoria de la red
 (defun mpt:liberar ()
@@ -1645,7 +1646,7 @@
   lista-previas idx poly-idx dcl-id ruta-dcl
   old-osmode lay-ent lay-name lay-data draw-ok ent-new
   resp-poly resp-poly-ok old-pdmode old-pdsize
-  datos-modo red-info)
+  datos-modo red-info caja i0 i1 j0 j1)
 
   (setq ok T)
   (setq start-time (getvar "DATE"))
@@ -1784,7 +1785,7 @@
 
   (princ "\n")
   (princ "============================================================\n")
-  (princ "      MALLA DE PUNTOS v4.7 + MEMO (puntos o curvas)\n")
+  (princ "      MALLA DE PUNTOS v4.7 + MemoPRO 3.2.6 (puntos o curvas)\n")
   (princ "============================================================\n")
   (princ (strcat "\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))
   (princ (strcat "\n  Interpolar desde: "
@@ -2106,18 +2107,37 @@
       (setq mp-ny (fix (/ (- ymax ymin) mp-dy)))
       (if (< mp-nx 1) (setq mp-nx 1))
       (if (< mp-ny 1) (setq mp-ny 1))
+      ;; MemoPRO: desde puntos, sólo las filas y columnas de la zona de los
+      ;; puntos (fuera de ella no hay malla). Con un polígono mucho más grande
+      ;; salían millones de nodos vacíos y tardaba horas. Los nodos son los mismos.
+      (if red-info
+        (progn
+          (setq caja (nth 6 red-info))
+          (if (or (> (car caja) xmax) (< (caddr caja) xmin)
+                  (> (cadr caja) ymax) (< (cadddr caja) ymin))
+            (progn
+              (princ "\nLos puntos con elevación quedan fuera del área de la malla: no se crea nada.")
+              (setq ok nil))
+            (progn
+              (setq i0 (max 0 (fix (/ (- (car caja) xmin) mp-dx)))
+                    i1 (min mp-nx (1+ (fix (/ (- (caddr caja) xmin) mp-dx))))
+                    j0 (max 0 (fix (/ (- (cadr caja) ymin) mp-dy)))
+                    j1 (min mp-ny (1+ (fix (/ (- (cadddr caja) ymin) mp-dy)))))
+              (if (or (> i0 0) (< i1 mp-nx) (> j0 0) (< j1 mp-ny))
+                (progn
+                  (princ (strcat "\nMalla ajustada a la zona de los puntos (el área completa daba "
+                                 (itoa (1+ mp-nx)) " x " (itoa (1+ mp-ny)) ")."))
+                  (setq xmin (+ xmin (* i0 mp-dx)) ymin (+ ymin (* j0 mp-dy))
+                        mp-nx (- i1 i0) mp-ny (- j1 j0))))))))
       (setq total (* (1+ mp-nx) (1+ mp-ny)))
-      (if (and use-poly (not (= use-poly "N")))
+      (if ok
         (princ (strcat
           "\nMalla: " (itoa (1+ mp-nx)) " x " (itoa (1+ mp-ny))
-          " = " (itoa total) " pts (poligono)."
-        ))
-        (princ (strcat
-          "\nMalla: " (itoa (1+ mp-nx)) " x " (itoa (1+ mp-ny))
-          " = " (itoa total) " pts."
+          " = " (itoa total) " pts"
+          (if (and use-poly (not (= use-poly "N"))) " (poligono)." ".")
         ))
       )
-      (if (> total *mp-max-pts*)
+      (if (and ok (> total *mp-max-pts*))
         (progn
           (setq ans (getstring
             (strcat "\nADVERTENCIA: " (itoa total) " pts. Continuar? [S/N]: ")))

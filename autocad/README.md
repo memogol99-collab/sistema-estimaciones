@@ -31,6 +31,11 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.6
+
+* **Malla desde puntos más rápida**: la malla sólo cubre la zona de los puntos seleccionados. Con un polígono o unas esquinas mucho más grandes que esa zona (por ejemplo 800 × 1200 m a 0.50 m con unos cuantos puntos) se calculaban millones de nodos vacíos y tardaba horas; ahora dice *Malla ajustada a la zona de los puntos* y quedan los mismos nodos. Si los puntos quedan fuera del área elegida, avisa y no crea nada.
+* El encabezado del comando dice la versión (*MALLA DE PUNTOS v4.7 + MemoPRO 3.2.6*), para saber cuál está cargado.
+
 ## Novedades 3.2.5
 
 * **Malla de puntos desde puntos** (`MALLA-PUNTOS` / `MLL`). El cuadro tiene la opción nueva *Interpolar desde*:

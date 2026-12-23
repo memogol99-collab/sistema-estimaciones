@@ -21,6 +21,7 @@ intérprete minilisp.py:
 import math
 import os
 import random
+import re
 import sys
 import tempfile
 import time
@@ -222,8 +223,10 @@ def puntos():
     plano = lambda x, y: 12.5 + 0.03 * x - 0.07 * y
     pts = [(x, y, plano(x, y)) for x, y in ((rnd.uniform(0, 200), rnd.uniform(0, 100)) for _ in range(300))]
     r = preparar(L, pts)
-    chk(r and r[0] == 300 and abs(r[1] - min(p[2] for p in pts)) < 1e-9 and abs(r[2] - max(p[2] for p in pts)) < 1e-9,
-        "devuelve cuántos puntos y el rango de Z")
+    caja = [min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)]
+    chk(r and r[0] == 300 and abs(r[1] - min(p[2] for p in pts)) < 1e-9 and abs(r[2] - max(p[2] for p in pts)) < 1e-9
+        and len(r[6]) == 4 and all(abs(a - b) < 1e-9 for a, b in zip(r[6], caja)),
+        "devuelve cuántos puntos, el rango de Z y el rectángulo de los puntos")
     H = casco([(p[0], p[1]) for p in pts])
     peor = malos = dentro = fuera = 0
     for j in range(0, 101, 2):
@@ -525,6 +528,64 @@ def comando():
     chk(correr(L, cad), "E) puntos alineados: corre sin error")
     chk("todos en una l" in cad.texto() and not cad.vivas("POINT", "MALLA_PUNTOS") and L.glob.get(Sym("MPT:*X*")) is None,
         "E) avisa que están alineados, no crea malla y libera la memoria")
+
+    # F) como la prueba del usuario: 178 puntos en unos 25 x 20 m y un polígono de
+    #    800 x 1200 m a 0.50 (3.8 millones de nodos): la malla se limita a la zona
+    #    de los puntos y sus nodos son los mismos de la retícula del polígono
+    L = nuevo_lisp()
+    cad = CAD(L, carpeta)
+    cad.capa("TOPO")
+    cad.capa("LIMITE")
+    pol = [(572395.31, 2111421.85), (573189.14, 2111440.0), (573170.0, 2112629.88), (572401.0, 2112600.0)]
+    cad.entmake([dot(0, "LWPOLYLINE"), dot(8, "LIMITE"), dot(90, 4), dot(70, 1)] + [[10, x, y] for x, y in pol])
+    cx, cy = 572800.0, 2112000.0
+    pts = [(cx + rnd.uniform(0, 24.3), cy + rnd.uniform(0, 19.7)) for _ in range(178)]
+    for x, y in pts:
+        cad.punto("TOPO", x, y, plano(x - cx, y - cy))
+    cad.cuadro = {"eb_dx": "0.5", "eb_dy": "0.5"}
+    cad.respuestas = ["S", "N"]          # polígono: Sí; si saliera la advertencia: No
+    cad.selecciones = [lambda d: campo(d, 0) == "LWPOLYLINE", lambda d: campo(d, 8) == "TOPO"]
+    t0 = time.time()
+    chk(correr(L, cad), "F) pocos puntos y un polígono enorme: corre completo")
+    t = time.time() - t0
+    s = cad.texto()
+    x0, y0 = min(p[0] for p in pol), min(p[1] for p in pol)
+    bx0, by0, bx1, by1 = min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)
+    i0, i1 = max(0, int((bx0 - x0) / 0.5)), min(1587, 1 + int((bx1 - x0) / 0.5))
+    j0, j1 = max(0, int((by0 - y0) / 0.5)), min(2416, 1 + int((by1 - y0) / 0.5))
+    m = re.search(r"\nMalla: (\d+) x (\d+) = (\d+) pts \(poligono\)\.", s)
+    chk("Malla ajustada a la zona de los puntos (el área completa daba 1588 x 2417)" in s and "ADVERTENCIA" not in s
+        and m and (int(m.group(1)), int(m.group(2))) == (i1 - i0 + 1, j1 - j0 + 1),
+        "F) ajusta la malla a la zona de los puntos: %s en vez de 1588 x 2417, sin advertencia"
+        % ("%s x %s" % (m.group(1), m.group(2)) if m else "?"))
+    H = casco(pts)
+    esperados = {(i, j) for i in range(i0, i1 + 1) for j in range(j0, j1 + 1)
+                 if dist_contorno(H, x0 + 0.5 * i, y0 + 0.5 * j) > 1e-6}
+    malla = cad.vivas("POINT", "MALLA_PUNTOS")
+    nodos, desfase = set(), 0.0
+    for d in malla:
+        x, y = campo(d, 10)[:2]
+        i, j = round((x - x0) / 0.5), round((y - y0) / 0.5)
+        desfase = max(desfase, abs(x - (x0 + 0.5 * i)), abs(y - (y0 + 0.5 * j)))
+        nodos.add((i, j))
+    chk(nodos == esperados and desfase < 1e-6 and len(malla) == len(esperados),
+        "F) %d puntos de malla: los nodos de la retícula del polígono dentro del contorno (se esperaban %d) (%.1f s)"
+        % (len(malla), len(esperados), t))
+    chk(all(abs(campo(d, 10)[2] - plano(campo(d, 10)[0] - cx, campo(d, 10)[1] - cy)) <= 0.0051 for d in malla),
+        "F) Z del plano, redondeada a 2 decimales")
+
+    # G) los puntos quedan fuera del área elegida (más arriba o más a la derecha): aviso, y nada más
+    for lado, esq1, esq2 in (("arriba", [0.0, 500.0], [200.0, 600.0]), ("a un lado", [500.0, 0.0], [700.0, 100.0])):
+        L, cad, pts = preparar_dibujo()
+        cad.cuadro = {"eb_dx": "10", "eb_dy": "10"}
+        cad.respuestas = ["", esq1, esq2, "N"]
+        cad.selecciones = [None]
+        chk(correr(L, cad), "G) área %s de los puntos: corre sin error" % lado)
+        s = cad.texto()
+        malla = cad.vivas("POINT", "MALLA_PUNTOS")
+        chk("quedan fuera del área de la malla" in s and "\nMalla: " not in s and "ADVERTENCIA" not in s
+            and len(malla) == 5 and all(campo(d, 10)[2] == 555.0 for d in malla) and L.glob.get(Sym("MPT:*X*")) is None,
+            "G) área %s: avisa, no crea malla, deja la anterior como estaba y libera la memoria" % lado)
 
 
 def main():

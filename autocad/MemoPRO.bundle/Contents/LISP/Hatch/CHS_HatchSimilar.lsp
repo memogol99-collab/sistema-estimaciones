@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.5 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.6 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Hatch/Crear Hatch Similar ( CHS ).lsp
 ;;; Parches aplicados: compat-chs
 

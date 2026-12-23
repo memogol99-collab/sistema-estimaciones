@@ -371,7 +371,8 @@
 ;; datos: lista de (capa x y z). Deja fuera los puntos de la capa de la
 ;; malla (son de una malla anterior) y los de Z = 0 (salvo cero = T); junta
 ;; los repetidos (misma X,Y) promediando su Z, y arma la red.
-;; Devuelve (puntos zmin zmax triángulos lado-típico lado-mayor) o nil.
+;; Devuelve (puntos zmin zmax triángulos lado-típico lado-mayor (x0 y0 x1 y1))
+;; o nil; (x0 y0 x1 y1) es el rectángulo de los puntos usados.
 (defun mpt:preparar (datos capa-malla cero lado-max / pts de-malla ceros x0 y0 x1 y1 m u
                        lx ly lz rx ry rz claves xx yy z gx gy gs cuenta rep n zmin zmax ntri lados)
   (setq de-malla 0 ceros 0 x0 1e99 y0 1e99 x1 -1e99 y1 -1e99 zmin 1e99 zmax -1e99)
@@ -451,7 +452,7 @@
           (princ (strcat "\n  Sin malla en triángulos con un lado mayor de " (rtos lado-max 2 2)
                          " (MEMO_CONFIG > MALLA_LADO_MAX)."))
           (princ "\n  La malla cubre el contorno de los puntos; para quitar triángulos largos sobre zonas sin datos: MEMO_CONFIG > MALLA_LADO_MAX."))
-        (list n zmin zmax ntri (car lados) (cadr lados)))))))
+        (list n zmin zmax ntri (car lados) (cadr lados) (list x0 y0 x1 y1)))))))
 
 ;; Libera la memoria de la red
 (defun mpt:liberar ()
