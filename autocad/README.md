@@ -31,11 +31,15 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.10
+
+* **Los porcentajes, en el cuadro de `MLL`**: debajo de *Rellenar hasta el borde* está *Porcentaje en talud* (50) y debajo de *Seguir un arroyo*, *De orilla a orilla baja hacia el centro* (10). Cada uno se puede escribir sólo con su casilla marcada. Son los mismos valores de `MEMO_CONFIG`: lo que se escribe en el cuadro queda guardado ahí y la siguiente vez el cuadro lo trae. Acepta `30`, `30 %` o `12,5`; si no es un número, lo avisa abajo del cuadro y no lo cierra.
+
 ## Novedades 3.2.9
 
 En el cuadro de `MALLA-PUNTOS` (`MLL`), con *Puntos con elevación*, hay dos casillas aparte, porque sirven para cosas distintas:
 
-* **Rellenar hasta el borde del polígono con talud** (nueva). Primero interpola entre los puntos, igual que la 3.2.6. Luego, desde donde termina la interpolación, sigue llenando hasta el borde del polígono (la orilla del canal): cada punto toma la Z del borde de la interpolación más cercano y sube **50%** según se aleja de él. Ya no se ajusta la malla a la zona de los puntos: cubre todo el polígono o las esquinas. La pendiente se cambia en `MEMO_CONFIG` → *Malla rellenando hasta el borde: pendiente (%)* (negativa = baja).
+* **Rellenar hasta el borde del polígono con talud** (nueva). Primero interpola entre los puntos, igual que la 3.2.6. Luego, desde donde termina la interpolación, sigue llenando hasta el borde del polígono (la orilla del canal): cada punto toma la Z del borde de la interpolación más cercano y sube **50%** según se aleja de él. Ya no se ajusta la malla a la zona de los puntos: cubre todo el polígono o las esquinas. La pendiente se cambia en `MEMO_CONFIG` (negativa = baja); desde la 3.2.10, también en el cuadro.
 * **Seguir un arroyo** (cambia). Es para el tramo de un arroyo que no se pudo levantar, con puntos levantados **a todo lo ancho del cauce, dentro del polígono**, en los dos extremos del tramo.
   * Donde hay puntos, la malla es la de los puntos.
   * Entre los dos extremos, proyecta siguiendo el cauce y llena todo el polígono.

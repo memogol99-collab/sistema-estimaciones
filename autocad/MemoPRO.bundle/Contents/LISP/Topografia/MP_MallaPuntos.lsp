@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.9 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.10 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp
 ;;; Parches aplicados: quitar-mp, malla-entrecurvas, malla-puntos-tin
 
@@ -12,8 +12,9 @@
 ;;;  puntos medidos y entre ellos cambia en línea recta. Fuera del contorno
 ;;;  de los puntos (su envolvente) no se pone punto: no se inventa terreno.
 ;;;  Con la opción "Rellenar hasta el borde", ahí la malla sí sigue: toma la
-;;;  Z del borde de la interpolación más cercano y sube con un talud (50%)
-;;;  según se aleja de él, hasta el borde del polígono (orilla del canal).
+;;;  Z del borde de la interpolación más cercano y sube con un talud
+;;;  ("Porcentaje en talud" del cuadro, 50%) según se aleja de él, hasta el
+;;;  borde del polígono (orilla del canal).
 ;;;
 ;;;  La triangulación es la de Delaunator (barrido desde el centro,
 ;;;  O(n log n)), pasada a AutoLISP con arreglos (safearray):
@@ -39,7 +40,9 @@
 ;;;                     los triángulos largos que cruzan zonas sin datos.
 ;;;   MALLA_CURVA_CERO  SI = también usa puntos con Z = 0 (batimetría)
 ;;;   MALLA_RELLENO_TALUD  pendiente (%) del relleno hasta el borde (50;
-;;;                     negativa = baja en lugar de subir)
+;;;                     negativa = baja en lugar de subir). Es el
+;;;                     "Porcentaje en talud" del cuadro de MLL: lo que se
+;;;                     escribe ahí queda en MEMO_CONFIG.
 ;;; =====================================================================
 (vl-load-com)
 
@@ -64,8 +67,32 @@
 (defun mpt:gh (a i) (vlax-safearray-get-element a i))
 (defun mpt:sh (a i v) (vlax-safearray-put-element a i v))
 
-(defun mpt:cfg (k) (if memo:cfg (memo:cfg k) ""))
+(setq mpt:*cuadro* nil)
+
+;; Valor de MEMO_CONFIG (texto; "" sin valor). Los porcentajes que se dieron
+;; en el cuadro de MLL (mpt:*cuadro*: lista de (clave . texto)) van primero.
+(defun mpt:cfg (k) (cond ((cdr (assoc k mpt:*cuadro*))) (memo:cfg (memo:cfg k)) ("")))
 (defun mpt:cfg-num (k) (if memo:cfg-num (memo:cfg-num k) 0.0))
+
+;; Porcentaje escrito por el usuario (" 50 % ", "12,5"): el número, o nil si
+;; no es un número entre -1000 y 1000
+(defun mpt:pct (s / i c r v)
+  (setq r "" i 1)
+  (if (= (type s) 'STR)
+    (while (<= i (strlen s))
+      (setq c (substr s i 1) i (1+ i))
+      (cond ((= c ",") (setq r (strcat r ".")))
+            ((not (member c '(" " "%"))) (setq r (strcat r c))))))
+  (if (and (/= r "") (setq v (distof r 2)) (<= (abs v) 1000.0)) v))
+
+;; Porcentaje como texto, con hasta 2 decimales y sin ceros de más (50, 12.5)
+(defun mpt:pct-txt (v / n e f)
+  (setq n (fix (+ (* (abs v) 100.0) 0.5)) e (/ n 100) f (rem n 100))
+  (strcat (if (and (< v 0.0) (> n 0)) "-" "") (itoa e)
+          (cond ((= f 0) "")
+                ((= (rem f 10) 0) (strcat "." (itoa (/ f 10))))
+                ((< f 10) (strcat ".0" (itoa f)))
+                (T (strcat "." (itoa f))))))
 
 ;;; --- geometría --------------------------------------------------------
 ;; (ay-cy)(bx-cx) - (ax-cx)(by-cy): negativo si a b c van contra reloj.
@@ -484,12 +511,12 @@
   (setq v (max -1e8 (min 1e8 v)) f (fix v))
   (if (and (< v 0.0) (/= v f)) (1- f) f))
 
-;; Arma los bordes de la red y su cuadrícula; la pendiente sale de
-;; MEMO_CONFIG > MALLA_RELLENO_TALUD (50%). Devuelve cuántos bordes hay.
-(defun mpr:preparar (/ v tt k e o a b la lb m x0 y0 x1 y1 l2s c nx ny ncel cnt pares
+;; Arma los bordes de la red y su cuadrícula; la pendiente es la de
+;; "Porcentaje en talud" del cuadro de MLL (MEMO_CONFIG > MALLA_RELLENO_TALUD,
+;; 50%). Devuelve cuántos bordes hay.
+(defun mpr:preparar (/ tt k e o a b la lb m x0 y0 x1 y1 l2s c nx ny ncel cnt pares
                        i n ult cel ax ay dx dy px py ini lst)
-  (setq v (mpt:cfg "MALLA_RELLENO_TALUD")
-        mpr:*talud* (/ (if (and v (/= v "")) (atof v) 50.0) 100.0)
+  (setq mpr:*talud* (/ (cond ((mpt:pct (mpt:cfg "MALLA_RELLENO_TALUD"))) (50.0)) 100.0)
         mpr:*n* 0 mpr:*dmax* 0.0
         tt 0 la nil lb nil m 0 l2s nil x0 1e99 y0 1e99 x1 -1e99 y1 -1e99)
   (while (< tt mpt:*nt*)
@@ -555,7 +582,7 @@
         (mpt:sh cnt (car p) (1+ (mpt:gh cnt (car p)))))
       (setq mpr:*ini* ini mpr:*lst* lst mpr:*c* c mpr:*gx* x0 mpr:*gy* y0 mpr:*nx* nx mpr:*ny* ny)
       (princ (strcat "\n  Rellenar hasta el borde: donde no llega la interpolación, la Z del borde de los puntos más un talud de "
-                     (rtos (* 100.0 mpr:*talud*) 2 0) "% (MEMO_CONFIG > MALLA_RELLENO_TALUD)."))))
+                     (mpt:pct-txt (* 100.0 mpr:*talud*)) "%."))))
   m)
 
 ;; Z del relleno en pt (x y): la del borde de la red más cercano más el
@@ -685,7 +712,9 @@
 ;;;                       cuenta como de la orilla; 0 = automática (un cuarto
 ;;;                       del ancho, al menos 1 m)
 ;;;   MALLA_ARROYO_FONDO  pendiente (%) de cada orilla hacia el centro del
-;;;                       cauce (10; 0 = recto de orilla a orilla)
+;;;                       cauce (10; 0 = recto de orilla a orilla). Es "De
+;;;                       orilla a orilla baja hacia el centro" del cuadro
+;;;                       de MLL: lo que se escribe ahí queda en MEMO_CONFIG.
 ;;; =====================================================================
 
 ;;; Polígono del arroyo mientras se buscan sus orillas: vértices X Y y largo
@@ -1130,10 +1159,10 @@
 (defun mpa:mezcla (fuera otra w)
   (max 0.0 (min 1.0 (/ (- fuera otra w) (* 2.0 w)))))
 
-;; Pendiente de MEMO_CONFIG (en %, como fracción); sin valor, la de omisión
-(defun mpa:pendiente (clave omision / v)
-  (setq v (mpt:cfg clave))
-  (/ (if (and v (/= v "")) (atof v) omision) 100.0))
+;; Pendiente (en %, como fracción): la del cuadro de MLL o la de MEMO_CONFIG;
+;; sin valor, la de omisión
+(defun mpa:pendiente (clave omision)
+  (/ (cond ((mpt:pct (mpt:cfg clave))) (omision)) 100.0))
 
 ;;; --- un arroyo -------------------------------------------------------------
 ;; Puntos proyectados en el cauce del polígono ent: lista de (capa x y z), o
@@ -1286,8 +1315,7 @@
             (princ (strcat "\n  Cauce: " (itoa (length r)) " puntos proyectados siguiendo el arroyo (cortes cada "
                            (rtos paso 2 2) " m, " (itoa (1+ jj)) " por corte; ancho medio "
                            (rtos (/ suma cortes) 2 2) " m)."))
-            (princ (strcat "\n  Fondo con " (rtos (* 100.0 fondo) 2 0)
-                           "% de cada orilla hacia el centro (MEMO_CONFIG > MALLA_ARROYO_FONDO)."))
+            (princ (strcat "\n  Fondo con " (mpt:pct-txt (* 100.0 fondo)) "% de cada orilla hacia el centro."))
             (if (> unlado 0)
               (princ (strcat "\n  En " (itoa unlado) " cortes sólo un lado tiene puntos cerca: ahí la orilla sin puntos toma la Z de la otra.")))
             (if (> lejos 0)
@@ -1669,8 +1697,20 @@
   (write-line "        : toggle { key = \"tgl_relleno\"; label = \"Rellenar hasta el borde del poligono con talud (con Puntos)\"; }" f)
   (write-line "      }" f)
   (write-line "      : row {" f)
+  (write-line "        : text { label = \"\"; width = 22; fixed_width = true; }" f)
+  (write-line "        : text { label = \"Porcentaje en talud:\"; width = 42; fixed_width = true; }" f)
+  (write-line "        : edit_box { key = \"eb_talud\"; edit_width = 6; fixed_width = true; }" f)
+  (write-line "        : text { label = \"%\"; }" f)
+  (write-line "      }" f)
+  (write-line "      : row {" f)
   (write-line "        : text { label = \"\"; width = 18; fixed_width = true; }" f)
   (write-line "        : toggle { key = \"tgl_arroyo\"; label = \"Seguir un arroyo (poligono a lo largo del cauce; con Puntos)\"; }" f)
+  (write-line "      }" f)
+  (write-line "      : row {" f)
+  (write-line "        : text { label = \"\"; width = 22; fixed_width = true; }" f)
+  (write-line "        : text { label = \"De orilla a orilla baja hacia el centro:\"; width = 42; fixed_width = true; }" f)
+  (write-line "        : edit_box { key = \"eb_fondo\"; edit_width = 6; fixed_width = true; }" f)
+  (write-line "        : text { label = \"%\"; }" f)
   (write-line "      }" f)
   (write-line "      : row {" f)
   (write-line "        : text { label = \"Distancia X:\"; width = 18; fixed_width = true; }" f)
@@ -1760,6 +1800,7 @@
   (write-line "      : button { key = \"btn_cancel\"; label = \"Cancelar\"; width = 12; }" f)
   (write-line "      : button { key = \"btn_ok\"; label = \"Aceptar\"; is_default = true; width = 12; }" f)
   (write-line "    }" f)
+  (write-line "    errtile;" f)
   (write-line "  }" f)
   (write-line "}" f)
   (close f)
@@ -1884,6 +1925,8 @@
     (if (= (get_tile "rb_curvas") "1") "CURVAS" "PUNTOS")
     (get_tile "tgl_arroyo")
     (get_tile "tgl_relleno")
+    (mpt:pct (get_tile "eb_talud"))
+    (mpt:pct (get_tile "eb_fondo"))
   )
 )
 
@@ -1892,6 +1935,9 @@
   (set_tile (if (= *mp-def-datos* "CURVAS") "rb_curvas" "rb_puntos") "1")
   (set_tile "tgl_arroyo" (if (= *mp-def-arroyo* "1") "1" "0"))
   (set_tile "tgl_relleno" (if (= *mp-def-relleno* "1") "1" "0"))
+  (set_tile "eb_talud" (mpt:pct-txt (mp:pct-inicial "MALLA_RELLENO_TALUD" 50.0)))
+  (set_tile "eb_fondo" (mpt:pct-txt (mp:pct-inicial "MALLA_ARROYO_FONDO" 10.0)))
+  (mp:dlg-toggle-pct)
   (set_tile "eb_dx" (rtos *mp-def-dx* 2 2))
   (set_tile "eb_dy" (rtos *mp-def-dy* 2 2))
   (if *mp-def-color-on*
@@ -1955,13 +2001,14 @@
       "     CivilCAD. La malla pasa por los puntos medidos.\n"
       "   - Rellenar hasta el borde (con PUNTOS): interpola y,\n"
       "     donde termina la interpolacion, sigue hasta el borde\n"
-      "     del poligono subiendo con talud de 50% (orilla del\n"
-      "     canal; MEMO_CONFIG: MALLA_RELLENO_TALUD).\n"
+      "     del poligono (orilla del canal) subiendo con el\n"
+      "     Porcentaje en talud (50%).\n"
       "   - Seguir un arroyo (con PUNTOS): seleccione un poligono\n"
       "     cerrado a lo largo del cauce. Donde falta levantar,\n"
       "     proyecta entre los puntos levantados a lo ancho del\n"
-      "     cauce en los extremos, siguiendo su camino, con\n"
-      "     fondo 10% hacia el centro (MALLA_ARROYO_FONDO).\n"
+      "     cauce en los extremos, siguiendo su camino; de\n"
+      "     orilla a orilla baja hacia el centro (10%).\n"
+      "   Los dos porcentajes quedan guardados en MEMO_CONFIG.\n"
       "   - CURVAS de nivel: entre la curva cercana y la siguiente.\n"
       "   Configure las distancias de la malla (X/Y).\n"
       "2. Active COLOREO para puntos por rango de cota Z.\n"
@@ -2458,10 +2505,26 @@
 ;; ============================================================
 ;; Callback: guardar config y cerrar dialogo
 ;; ============================================================
-(defun mp:dlg-guardar-y-cerrar ()
-  (setq *mp:cfg* (mp:dlg-leer-config))
-  (done_dialog 1)
-)
+;; Porcentaje para el cuadro: el de MEMO_CONFIG; sin él, el de la vez
+;; anterior; si no, el de omisión
+(defun mp:pct-inicial (k omision)
+  (cond ((mpt:pct (if memo:cfg (memo:cfg k)))) ((mpt:pct (cdr (assoc k mpt:*cuadro*)))) (omision)))
+
+;; Cada porcentaje se escribe sólo con su casilla marcada
+(defun mp:dlg-toggle-pct ()
+  (mode_tile "eb_talud" (if (= (get_tile "tgl_relleno") "1") 0 1))
+  (mode_tile "eb_fondo" (if (= (get_tile "tgl_arroyo") "1") 0 1)))
+
+(defun mp:dlg-guardar-y-cerrar (/ c)
+  (setq c (mp:dlg-leer-config))
+  (cond
+    ((null (nth 20 c))
+     (set_tile "error" "Porcentaje en talud: escriba un numero entre -1000 y 1000 (por ejemplo 50).")
+     (mode_tile "eb_talud" 2))
+    ((null (nth 21 c))
+     (set_tile "error" "De orilla a orilla baja hacia el centro: escriba un numero entre -1000 y 1000 (por ejemplo 10).")
+     (mode_tile "eb_fondo" 2))
+    (T (setq *mp:cfg* c) (done_dialog 1))))
 
 ;; ============================================================
 ;; COMANDO PRINCIPAL: MALLA-PUNTOS (con dialogo DCL)
@@ -2552,6 +2615,8 @@
   (action_tile "tgl_csv"         "(mp:dlg-toggle-csv)")
   (action_tile "btn_ayuda"       "(mp:dlg-ayuda)")
   (action_tile "btn_cancel"      "(done_dialog 0)")
+  (action_tile "tgl_relleno"     "(mp:dlg-toggle-pct)")
+  (action_tile "tgl_arroyo"      "(mp:dlg-toggle-pct)")
   (action_tile "btn_ok"          "(mp:dlg-guardar-y-cerrar)")
 
   (mp:dlg-inicializar)
@@ -2604,6 +2669,13 @@
         arroyo-on (and (= datos-modo "PUNTOS") (= *mp-def-arroyo* "1")))
   (setq *mp-def-relleno* (if (= (nth 19 cfg) "1") "1" "0")
         relleno-on (and (= datos-modo "PUNTOS") (= *mp-def-relleno* "1")))
+  ;; porcentajes del cuadro: se usan en esta corrida y quedan en MEMO_CONFIG
+  (setq mpt:*cuadro* (list (cons "MALLA_RELLENO_TALUD" (mpt:pct-txt (nth 20 cfg)))
+                           (cons "MALLA_ARROYO_FONDO" (mpt:pct-txt (nth 21 cfg)))))
+  (if memo:cfg-set
+    (foreach p mpt:*cuadro*
+      (if (not (equal (mpt:pct (memo:cfg (car p))) (mpt:pct (cdr p)) 1e-9))
+        (memo:cfg-set (car p) (cdr p)))))
 
   (if (not mp-dx) (setq mp-dx 0.50))
   (if (not mp-dy) (setq mp-dy 0.50))
@@ -2632,7 +2704,7 @@
 
   (princ "\n")
   (princ "============================================================\n")
-  (princ "      MALLA DE PUNTOS v4.7 + MemoPRO 3.2.9 (puntos o curvas)\n")
+  (princ "      MALLA DE PUNTOS v4.7 + MemoPRO 3.2.10 (puntos o curvas)\n")
   (princ "============================================================\n")
   (princ (strcat "\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))
   (princ (strcat "\n  Interpolar desde: "
@@ -3136,7 +3208,7 @@
 
       (if (and relleno-on (> mpr:*n* 0))
         (princ (strcat "\n  Relleno hasta el borde: " (itoa mpr:*n*) " puntos fuera de la interpolación, con talud de "
-                       (rtos (* 100.0 mpr:*talud*) 2 0) "% (hasta " (rtos mpr:*dmax* 2 2) " m del borde de los puntos).")))
+                       (mpt:pct-txt (* 100.0 mpr:*talud*)) "% (hasta " (rtos mpr:*dmax* 2 2) " m del borde de los puntos).")))
       (if (and export-file (> count 0))
         (progn
           (setq file (open export-file "w"))

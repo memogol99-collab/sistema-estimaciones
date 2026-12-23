@@ -1,4 +1,4 @@
-# Lista de pruebas - MemoPRO 3.2.9
+# Lista de pruebas - MemoPRO 3.2.10
 
 > Archivo generado por `herramientas/construir_bundle.py`, a partir de `catalogo.py`.
 > Imprime esta lista o cópiala a Excel y marca cada prueba.
@@ -6,16 +6,25 @@
 ## 0. Prueba automática (2 minutos, en cada programa)
 
 1. Abre un **dibujo nuevo** (con plantilla vacía) en AutoCAD o en ZWCAD.
-2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.9 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
+2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.10 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.9: rellenar hasta el borde y seguir un arroyo (probar primero)
+## 1. Lo nuevo en 3.2.9 y 3.2.10: rellenar hasta el borde y seguir un arroyo (probar primero)
 
-En el cuadro de `MLL`, con *Puntos con elevacion*, hay dos casillas aparte, para usos distintos:
+En el cuadro de `MLL`, con *Puntos con elevacion*, hay dos casillas aparte, para usos distintos, y debajo de cada una su porcentaje (3.2.10):
 
-* **Rellenar hasta el borde del poligono con talud**: primero interpola entre los puntos (como la 3.2.6) y luego, desde donde termina la interpolación, llena hasta el borde del polígono subiendo al 50% (orilla del canal).
-* **Seguir un arroyo**: para el tramo de un arroyo que no se pudo levantar, con puntos levantados a todo lo ancho del cauce en los dos extremos. Proyecta siguiendo el cauce, llenando todo el polígono, con 10% transversal hacia el centro.
+* **Rellenar hasta el borde del poligono con talud** → *Porcentaje en talud* (50): primero interpola entre los puntos (como la 3.2.6) y luego, desde donde termina la interpolación, llena hasta el borde del polígono subiendo con ese porcentaje (orilla del canal).
+* **Seguir un arroyo** → *De orilla a orilla baja hacia el centro* (10): para el tramo de un arroyo que no se pudo levantar, con puntos levantados a todo lo ancho del cauce en los dos extremos. Proyecta siguiendo el cauce, llenando todo el polígono, con ese porcentaje transversal hacia el centro.
+
+### Los porcentajes en el cuadro (3.2.10)
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| P1 | `MLL` | Debajo de *Rellenar hasta el borde* dice *Porcentaje en talud: 50 %* y debajo de *Seguir un arroyo*, *De orilla a orilla baja hacia el centro: 10 %*. Cada porcentaje sólo se puede escribir con su casilla marcada | |
+| P2 | Marca *Rellenar hasta el borde*, escribe 30 en *Porcentaje en talud* y haz la malla | Dice *talud de 30%* y sube 0.30 m por cada metro | |
+| P3 | Vuelve a abrir `MLL`; cierra AutoCAD, ábrelo y abre `MLL` otra vez | Las dos veces trae 30. En `MEMO_CONFIG`, *Malla rellenando hasta el borde: porcentaje en talud* también dice 30 | |
+| P4 | Escribe `abc` (o 12,5 con coma) en un porcentaje y da Aceptar | Con `abc`: abajo del cuadro dice *escriba un numero...* y el cuadro no se cierra. Con 12,5: lo toma como 12.5 | |
 
 ### Rellenar hasta el borde
 
@@ -26,7 +35,7 @@ Una polilínea cerrada en la orilla del canal y los puntos levantados dentro (si
 | R1 | `MLL` → *Puntos con elevacion* + *Rellenar hasta el borde* → *Usar poligono de recorte*: Si → selecciona la polilínea → Enter (todos los puntos) | Dice *Relleno hasta el borde: N puntos fuera de la interpolación, con talud de 50%*; la malla cubre todo el polígono (no sale *Malla ajustada a la zona de los puntos*) | |
 | R2 | Revisa la malla en la zona de los puntos | Igual que sin la casilla: interpola entre los puntos | |
 | R3 | Revisa la malla de la zona de los puntos al borde del polígono | Desde el último punto interpolado sube al 50% (0.50 m por cada metro) hasta el borde | |
-| R4 | `MEMO_CONFIG` → *Malla rellenando hasta el borde: pendiente* = 100 → `MLL` igual que R1 | Sube 1 m por cada metro | |
+| R4 | `MLL` igual que R1 con *Porcentaje en talud* = 100 | Sube 1 m por cada metro | |
 | R5 | Vuelve a abrir `MLL` | El cuadro trae marcada la casilla *Rellenar hasta el borde* | |
 
 ### Seguir un arroyo
@@ -42,12 +51,12 @@ Una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orilla
 | A4b | Revisa donde sí hay puntos levantados | Ahí la malla es la de los puntos, igual que sin la casilla | |
 | A5 | Responde *No* a *¿Están bien?* y haz clic junto a cada extremo del arroyo | Vuelve a mostrar los cortes y a preguntar; con Enter sale lo mismo que con los extremos que encontró solo | |
 | A5b | Igual, pero haz los clics en las dos orillas (no en los extremos) | Avisa *Ojo: los cortes miden ... parece que los extremos no son los correctos*; con *No* se vuelven a marcar | |
-| A6 | `MEMO_CONFIG` → *Malla siguiendo un arroyo: pendiente (%) de las orillas hacia el centro* = 0 → `MLL` | De orilla a orilla el cauce queda en línea recta (sin canal) | |
+| A6 | `MLL` igual que A1 con *De orilla a orilla baja hacia el centro* = 0 | De orilla a orilla el cauce queda en línea recta (sin canal) | |
 | A7 | Un arroyo sin puntos dentro del polígono ni junto a las orillas | Avisa *no hay puntos levantados en el cauce* y no crea la malla | |
 | A7b | Puntos sólo junto a una orilla | Dice *Sólo una orilla tiene puntos: la otra toma su Z* | |
 | A7c | El polígono del arroyo es una polilínea 3D (`3DPOLY`) | Lo acepta y sale igual que con una polilínea normal | |
 | A8 | Enter en lugar de seleccionar el polígono del arroyo | Dice *Sin arroyo (no se seleccionó una polilínea)* y hace la malla normal | |
-| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.9* | |
+| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.10* | |
 
 ## 1b. Versión 3.2.5 y 3.2.6: malla de puntos desde PUNTOS
 
@@ -79,7 +88,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
 | Z1c | Con una copia vieja en `%APPDATA%\Autodesk\ApplicationPlugins\MEMO_SISTEMA.bundle` (o `MemoPRO.bundle`): `INSTALAR.bat` | La borra antes de pedir permiso de administrador. Al abrir AutoCAD ya no sale *MEMO SISTEMA 2.5.2 listo* ni *se reemplazó la versión...* | |
 | Z1d | Con una carpeta vieja que tenga `MEMO_Cargador.lsp` dentro de `C:\Program Files\Autodesk\AutoCAD 20xx\Support`: `INSTALAR.bat` | Al final dice *ATENCION: hay copias viejas ... dentro de AutoCAD* con esa carpeta (o el `.bundle` completo) y **no** la borra | |
-| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.9 listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
+| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.10 listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
 | Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de MemoPRO instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\MemoPRO` (misma versión) no sale ese aviso | |
 | Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú MemoPRO queda en la barra de menús | |
 | Z2c | AutoCAD: ficha *MemoPRO* | Paneles en el orden del menú Memo original (Textos, Secciones, Hatch, Estimaciones, Bacheo, Vistas / Layout, Nube de Puntos, Topografía, Batimetría, Bloques, MEMO), cada uno con los comandos que tenía ese grupo | |

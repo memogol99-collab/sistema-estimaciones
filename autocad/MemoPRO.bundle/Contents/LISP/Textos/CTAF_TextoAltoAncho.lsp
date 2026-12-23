@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.9 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.10 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Textos/Texto_Alto_Ancho.lsp
 
 (defun c:CTAF ( / *error* oldcmdecho oldregen altura factor ss i ent data starttime endtime segundos)

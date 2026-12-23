@@ -36,7 +36,9 @@
 ;;;                       cuenta como de la orilla; 0 = automática (un cuarto
 ;;;                       del ancho, al menos 1 m)
 ;;;   MALLA_ARROYO_FONDO  pendiente (%) de cada orilla hacia el centro del
-;;;                       cauce (10; 0 = recto de orilla a orilla)
+;;;                       cauce (10; 0 = recto de orilla a orilla). Es "De
+;;;                       orilla a orilla baja hacia el centro" del cuadro
+;;;                       de MLL: lo que se escribe ahí queda en MEMO_CONFIG.
 ;;; =====================================================================
 
 ;;; Polígono del arroyo mientras se buscan sus orillas: vértices X Y y largo
@@ -481,10 +483,10 @@
 (defun mpa:mezcla (fuera otra w)
   (max 0.0 (min 1.0 (/ (- fuera otra w) (* 2.0 w)))))
 
-;; Pendiente de MEMO_CONFIG (en %, como fracción); sin valor, la de omisión
-(defun mpa:pendiente (clave omision / v)
-  (setq v (mpt:cfg clave))
-  (/ (if (and v (/= v "")) (atof v) omision) 100.0))
+;; Pendiente (en %, como fracción): la del cuadro de MLL o la de MEMO_CONFIG;
+;; sin valor, la de omisión
+(defun mpa:pendiente (clave omision)
+  (/ (cond ((mpt:pct (mpt:cfg clave))) (omision)) 100.0))
 
 ;;; --- un arroyo -------------------------------------------------------------
 ;; Puntos proyectados en el cauce del polígono ent: lista de (capa x y z), o
@@ -637,8 +639,7 @@
             (princ (strcat "\n  Cauce: " (itoa (length r)) " puntos proyectados siguiendo el arroyo (cortes cada "
                            (rtos paso 2 2) " m, " (itoa (1+ jj)) " por corte; ancho medio "
                            (rtos (/ suma cortes) 2 2) " m)."))
-            (princ (strcat "\n  Fondo con " (rtos (* 100.0 fondo) 2 0)
-                           "% de cada orilla hacia el centro (MEMO_CONFIG > MALLA_ARROYO_FONDO)."))
+            (princ (strcat "\n  Fondo con " (mpt:pct-txt (* 100.0 fondo)) "% de cada orilla hacia el centro."))
             (if (> unlado 0)
               (princ (strcat "\n  En " (itoa unlado) " cortes sólo un lado tiene puntos cerca: ahí la orilla sin puntos toma la Z de la otra.")))
             (if (> lejos 0)

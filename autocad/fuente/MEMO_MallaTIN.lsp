@@ -8,8 +8,9 @@
 ;;;  puntos medidos y entre ellos cambia en línea recta. Fuera del contorno
 ;;;  de los puntos (su envolvente) no se pone punto: no se inventa terreno.
 ;;;  Con la opción "Rellenar hasta el borde", ahí la malla sí sigue: toma la
-;;;  Z del borde de la interpolación más cercano y sube con un talud (50%)
-;;;  según se aleja de él, hasta el borde del polígono (orilla del canal).
+;;;  Z del borde de la interpolación más cercano y sube con un talud
+;;;  ("Porcentaje en talud" del cuadro, 50%) según se aleja de él, hasta el
+;;;  borde del polígono (orilla del canal).
 ;;;
 ;;;  La triangulación es la de Delaunator (barrido desde el centro,
 ;;;  O(n log n)), pasada a AutoLISP con arreglos (safearray):
@@ -35,7 +36,9 @@
 ;;;                     los triángulos largos que cruzan zonas sin datos.
 ;;;   MALLA_CURVA_CERO  SI = también usa puntos con Z = 0 (batimetría)
 ;;;   MALLA_RELLENO_TALUD  pendiente (%) del relleno hasta el borde (50;
-;;;                     negativa = baja en lugar de subir)
+;;;                     negativa = baja en lugar de subir). Es el
+;;;                     "Porcentaje en talud" del cuadro de MLL: lo que se
+;;;                     escribe ahí queda en MEMO_CONFIG.
 ;;; =====================================================================
 (vl-load-com)
 
@@ -60,8 +63,32 @@
 (defun mpt:gh (a i) (vlax-safearray-get-element a i))
 (defun mpt:sh (a i v) (vlax-safearray-put-element a i v))
 
-(defun mpt:cfg (k) (if memo:cfg (memo:cfg k) ""))
+(setq mpt:*cuadro* nil)
+
+;; Valor de MEMO_CONFIG (texto; "" sin valor). Los porcentajes que se dieron
+;; en el cuadro de MLL (mpt:*cuadro*: lista de (clave . texto)) van primero.
+(defun mpt:cfg (k) (cond ((cdr (assoc k mpt:*cuadro*))) (memo:cfg (memo:cfg k)) ("")))
 (defun mpt:cfg-num (k) (if memo:cfg-num (memo:cfg-num k) 0.0))
+
+;; Porcentaje escrito por el usuario (" 50 % ", "12,5"): el número, o nil si
+;; no es un número entre -1000 y 1000
+(defun mpt:pct (s / i c r v)
+  (setq r "" i 1)
+  (if (= (type s) 'STR)
+    (while (<= i (strlen s))
+      (setq c (substr s i 1) i (1+ i))
+      (cond ((= c ",") (setq r (strcat r ".")))
+            ((not (member c '(" " "%"))) (setq r (strcat r c))))))
+  (if (and (/= r "") (setq v (distof r 2)) (<= (abs v) 1000.0)) v))
+
+;; Porcentaje como texto, con hasta 2 decimales y sin ceros de más (50, 12.5)
+(defun mpt:pct-txt (v / n e f)
+  (setq n (fix (+ (* (abs v) 100.0) 0.5)) e (/ n 100) f (rem n 100))
+  (strcat (if (and (< v 0.0) (> n 0)) "-" "") (itoa e)
+          (cond ((= f 0) "")
+                ((= (rem f 10) 0) (strcat "." (itoa (/ f 10))))
+                ((< f 10) (strcat ".0" (itoa f)))
+                (T (strcat "." (itoa f))))))
 
 ;;; --- geometría --------------------------------------------------------
 ;; (ay-cy)(bx-cx) - (ax-cx)(by-cy): negativo si a b c van contra reloj.
@@ -480,12 +507,12 @@
   (setq v (max -1e8 (min 1e8 v)) f (fix v))
   (if (and (< v 0.0) (/= v f)) (1- f) f))
 
-;; Arma los bordes de la red y su cuadrícula; la pendiente sale de
-;; MEMO_CONFIG > MALLA_RELLENO_TALUD (50%). Devuelve cuántos bordes hay.
-(defun mpr:preparar (/ v tt k e o a b la lb m x0 y0 x1 y1 l2s c nx ny ncel cnt pares
+;; Arma los bordes de la red y su cuadrícula; la pendiente es la de
+;; "Porcentaje en talud" del cuadro de MLL (MEMO_CONFIG > MALLA_RELLENO_TALUD,
+;; 50%). Devuelve cuántos bordes hay.
+(defun mpr:preparar (/ tt k e o a b la lb m x0 y0 x1 y1 l2s c nx ny ncel cnt pares
                        i n ult cel ax ay dx dy px py ini lst)
-  (setq v (mpt:cfg "MALLA_RELLENO_TALUD")
-        mpr:*talud* (/ (if (and v (/= v "")) (atof v) 50.0) 100.0)
+  (setq mpr:*talud* (/ (cond ((mpt:pct (mpt:cfg "MALLA_RELLENO_TALUD"))) (50.0)) 100.0)
         mpr:*n* 0 mpr:*dmax* 0.0
         tt 0 la nil lb nil m 0 l2s nil x0 1e99 y0 1e99 x1 -1e99 y1 -1e99)
   (while (< tt mpt:*nt*)
@@ -551,7 +578,7 @@
         (mpt:sh cnt (car p) (1+ (mpt:gh cnt (car p)))))
       (setq mpr:*ini* ini mpr:*lst* lst mpr:*c* c mpr:*gx* x0 mpr:*gy* y0 mpr:*nx* nx mpr:*ny* ny)
       (princ (strcat "\n  Rellenar hasta el borde: donde no llega la interpolación, la Z del borde de los puntos más un talud de "
-                     (rtos (* 100.0 mpr:*talud*) 2 0) "% (MEMO_CONFIG > MALLA_RELLENO_TALUD)."))))
+                     (mpt:pct-txt (* 100.0 mpr:*talud*)) "%."))))
   m)
 
 ;; Z del relleno en pt (x y): la del borde de la red más cercano más el

@@ -33,6 +33,7 @@ import time
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from minilisp import Lisp, Sym, T  # noqa: E402
+import catalogo  # noqa: E402
 
 MALLA = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Topografia", "MP_MallaPuntos.lsp")
 
@@ -45,12 +46,18 @@ def chk(cond, msg):
         FALLAS.append(msg)
 
 
+OMISION = {c[0]: c[1] for c in catalogo.CONFIG}       # MEMO_CONFIG de omisión
+
+
 def nuevo_lisp(cfg=None):
     L = Lisp()
     L.cargar(MALLA)
-    cfg = cfg or {}
-    L.glob[Sym("MEMO:CFG")] = lambda k: cfg.get(k, "")
-    L.glob[Sym("MEMO:CFG-NUM")] = lambda k: float(cfg.get(k, 0) or 0)
+    cfg = L.cfg = dict(cfg or {})            # MEMO_CONFIG (L.cfg: lo que quedó guardado)
+    # como memo:cfg: sin valor guardado, el de omisión del catálogo
+    leer = lambda k: cfg.get(k) or OMISION.get(k, "")
+    L.glob[Sym("MEMO:CFG")] = leer
+    L.glob[Sym("MEMO:CFG-NUM")] = lambda k: float(leer(k)) if re.fullmatch(r"\s*[-+]?\d+\.?\d*\s*", leer(k)) else 0.0
+    L.glob[Sym("MEMO:CFG-SET")] = lambda k, v: (cfg.__setitem__(k, v), v)[1]
     return L
 
 
@@ -333,6 +340,16 @@ def puntos():
     chk(z(50, 10) is None and z(10, 10) is not None and z(90, 10) is not None,
         "con lado máximo 15: sin malla en el hueco, sí sobre cada grupo")
 
+    # porcentajes del cuadro de MLL
+    leer = {"50": 50.0, " 30 % ": 30.0, "12,5": 12.5, "-20": -20.0, "0": 0.0, "0.5%": 0.5, "1000": 1000.0,
+            "abc": None, "": None, "1000.5": None, "-1001": None, "%": None, "50abc": None}
+    mal = [(k, L.llamar("mpt:pct", k), v) for k, v in leer.items() if L.llamar("mpt:pct", k) != v]
+    texto = {50.0: "50", 12.5: "12.5", 12.25: "12.25", 0.05: "0.05", 7.1: "7.1", -20.0: "-20", 0.3 * 100: "30",
+             -0.001: "0", 1000.0: "1000", 10.0: "10", 100.0: "100", 0.0: "0", 2.999: "3"}
+    mal += [(k, L.llamar("mpt:pct-txt", k), v) for k, v in texto.items() if L.llamar("mpt:pct-txt", k) != v]
+    chk(not mal and L.llamar("mpt:pct", None) is None,
+        "porcentajes del cuadro: ' 30 %% ' = 30, '12,5' = 12.5, 'abc' y 2000 no valen; se escriben como 50, 12.5, 0.05%s" % (" " + repr(mal) if mal else ""))
+
     # relleno hasta el borde: la Z del borde de la red más cercano más el
     # talud por la distancia, igual que revisando todos los bordes
     def bordes():
@@ -440,6 +457,7 @@ class CAD:
         self.L, self.ents, self.capas = L, [], {"0": (7, 0)}
         self.respuestas, self.selecciones, self.salida, self.dcl = [], [], [], {}
         self.cuadro, self.inicial, self.resultado, self.tiles, self.acciones = {}, None, None, {}, {}
+        self.modos, self.modos_ini = {}, {}      # mode_tile: 0 se puede escribir, 1 apagado
         for k, v in dict(CMDECHO=1, FILEDIA=1, CMDACTIVE=0, DATE=2460000.5, PDMODE=0, PDSIZE=0.0, OSMODE=0,
                          TEMPPREFIX=carpeta + os.sep, DWGPREFIX=carpeta + os.sep, TEXTSTYLE="Standard", CLAYER="0").items():
             L.glob[Sym("*SYSVAR-%s*" % k)] = v
@@ -476,7 +494,7 @@ class CAD:
         B[Sym("NEW_DIALOG")] = self.new_dialog
         B[Sym("SET_TILE")] = self.set_tile
         B[Sym("GET_TILE")] = lambda k: self.tiles.get(k, "0" if k.startswith(("rb_", "tgl_")) else "")
-        B[Sym("MODE_TILE")] = lambda *a: None
+        B[Sym("MODE_TILE")] = lambda k, m: self.modos.__setitem__(k, m)
         B[Sym("ACTION_TILE")] = lambda k, x: self.acciones.__setitem__(k, x)
         B[Sym("START_DIALOG")] = self.start_dialog
         B[Sym("DONE_DIALOG")] = lambda v=None: setattr(self, "hecho", 1 if v is None else v)
@@ -531,7 +549,7 @@ class CAD:
         return 5
 
     def new_dialog(self, nombre, *_):
-        self.actual, self.tiles, self.acciones = nombre, {}, {}
+        self.actual, self.tiles, self.acciones, self.modos = nombre, {}, {}, {}
         return T
 
     def set_tile(self, k, v):
@@ -547,6 +565,7 @@ class CAD:
             self.resultado = dict(self.tiles)
             return 1
         self.inicial = dict(self.tiles)          # lo que puso mp:dlg-inicializar
+        self.modos_ini, self.acciones_cfg = dict(self.modos), dict(self.acciones)
         for k, v in self.cuadro.items():          # lo que "cambia el usuario"
             self.set_tile(k, v)
         self.hecho = None
@@ -892,11 +911,17 @@ def arroyo():
 
     # H2) fondo 0 (de orilla a orilla en línea recta) y un tramo mínimo más
     # largo que el que falta: ya no proyecta nada
-    L, cad = dibujo(levantados, cfg={"MALLA_ARROYO_FONDO": "0"})
-    correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
+    L, cad = dibujo(levantados, cfg={"MALLA_ARROYO_FONDO": "5"})
+    correr(L, cad, dict(con_arroyo, eb_fondo="0"), [""] + esquinas + [""], [None, es_pol])
     e2 = errores(cad, 80, 680, fondo=0.0)
-    chk("Fondo con 0% de cada orilla" in cad.texto() and len(e2) > 300 and resumen(e2)[1] < 0.06,
-        "H2) MEMO_CONFIG > MALLA_ARROYO_FONDO = 0: de orilla a orilla en línea recta (error máximo %.3f m)" % resumen(e2)[1])
+    chk(cad.inicial.get("eb_fondo") == "5" and cad.modos_ini.get("eb_fondo") == 1
+        and "Fondo con 0% de cada orilla" in cad.texto() and len(e2) > 300 and resumen(e2)[1] < 0.06
+        and L.cfg.get("MALLA_ARROYO_FONDO") == "0",
+        "H2) 'De orilla a orilla baja hacia el centro' trae lo de MEMO_CONFIG (5); con 0 en el cuadro, de orilla a "
+        "orilla en línea recta (error máximo %.3f m) y queda 0 en MEMO_CONFIG" % resumen(e2)[1])
+    correr(L, cad, sin_arroyo, [""] + esquinas, [None])
+    chk(cad.inicial.get("eb_fondo") == "0" and cad.modos_ini.get("eb_fondo") == 0,
+        "H2) la siguiente vez el cuadro trae 0, ya para escribir (la casilla quedó marcada)")
     L, cad = dibujo(levantados, cfg={"MALLA_ARROYO_TRAMO": "700"})
     correr(L, cad, con_arroyo, [""] + esquinas + [""], [None, es_pol])
     chk("El arroyo está levantado en todo su largo (ningún tramo de más de 700 m sin puntos): no se proyecta nada" in cad.texto()
@@ -1132,8 +1157,73 @@ def relleno():
     L, cad = dibujo(pts, plano, cfg={"MALLA_RELLENO_TALUD": "100"})
     correr(L, cad, {"eb_dx": "1", "eb_dy": "1", "tgl_relleno": "1"})
     _, fuera = revisar(cad, H, plano, 1.0)
-    chk("talud de 100%" in cad.texto() and len(fuera) > 1000 and max(fuera) <= 0.0051,
-        "R2) MEMO_CONFIG > MALLA_RELLENO_TALUD = 100: 1 m por metro (error máximo %.4f)" % max(fuera or [9]))
+    chk(cad.inicial.get("eb_talud") == "100" and "talud de 100%" in cad.texto() and len(fuera) > 1000 and max(fuera) <= 0.0051,
+        "R2) MEMO_CONFIG > MALLA_RELLENO_TALUD = 100: el cuadro lo trae y sube 1 m por metro (error máximo %.4f)" % max(fuera or [9]))
+
+    # R5) los porcentajes en el cuadro, cada uno bajo su casilla
+    L, cad = dibujo(pts, plano)
+    correr(L, cad, {"eb_dx": "1", "eb_dy": "1"})
+    dcl = cad.dcl.get("mp_config.dcl", "")
+    orden = [dcl.find(k) for k in ('key = "tgl_relleno"', 'label = "Porcentaje en talud:"', 'key = "eb_talud"', 'key = "tgl_arroyo"',
+                                   'label = "De orilla a orilla baja hacia el centro:"', 'key = "eb_fondo"', 'key = "eb_dx"')]
+    chk(min(orden) >= 0 and orden == sorted(orden) and "errtile;" in dcl
+        and cad.inicial.get("eb_talud") == "50" and cad.inicial.get("eb_fondo") == "10"
+        and cad.modos_ini.get("eb_talud") == 1 and cad.modos_ini.get("eb_fondo") == 1 and L.cfg == {},
+        "R5) el cuadro trae 'Porcentaje en talud' (50) bajo 'Rellenar hasta el borde' y 'De orilla a orilla baja hacia "
+        "el centro' (10) bajo 'Seguir un arroyo'; sin su casilla no se escriben; sin cambios no toca MEMO_CONFIG")
+    # clic en cada casilla: su porcentaje se puede escribir; otro clic, ya no
+    clics, cad.tiles, cad.modos = [], {}, {}
+    for casilla, caja in (("tgl_relleno", "eb_talud"), ("tgl_arroyo", "eb_fondo")):
+        for v in ("1", "0"):
+            cad.set_tile(casilla, v)
+            L.ev(L.leer(cad.acciones_cfg.get(casilla, "nil"))[0])
+            clics.append((cad.modos.get(caja), cad.modos.get("eb_fondo" if caja == "eb_talud" else "eb_talud")))
+    chk(clics == [(0, 1), (1, 1), (0, 1), (1, 1)],
+        "R5) al marcar una casilla se puede escribir su porcentaje (y sólo el suyo); al desmarcarla, ya no%s"
+        % ("" if clics == [(0, 1), (1, 1), (0, 1), (1, 1)] else " " + repr(clics)))
+    # R6) 30 en el cuadro (con espacios y %): sube 30 cm por metro y queda en MEMO_CONFIG
+    L, cad = dibujo(pts, plano)
+    correr(L, cad, {"eb_dx": "1", "eb_dy": "1", "tgl_relleno": "1", "eb_talud": " 30 % "})
+    _, fuera = revisar(cad, H, plano, 0.3)
+    chk("con talud de 30% (hasta" in cad.texto() and len(fuera) > 1000 and max(fuera) <= 0.0051
+        and L.cfg == {"MALLA_RELLENO_TALUD": "30"},
+        "R6) 'Porcentaje en talud' = 30 en el cuadro: sube 30 cm por metro (error máximo %.4f) y queda en MEMO_CONFIG"
+        % max(fuera or [9]))
+    correr(L, cad, {"eb_dx": "1", "eb_dy": "1"})
+    chk(cad.inicial.get("eb_talud") == "30" and cad.modos_ini.get("eb_talud") == 0,
+        "R6) la siguiente vez el cuadro trae 30, ya para escribir (la casilla quedó marcada)")
+    # R7) con coma decimal
+    L, cad = dibujo(pts, plano)
+    correr(L, cad, {"eb_dx": "1", "eb_dy": "1", "tgl_relleno": "1", "eb_talud": "12,5"})
+    _, fuera = revisar(cad, H, plano, 0.125)
+    chk("con talud de 12.5% (hasta" in cad.texto() and len(fuera) > 1000 and max(fuera) <= 0.0051
+        and L.cfg == {"MALLA_RELLENO_TALUD": "12.5"},
+        "R7) '12,5' (con coma) también sirve: talud de 12.5%% (error máximo %.4f)" % max(fuera or [9]))
+    # R9) sin MEMO_Lib (sin MEMO_CONFIG): el porcentaje del cuadro se usa y se
+    # recuerda mientras el dibujo esté abierto
+    L, cad = dibujo(pts, plano)
+    for k in ("MEMO:CFG", "MEMO:CFG-NUM", "MEMO:CFG-SET"):
+        del L.glob[Sym(k)]
+    correr(L, cad, {"eb_dx": "1", "eb_dy": "1", "tgl_relleno": "1", "eb_talud": "30"})
+    _, fuera = revisar(cad, H, plano, 0.3)
+    ini = cad.inicial.get("eb_talud")
+    correr(L, cad, {"eb_dx": "1", "eb_dy": "1"})
+    chk(ini == "50" and "con talud de 30% (hasta" in cad.texto() and max(fuera or [9]) <= 0.0051
+        and cad.inicial.get("eb_talud") == "30",
+        "R9) sin MEMO_CONFIG (sin la biblioteca de MemoPRO): usa el 30 del cuadro y la siguiente vez lo trae")
+    # R8) algo que no es un número: avisa en el cuadro y no lo cierra
+    for malo, clave, aviso in (("abc", "eb_talud", "Porcentaje en talud: escriba un numero"),
+                               ("2000", "eb_fondo", "De orilla a orilla baja hacia el centro: escriba un numero")):
+        L, cad = dibujo(pts, plano)
+        cad.cuadro, cad.respuestas, cad.salida = {"eb_dx": "1", "eb_dy": "1", "tgl_relleno": "1", "tgl_arroyo": "1", clave: malo}, [], []
+        cad.selecciones = []
+        try:
+            L.llamar("c:MALLA-PUNTOS")
+        except RuntimeError:
+            pass
+        chk(aviso in cad.tiles.get("error", "") and cad.modos.get(clave) == 2 and cad.hecho is None
+            and not cad.vivas("POINT", "MALLA_PUNTOS") and L.cfg == {},
+            "R8) '%s' en %s: avisa en el cuadro, lleva el cursor ahí y no lo cierra" % (malo, clave))
     # R3) dos grupos con lado máximo 15: el hueco entre ellos también se rellena
     g1 = [(rnd.uniform(5, 25), rnd.uniform(3, 17)) for _ in range(60)]
     g2 = [(rnd.uniform(75, 95), rnd.uniform(3, 17)) for _ in range(60)]
