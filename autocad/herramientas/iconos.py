@@ -295,6 +295,21 @@ def g_bloque(d):
     d.polygon([(210, 84), (128, 128), (128, 220), (210, 176)], outline=B, width=12)
 
 
+def g_orto(d):
+    # foto aérea con su cruz de coordenadas en la esquina
+    d.rectangle([56, 56, 220, 200], outline=B, width=W)
+    d.polygon([(72, 186), (120, 120), (152, 160), (176, 134), (206, 186)], fill=B)
+    d.ellipse([166, 76, 196, 106], fill=B)
+    d.line([36, 56, 76, 56], fill=B, width=10)
+    d.line([56, 36, 56, 76], fill=B, width=10)
+
+
+def g_orto_recorte(d):
+    # foto aérea (contorno delgado) y lo recortado con un polígono
+    d.rectangle([36, 44, 220, 212], outline=B, width=8)
+    d.polygon([(70, 96), (150, 68), (196, 132), (160, 188), (82, 176)], fill=B)
+
+
 def g_borde(d):
     # borde exterior que pasa por los puntos de la orilla y una isla adentro
     borde = [(40, 92), (100, 40), (184, 52), (220, 128), (176, 216), (84, 208), (36, 160)]

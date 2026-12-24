@@ -31,6 +31,15 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.13
+
+* **Ortofotos: `IORTO` y `RORTO`**, en la parte que se despliega del grupo *Topografía* (en el menú desplegable, *Más comandos*). Es el `ORTO_Ortofotos.lsp` v1.4 que se probó aparte: si lo cargabas con `APPLOAD` o en el *Conjunto de inicio*, ya no hace falta.
+  * `IORTO` inserta una ortofoto (JP2, TIF, ECW, SID, JPG, PNG) en su lugar y a su escala, con su archivo de mundo (.j2w, .tfw…) o su georreferencia interna, en la capa *ORTOFOTO* y al fondo, y ofrece recortarla.
+  * `RORTO` recorta una ortofoto del dibujo con un polígono (polilínea cerrada, puntos o rectángulo) y guarda un archivo nuevo sólo con lo recortado, sin perder calidad (TIF o PNG sin pérdida, JP2 sin pérdida o comprimido, JPG), con su archivo de mundo. Lo inserta en el mismo lugar, recortado al polígono. La ortofoto original no se modifica.
+  * Para recortar usa GDAL, que viene gratis con QGIS u OSGeo4W; lo busca solo y, si no aparece, lo pide una vez.
+  * Encuentra la ortofoto aunque el dibujo guarde otra ruta (de red que no responde, unidades mapeadas, carpetas donde se ubicó antes) y, antes de recortar, revisa que sea la misma imagen.
+  * Un JP2 guardado en un solo bloque que GDAL lee sin ECW tarda horas o días: RORTO lo avisa antes y pregunta. Si el recorte no se hace, dice en qué paso se quedó y cuánto tardó. Detalles en [docs/ORTO_Ortofotos.md](docs/ORTO_Ortofotos.md).
+
 ## Novedades 3.2.12
 
 * **Bordes de una nube de puntos: `BNP`** (o `BORDESNUBE`), *Bordes de nube* en la parte que se despliega del grupo *Nube de Puntos* (en el menú desplegable, *Más comandos*). Dibuja el borde exterior y las islas (huecos sin puntos) de una nube de POINT, como los de una superficie de Civil 3D, en AutoCAD o ZWCAD sin Civil 3D.
@@ -242,7 +251,7 @@ En el cuadro de `MALLA-PUNTOS` (`MLL`), con *Puntos con elevación*, hay dos cas
 ## Documentos
 
 * [ANALISIS_Y_PROPUESTAS.md](ANALISIS_Y_PROPUESTAS.md): errores encontrados en los LISP originales y cómo se resolvió cada propuesta.
-* [LISTA_DE_PRUEBAS.md](LISTA_DE_PRUEBAS.md): qué probar y qué resultado esperar (sección 1: lo nuevo de cada versión; 1d: AutoCAD y ZWCAD, inglés y español).
+* [LISTA_DE_PRUEBAS.md](LISTA_DE_PRUEBAS.md): qué probar y qué resultado esperar (sección 1: lo nuevo de cada versión; 1e: AutoCAD y ZWCAD, inglés y español).
 * [COMPATIBILIDAD.md](COMPATIBILIDAD.md): qué se adaptó en cada LISP para AutoCAD y ZWCAD en inglés y en español.
 
 ## Estructura
@@ -250,7 +259,7 @@ En el cuadro de `MALLA-PUNTOS` (`MLL`), con *Puntos con elevación*, hay dos cas
 | Carpeta | Contenido |
 |---|---|
 | `originales/` | Los LISP tal como estaban (no se editan) |
-| `fuente/` | Código nuevo o corregido: `MEMO_Lib.lsp` (biblioteca), `MEMO_Unificados.lsp`, áreas, la red de triángulos de la malla (`MEMO_MallaTIN.lsp`), `BNP_BordesNube.lsp`... |
+| `fuente/` | Código nuevo o corregido: `MEMO_Lib.lsp` (biblioteca), `MEMO_Unificados.lsp`, áreas, la red de triángulos de la malla (`MEMO_MallaTIN.lsp`), `BNP_BordesNube.lsp`, `ORTO_Ortofotos.lsp`... |
 | `en_prueba/` | Comandos sueltos en prueba (se cargan con APPLOAD); pasan a `fuente/` y al catálogo cuando funcionan |
 | `herramientas/catalogo.py` | **Fuente de verdad**: archivos, parches, comandos, iconos, fichas y configuración |
 | `herramientas/construir_bundle.py` | Genera el bundle, el CUIX, el menú de ZWCAD, el cargador, el instalador de ZWCAD, los iconos, la lista de pruebas y el ZIP |

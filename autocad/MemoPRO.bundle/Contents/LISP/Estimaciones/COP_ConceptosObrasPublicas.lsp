@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.12 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.13 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Estimaciones/Conceptos Obras Publicas ( COP ).lsp
 ;;; Parches aplicados: prefijo:cop, portapapeles:5, cfg-cop
 

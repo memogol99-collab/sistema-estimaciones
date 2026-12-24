@@ -1,4 +1,4 @@
-//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.12 para ZWCAD (menú clásico)
+//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.13 para ZWCAD (menú clásico)
 //  Archivo generado por construir_bundle.py: no editar a mano.
 //  Se carga con MEMO_MENU (o con MemoPRO_Instalar.lsp).
 ***MENUGROUP=MemoPRO_ZW
@@ -98,6 +98,8 @@ ID_ZP_ECN [Elevar curvas (ECN)]^C^CECN;
 ID_ZP_MALLA_PUNTOS [Malla de puntos (MALLA-PUNTOS)]^C^CMALLA-PUNTOS;
 ID_ZP_CLIPIT [CLIPIT (CLIPIT)]^C^CCLIPIT;
 ID_ZW_M89 [->Más comandos]
+ID_ZP_IORTO [Importar ortofoto (IORTO)]^C^CIORTO;
+ID_ZP_RORTO [Recortar ortofoto (RORTO)]^C^CRORTO;
 ID_ZP_UPPA [Unir puntos (osnap) (UPPA)]^C^CUPPA;
 ID_ZP_EXPORTAR_PUNTOS [Exportar puntos (EXPORTAR-PUNTOS)]^C^CEXPORTAR-PUNTOS;
 ID_ZP_CPEC [Color por Z (CPEC)]^C^CCPEC;
@@ -110,10 +112,10 @@ ID_ZP_ECN_DUPLICADOS [Duplicados (ECN-DUPLICADOS)]^C^CECN-DUPLICADOS;
 ID_ZP_ECN_CONFIG [Config. ECN (ECN-CONFIG)]^C^CECN-CONFIG;
 ID_ZP_ECN_DESHACER [Deshacer ECN (ECN-DESHACER)]^C^CECN-DESHACER;
 ID_ZP_ECN_LISTA [<-<-Listar (ECN-LISTA)]^C^CECN-LISTA;
-ID_ZW_M102 [->Batimetría]
+ID_ZW_M104 [->Batimetría]
 ID_ZP_X_Y [Coord. polígono (X-Y)]^C^CX-Y;
 ID_ZP_CCN_2 [Color curvas (CCN)]^C^CCCN;
-ID_ZW_M105 [->Más comandos]
+ID_ZW_M107 [->Más comandos]
 ID_ZP_XYZ [XYZ-Tools (XYZ)]^C^CXYZ;
 ID_ZP_IXYZ [Importar XYZ (IXYZ)]^C^CIXYZ;
 ID_ZP_PZ [Procesar XYZ (PZ)]^C^CPZ;
@@ -126,10 +128,10 @@ ID_ZP_ZM [Z mín/máx (ZM)]^C^CZM;
 ID_ZP_XYZLOTES [Lotes (XYZLOTES)]^C^CXYZLOTES;
 ID_ZP_XYZBORRAR [Borrar lote (XYZBORRAR)]^C^CXYZBORRAR;
 ID_ZP_XYZAYUDA [<-<-Ayuda XYZ (XYZAYUDA)]^C^CXYZAYUDA;
-ID_ZW_M118 [->Bloques]
+ID_ZW_M120 [->Bloques]
 ID_ZP_IBM [Bloques múltiples (IBM)]^C^CIBM;
 ID_ZP_IBC [Bloques en capa (IBC)]^C^CIBC;
-ID_ZW_M121 [->Más comandos]
+ID_ZW_M123 [->Más comandos]
 ID_ZP_IBCZ [Bloques escala (IBCZ)]^C^CIBCZ;
 ID_ZP_ARBOLES [Árboles (ARBOLES)]^C^CARBOLES;
 ID_ZP_RAP [RAP (RAP)]^C^CRAP;
@@ -140,12 +142,12 @@ ID_ZP_CFE [Poste CFE (CFE)]^C^CCFE;
 ID_ZP_VERBLOQUES [Ver bloques (VERBLOQUES)]^C^CVERBLOQUES;
 ID_ZP_VERCAPAS [Ver capas (VERCAPAS)]^C^CVERCAPAS;
 ID_ZP_CONFIGESCALAS [<-<-Ver escalas (CONFIGESCALAS)]^C^CCONFIGESCALAS;
-ID_ZW_M132 [->MEMO]
+ID_ZW_M134 [->MEMO]
 ID_ZP_MEMOPRO_2 [Todos los comandos (MEMOPRO)]^C^CMEMOPRO;
 ID_ZP_MEMO_AYUDA [Ayuda (MEMO_AYUDA)]^C^CMEMO_AYUDA;
 ID_ZP_MEMO_CONFIG [Configurar (MEMO_CONFIG)]^C^CMEMO_CONFIG;
 ID_ZP_MEMO_INFO [Info (MEMO_INFO)]^C^CMEMO_INFO;
-ID_ZW_M137 [->Más comandos]
+ID_ZW_M139 [->Más comandos]
 ID_ZP_MEMO_VERIFICAR [Verificar (MEMO_VERIFICAR)]^C^CMEMO_VERIFICAR;
 ID_ZP_MEMO_COMPILAR [Compilar (MEMO_COMPILAR)]^C^CMEMO_COMPILAR;
 ID_ZP_MEMO_QUITAR_ANTERIOR [Quitar menú viejo (MEMO_QUITAR_ANTERIOR)]^C^CMEMO_QUITAR_ANTERIOR;
@@ -313,6 +315,8 @@ ID_ZP_CCN [Colorea curvas de nivel existentes por intervalos (no modifica geomet
 ID_ZP_ECN [Asigna elevación a curvas de nivel y las etiqueta (menú principal).]
 ID_ZP_MALLA_PUNTOS [Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas.]
 ID_ZP_CLIPIT [Recorta una imagen con una polilínea cerrada (rectángulo o polígono).]
+ID_ZP_IORTO [Inserta una ortofoto (JP2, TIF, ECW, SID, JPG, PNG) en su lugar y a su escala, con su archivo de mundo o su georreferencia interna, en la capa ORTOFOTO y al fondo.]
+ID_ZP_RORTO [Recorta una ortofoto del dibujo con un polígono y guarda un archivo nuevo sólo con lo recortado, sin perder calidad (TIF, JP2, PNG o JPG); la original no se modifica. Usa GDAL (QGIS u OSGeo4W).]
 ID_ZP_UPPA [UPP con referencia a objetos automática (nodo, punto medio, intersección).]
 ID_ZP_EXPORTAR_PUNTOS [Exporta puntos a CSV.]
 ID_ZP_CPEC [Colorea puntos AutoCAD según su elevación.]

@@ -32,7 +32,7 @@ import iconos
 import compat  # noqa: E402
 import copiar_tin  # noqa: E402
 
-VERSION = "3.2.12"
+VERSION = "3.2.13"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -2215,7 +2215,19 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.12: bordes de una nube de puntos (probar primero)
+## 1. Lo nuevo en 3.2.13: ortofotos (probar primero)
+
+`IORTO` inserta una ortofoto en su lugar y a su escala y `RORTO` la recorta con un polígono y guarda un archivo nuevo sólo con lo recortado. Están en la parte que se despliega del grupo *Topografía* (en el menú desplegable, *Topografía* → *Más comandos*). Es el mismo `ORTO_Ortofotos.lsp` v1.4 que se probó aparte, ahora dentro de MemoPRO. Para recortar se necesita GDAL (viene con QGIS u OSGeo4W).
+
+| # | Prueba | Resultado esperado | OK |
+|---|---|---|---|
+| O1 | Ficha *MemoPRO*, grupo *Topografía*: flecha de abajo del panel | Se despliegan *Importar ortofoto* y *Recortar ortofoto*. En el menú desplegable: *MemoPRO* → *Topografía* → *Más comandos* | |
+| O2 | Si cargabas `ORTO_Ortofotos.lsp` con `APPLOAD` o en el *Conjunto de inicio*, quítalo de ahí. `IORTO` → una ortofoto con su archivo de mundo | Queda en su lugar, en la capa *ORTOFOTO*, al fondo; ofrece recortarla | |
+| O3 | `RORTO` → la ortofoto → un polígono → guardar como JP2 sin pérdida | La ventana de GDAL dice *Paso 1 de 3*... y se cierra sola; dice *Listo en ...* y el recorte queda en el mismo lugar. La original no cambia | |
+| O4 | `RORTO` y en el cuadro para guardar elegir el nombre de la ortofoto original | Dice que pisaría la original y vuelve a abrir el cuadro | |
+| O5 | `MEMO_VERIFICAR` en un dibujo nuevo | Sigue diciendo *Todo correcto* (ya revisa `IORTO` y `RORTO`) | |
+
+## 1a. Versión 3.2.12: bordes de una nube de puntos
 
 `BNP` (o *Bordes de nube*, en la parte que se despliega del grupo *Nube de Puntos*) dibuja el borde exterior y las islas de una nube de puntos, como los de una superficie de Civil 3D: quita los triángulos con algún lado más largo que la *Longitud maxima de lado* y dibuja el contorno de lo que queda. Es el mismo `BNP_BordesNube.lsp` que se probó aparte, ahora dentro de MemoPRO.
 
@@ -2230,7 +2242,7 @@ Para probar: una nube de POINT (por ejemplo, importada con `IXYZ`) con un hueco 
 | B5 | `MEMO_VERIFICAR` en un dibujo nuevo | Sigue diciendo *Todo correcto* (ya revisa `BNP` y `BORDESNUBE`) | |
 | B6 | ZWCAD: menú *MemoPRO* → *Nube de Puntos* → *Más comandos* → *Bordes de nube* (o escribir `BNP`) | Funciona igual que en AutoCAD | |
 
-## 1a. Versión 3.2.11: Procesar Z con puntos del dibujo
+## 1b. Versión 3.2.11: Procesar Z con puntos del dibujo
 
 En el cuadro *Procesar* de XYZ-Tools (`PZ`, o el botón *Procesar Z (archivo o dibujo)* de `XYZ`), la *Fuente de datos* puede ser un archivo (como antes) o **Puntos del dibujo**: el offset, los rangos, invertir, eliminar un rango y analizar se aplican a los POINT seleccionados.
 
@@ -2246,7 +2258,7 @@ Para probar: unos POINT dibujados (por ejemplo, importados con `IXYZ`) con Z ent
 | X6 | *Fuente de datos: Archivo* con los mismos rangos sobre un archivo XYZ | Igual que antes: genera el archivo *_MOD* con las mismas Z que en X2 | |
 | X7 | Modo *Unir archivos XYZ* con *Puntos del dibujo* → *Ejecutar* | Avisa que Unir trabaja con archivos y vuelve al cuadro | |
 
-## 1b. Versión 3.2.9 y 3.2.10: rellenar hasta el borde y seguir un arroyo
+## 1c. Versión 3.2.9 y 3.2.10: rellenar hasta el borde y seguir un arroyo
 
 En el cuadro de `MLL`, con *Puntos con elevacion*, hay dos casillas aparte, para usos distintos, y debajo de cada una su porcentaje (3.2.10):
 
@@ -2294,7 +2306,7 @@ Una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orilla
 | A8 | Enter en lugar de seleccionar el polígono del arroyo | Dice *Sin arroyo (no se seleccionó una polilínea)* y hace la malla normal | |
 | A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO @VERSION@* | |
 
-## 1c. Versión 3.2.5 y 3.2.6: malla de puntos desde PUNTOS
+## 1d. Versión 3.2.5 y 3.2.6: malla de puntos desde PUNTOS
 
 `MALLA-PUNTOS` (`MLL`) ahora interpola también desde **puntos con elevación**, con una red de triángulos como la de CivilCAD.
 
@@ -2312,7 +2324,7 @@ Una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orilla
 | 10 | Pocos puntos y un polígono (o 2 esquinas) mucho más grande que la zona de los puntos, con separación 0.50 | Dice *Malla ajustada a la zona de los puntos* y termina en segundos, sin la advertencia de millones de puntos | |
 | 11 | `MLL` con pocos puntos | Termina en segundos y la malla sale sólo en la zona de los puntos | |
 
-## 1d. Versión 3.2: AutoCAD y ZWCAD, en inglés y en español
+## 1e. Versión 3.2: AutoCAD y ZWCAD, en inglés y en español
 
 Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en español**, **AutoCAD en inglés**, **ZWCAD en español** y **ZWCAD en inglés**. En la columna OK anota cuál probaste (por ejemplo *ACAD-ES, ZW-EN*).
 
@@ -2359,7 +2371,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z24 | `PERFIL`: Cancelar en el cuadro, o Enter sin elegir líneas | Sale sin mensajes de error (en ZWCAD también) | |
 | Z25 | `EXR` y `EA` en ZWCAD con Excel instalado | Llenan Excel igual que en AutoCAD | |
 
-## 1e. Versión 3.0 y 3.1: MemoPRO, bacheo y áreas
+## 1f. Versión 3.0 y 3.1: MemoPRO, bacheo y áreas
 
 ### Instalación con el nombre nuevo
 
@@ -2411,7 +2423,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 19 | `CAS` sobre un círculo | "CIRCULO =PI*r²" (antes salía como RECTANGULO) | |
 | 20 | `HA2`, `AM2`, `QA`, `HAPREF`, `AHINFO` | Ya no existen (todo está en MAREA) | |
 
-## 1f. Versión 2.5
+## 1g. Versión 2.5
 
 ### Menú
 
@@ -2435,7 +2447,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 11 | `MEMO_CONFIG` → *patrón del tipo BASE* = `*BASE*,*BAS-*` | Las capas "BAS-..." se reconocen como BASE | |
 | 12 | `MEMO_CONFIG` → *tipos que son RELLENO* agrega SUBBASE | En RESUMEN, SUBBASE suma al relleno | |
 
-## 1g. Versión 2.4: EA
+## 1h. Versión 2.4: EA
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -2449,7 +2461,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 8 | Un texto "AREA..." en el membrete o en la capa NOTAS | Se ignora | |
 | 9 | `MEMO_CONFIG` → *EA: decimales* = 3 → `EA-HA` | El área se escribe con 3 decimales (12.500) aunque DIMZIN suprima ceros | |
 
-## 1h. Versión 2.3: malla de puntos desde curvas
+## 1i. Versión 2.3: malla de puntos desde curvas
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -2462,7 +2474,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 7 | Batimetría con curva de nivel 0: `MEMO_CONFIG` → *usar curvas con elevación 0* = `SI` | La curva 0 se toma en cuenta (antes se ignoraba siempre) | |
 | 8 | Compara el tiempo con la versión anterior en el mismo dibujo | Igual o más rápido (en las pruebas fue unas 9 veces más rápido) | |
 
-## 1i. Versión 2.2
+## 1j. Versión 2.2
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
@@ -2480,7 +2492,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | 12 | `MEMO_CONFIG` → *Tablas: tomar datos del portapapeles* = `PREGUNTAR` → `COP` | Vuelve a preguntar antes de usar lo copiado | |
 | 13 | `MEMO_CONFIG` → *Un solo Deshacer...* = `NO` → abre otro dibujo → `COP` → `U` | Deshace paso por paso, como antes (sirve si algún comando se comportara raro) | |
 
-## 1j. Versión 2.1
+## 1k. Versión 2.1
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|

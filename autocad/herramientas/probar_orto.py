@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Prueba del recorte de ortofotos (en_prueba/ORTO_Ortofotos.lsp) sin AutoCAD.
+Prueba de las ortofotos (fuente/ORTO_Ortofotos.lsp, IORTO y RORTO) sin AutoCAD.
 
 0) Que AutoCAD lo pueda cargar: paréntesis y formas especiales (setq, if,
    defun, lambda, cond...) bien armadas; minilisp es más tolerante.
@@ -27,7 +27,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from minilisp import Lisp, Sym, T  # noqa: E402
 
-LSP = os.path.join(os.path.dirname(AQUI), "en_prueba", "ORTO_Ortofotos.lsp")
+LSP = os.path.join(os.path.dirname(AQUI), "fuente", "ORTO_Ortofotos.lsp")
+# la copia del bundle (MemoPRO 3.2.13): la de fuente en ANSI y CRLF, con el encabezado del generador
+BUNDLE = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Topografia", "ORTO_Ortofotos.lsp")
 # Lo que se entrega es la copia en ASCII (herramientas/lsp_ascii.py): es la
 # que se carga en minilisp para todas las pruebas.
 ENTREGA = os.path.join(tempfile.gettempdir(), "probar_orto_ORTO_Ortofotos.lsp")
@@ -752,8 +754,23 @@ def informe(L):
             "1 h 30 min", "3 h 20 min"], [f("ORTO:TIEMPO", x) for x in (0.6, 1.2, 45, 89.4, 90, 754, 5369, 5400, 12000)])
 
 
+def bundle():
+    print("Copia del bundle")
+    if not os.path.exists(BUNDLE):
+        ver("está en el bundle (ejecute herramientas/construir_bundle.py)", False, BUNDLE)
+        return
+    b = open(BUNDLE, "rb").read()
+    v = re.search(r'VERSION = "([^"]+)"', open(os.path.join(AQUI, "construir_bundle.py"), encoding="utf-8").read()).group(1)
+    ver("encabezado del generador con la versión %s" % v,
+        b.startswith((";;; MemoPRO %s - archivo generado por construir_bundle.py\r\n;;; Origen: @fuente/ORTO_Ortofotos.lsp" % v).encode()),
+        b[:120])
+    f = open(LSP, encoding="utf-8").read().replace("\r\n", "\n").replace("\n", "\r\n").encode("cp1252")
+    ver("igual a fuente/ORTO_Ortofotos.lsp (ANSI, CRLF)", b.endswith(f) and b.count(b"\n") == b.count(b"\r\n"))
+
+
 def main():
     estructura()
+    bundle()
     L = lisp()
     puras(L)
     busqueda(L)

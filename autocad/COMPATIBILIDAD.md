@@ -1,4 +1,4 @@
-# Compatibilidad AutoCAD / ZWCAD - MemoPRO 3.2.12
+# Compatibilidad AutoCAD / ZWCAD - MemoPRO 3.2.13
 
 > Archivo generado por `herramientas/construir_bundle.py` (no editar a mano).
 
@@ -151,5 +151,5 @@ depende del programa o del idioma. Los originales en `originales/` no se tocan.
 
 ## Revisión final
 
-Archivos revisados: 49. Errores: 0. Avisos: 0.
+Archivos revisados: 50. Errores: 0. Avisos: 0.
 

@@ -72,6 +72,7 @@ ARCHIVOS = [
     ("LISP_Topografia/Elevación_Curvas_Nivel  ( ECN ).lsp",    "Topografia/ECN_ElevacionCurvas.lsp",         []),
     ("LISP_Topografia/Borra_pol ( BPOL ).lsp",                 "Topografia/BPOL_BorraPol.lsp",               ["bpol-error"]),
     ("@fuente/TOPO_CLIPIT.lsp",                               "Topografia/CLIPIT.lsp",                      []),   # corregido (original en originales/)
+    ("@fuente/ORTO_Ortofotos.lsp",                            "Topografia/ORTO_Ortofotos.lsp",              []),   # 3.2.13: IORTO, RORTO (GDAL de QGIS u OSGeo4W)
     # --- Batimetría / Nube de puntos --------------------------------------
     ("LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp",                "Batimetria/XYZ_Tools.lsp",                   ["xyz-dibujo"]),
     ("LISP_NubePuntos/PTO-INS-TEXTO  ( PIT ).lsp",             "Batimetria/PIT_PuntoInsTexto.lsp",           []),
@@ -418,6 +419,8 @@ COMANDOS = {
     "XYZRESTAURAR": ("Restaurar capas",  "Restaura la visibilidad de capas.", "vista", "xyz"),
     "XYZAYUDA":     ("Ayuda XYZ",        "Ayuda de XYZ-Tools.", "ayuda", "xyz"),
     "XYZTEST":      ("Prueba XYZ",       "Pruebas internas de XYZ-Tools.", "info", "xyz"),
+    "IORTO":        ("Importar ortofoto", "Inserta una ortofoto (JP2, TIF, ECW, SID, JPG, PNG) en su lugar y a su escala, con su archivo de mundo o su georreferencia interna, en la capa ORTOFOTO y al fondo.", "orto", "imagen"),
+    "RORTO":        ("Recortar ortofoto", "Recorta una ortofoto del dibujo con un polígono y guarda un archivo nuevo sólo con lo recortado, sin perder calidad (TIF, JP2, PNG o JPG); la original no se modifica. Usa GDAL (QGIS u OSGeo4W).", "orto_recorte", "imagen"),
     "BNP":          ("Bordes de nube",   "Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.", "borde", "puntos"),
     "BORDESNUBE":   ("Bordes de nube",   "Igual que BNP.", "borde", "puntos"),
     # Perfil
@@ -484,7 +487,7 @@ FICHAS = [
         ("Vistas / Layout", ["CV", ["GV", "AV", "BV"], ["CLO", "SL", "CFTL"]], []),
         ("Nube de Puntos", ["PIT", "PERFIL"], ["BNP"]),
         ("Topografía", ["BPOL", "ICE", ["UPP", "PCC", "CCN"], ["ECN", "MALLA-PUNTOS", "CLIPIT"]],
-                       ["UPPA", "EXPORTAR-PUNTOS", "CPEC", "ECN-P", "ECN-M", "ECN-ETIQ", "ECN-ETIQM",
+                       ["IORTO", "RORTO", "UPPA", "EXPORTAR-PUNTOS", "CPEC", "ECN-P", "ECN-M", "ECN-ETIQ", "ECN-ETIQM",
                         "ECN-RECOLOR", "ECN-DUPLICADOS", "ECN-CONFIG", "ECN-DESHACER", "ECN-LISTA"]),
         ("Batimetría", ["X-Y", "CCN"],
                        ["XYZ", "IXYZ", "PZ", "P-Z", "XYZU", "EXYZ", "IZ", "OZ", "ZM",

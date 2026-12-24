@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  ORTO_Ortofotos.lsp  -  MemoPRO (EN PRUEBA)  v1.4  2026-12-24
+;;;  ORTO_Ortofotos.lsp  -  MemoPRO  v1.4  2026-12-24 (en MemoPRO desde 3.2.13)
 ;;;
 ;;;  IORTO  Importa una ortofoto (JP2, TIF, ECW, SID, JPG, PNG...) en su
 ;;;         lugar y a su escala: toma la georreferencia del archivo de
@@ -1180,5 +1180,5 @@
   (vla-EndUndoMark doc)
   (princ))
 
-(princ "\nMemoPRO ortofotos v1.2 (EN PRUEBA): IORTO importa una ortofoto en su lugar; RORTO la recorta con un polígono y guarda sólo lo recortado.")
+(princ "\nMemoPRO ortofotos v1.4: IORTO importa una ortofoto en su lugar; RORTO la recorta con un polígono y guarda sólo lo recortado.")
 (princ)

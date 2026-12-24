@@ -1,4 +1,4 @@
-﻿MemoPRO 3.2.12
+﻿MemoPRO 3.2.13
 ========================================
 
 AutoCAD 2018 o posterior y ZWCAD 2018 o posterior, en inglés o en español.
@@ -54,6 +54,7 @@ Archivos LISP incluidos y sus comandos:
   Topografia/ECN_ElevacionCurvas.lsp            ECN-DUPLICADOS ECN-P ECN-M ECN-ETIQ ECN-ETIQM ECN-QUITAR ECN-RECOLOR ECN-LIMPIA ECN-DESHACER ECN-LISTA ECN-CONFIG ETM ECN
   Topografia/BPOL_BorraPol.lsp                  BPOL
   Topografia/CLIPIT.lsp                         CLIPIT
+  Topografia/ORTO_Ortofotos.lsp                 RORTO IORTO
   Batimetria/XYZ_Tools.lsp                      XYZRESTAURAR XYZAYUDA XYZLOTES XYZBORRAR XYZ IXYZ PZ XYZUNIR P-Z IZ OZ ZM XYZU EXYZ XYZEXPORTAR XYZTEST
   Batimetria/PIT_PuntoInsTexto.lsp              PIT
   Batimetria/PERFIL_Transversal.lsp             PERFIL
