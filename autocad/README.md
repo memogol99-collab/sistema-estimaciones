@@ -31,6 +31,16 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.12
+
+* **Bordes de una nube de puntos: `BNP`** (o `BORDESNUBE`), *Bordes de nube* en la parte que se despliega del grupo *Nube de Puntos* (en el menú desplegable, *Más comandos*). Dibuja el borde exterior y las islas (huecos sin puntos) de una nube de POINT, como los de una superficie de Civil 3D, en AutoCAD o ZWCAD sin Civil 3D.
+  * Arma la red de triángulos de `MLL`, quita los que tienen algún lado más largo que la *Longitud máxima de lado* (en Civil 3D, *Maximum triangle length*) y dibuja el contorno de lo que queda: una polilínea cerrada por cada zona separada y una por cada isla, que pasan exactamente por los puntos de la orilla.
+  * Sugiere la longitud: 3 veces el lado típico de la red (con líneas de batimetría cada 10 m, 30 m). Con 0 no quita ninguno y sale el contorno convexo.
+  * En el cuadro también se elige si se dibujan las islas y desde qué área, polilíneas 2D (en elevación 0) o 3D (con la Z de cada punto) y las capas: *BORDE_EXTERIOR* (rojo) y *BORDE_ISLAS* (azul). Se recuerdan de una vez a otra, menos la longitud, que depende de los puntos.
+  * Pregunta *¿Están bien los bordes? [Si/Cambiar/Quitar]*: *Cambiar* vuelve al cuadro sin volver a triangular. Un solo `U` deshace los bordes.
+  * Enter al seleccionar usa todos los POINT visibles. Los puntos repetidos (misma X,Y) cuentan una vez, con la Z promedio. Dice cuántos puntos quedaron fuera de los bordes.
+  * Es el `BNP_BordesNube.lsp` que se probó aparte: si lo cargabas con `APPLOAD` o en el *Conjunto de inicio*, ya no hace falta.
+
 ## Novedades 3.2.11
 
 * **XYZ-Tools: Procesar también con puntos ya dibujados.** El cuadro *Procesar* (`PZ`, o el botón *Procesar Z (archivo o dibujo)* de `XYZ`) tiene arriba la **Fuente de datos**: *Archivo XYZ / TXT / CSV*, como antes, o *Puntos del dibujo (POINT seleccionados)*. Con puntos del dibujo:
@@ -232,7 +242,7 @@ En el cuadro de `MALLA-PUNTOS` (`MLL`), con *Puntos con elevación*, hay dos cas
 ## Documentos
 
 * [ANALISIS_Y_PROPUESTAS.md](ANALISIS_Y_PROPUESTAS.md): errores encontrados en los LISP originales y cómo se resolvió cada propuesta.
-* [LISTA_DE_PRUEBAS.md](LISTA_DE_PRUEBAS.md): qué probar y qué resultado esperar (sección 1: AutoCAD y ZWCAD, inglés y español).
+* [LISTA_DE_PRUEBAS.md](LISTA_DE_PRUEBAS.md): qué probar y qué resultado esperar (sección 1: lo nuevo de cada versión; 1d: AutoCAD y ZWCAD, inglés y español).
 * [COMPATIBILIDAD.md](COMPATIBILIDAD.md): qué se adaptó en cada LISP para AutoCAD y ZWCAD en inglés y en español.
 
 ## Estructura
@@ -240,7 +250,8 @@ En el cuadro de `MALLA-PUNTOS` (`MLL`), con *Puntos con elevación*, hay dos cas
 | Carpeta | Contenido |
 |---|---|
 | `originales/` | Los LISP tal como estaban (no se editan) |
-| `fuente/` | Código nuevo: `MEMO_Lib.lsp` (biblioteca) y `MEMO_Unificados.lsp` |
+| `fuente/` | Código nuevo o corregido: `MEMO_Lib.lsp` (biblioteca), `MEMO_Unificados.lsp`, áreas, la red de triángulos de la malla (`MEMO_MallaTIN.lsp`), `BNP_BordesNube.lsp`... |
+| `en_prueba/` | Comandos sueltos en prueba (se cargan con APPLOAD); pasan a `fuente/` y al catálogo cuando funcionan |
 | `herramientas/catalogo.py` | **Fuente de verdad**: archivos, parches, comandos, iconos, fichas y configuración |
 | `herramientas/construir_bundle.py` | Genera el bundle, el CUIX, el menú de ZWCAD, el cargador, el instalador de ZWCAD, los iconos, la lista de pruebas y el ZIP |
 | `herramientas/compat.py` | Adapta y revisa cada LISP para AutoCAD y ZWCAD en inglés y en español |

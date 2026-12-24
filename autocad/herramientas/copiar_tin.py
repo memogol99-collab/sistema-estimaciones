@@ -1,18 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Copia la red de triángulos de MALLA-PUNTOS a un comando independiente.
+"""Copia la red de triángulos de MALLA-PUNTOS a otro LISP.
 
 La triangulación (Delaunator pasado a AutoLISP) vive en
-fuente/MEMO_MallaTIN.lsp con el prefijo mpt:. Un comando que se carga solo
-(en_prueba/) lleva su propia copia con otro prefijo, para no pisar la de
-MemoPRO si los dos están cargados. Esta herramienta escribe esa copia entre
-las marcas del archivo de destino:
+fuente/MEMO_MallaTIN.lsp con el prefijo mpt: y se agrega a MP_MallaPuntos.lsp.
+Un LISP que la necesita sin cargar MALLA-PUNTOS (BNP) lleva su propia copia
+con otro prefijo, para no pisar la de MALLA-PUNTOS si los dos están cargados.
+Esta herramienta escribe esa copia entre las marcas del archivo de destino:
 
     ;;; >>> RED DE TRIÁNGULOS ...
     ;;; <<< FIN DE LA RED DE TRIÁNGULOS
 
-    python3 herramientas/copiar_tin.py en_prueba/BNP_BordesNube.lsp bnt
+    python3 herramientas/copiar_tin.py fuente/BNP_BordesNube.lsp bnt
 
-La prueba del comando revisa que la copia sea igual a la de fuente/ (seccion()).
+Después de cambiar MEMO_MallaTIN.lsp hay que volver a ejecutarla: el
+generador (construir_bundle.py, con revisar()) y la prueba del comando se
+detienen si la copia no es igual.
 """
 import os
 import re
@@ -81,6 +83,23 @@ def seccion(prefijo="bnt"):
         partes.append(((com + "\n") if com else "") + texto[ini:fin])
     partes.append(FIN)
     return _renombrar("\n\n".join(partes), prefijo) + "\n"
+
+
+def revisar(destino, prefijo="bnt"):
+    """None si la copia de destino es igual a la de fuente/MEMO_MallaTIN.lsp;
+    si no, el mensaje con lo que hay que hacer."""
+    t = open(destino, encoding="utf-8").read().replace("\r\n", "\n")
+    try:
+        i = t.index(INICIO)
+        j = t.index("\n", t.index(FIN, i)) + 1
+    except ValueError:
+        return "%s no tiene las marcas de la red de triángulos" % destino
+    if t[i:j] != seccion(prefijo):
+        return ("la red de triángulos de %s no es igual a la de fuente/MEMO_MallaTIN.lsp: ejecute\n"
+                "  python3 herramientas/copiar_tin.py %s %s" % (destino, os.path.relpath(destino, os.path.dirname(AQUI)), prefijo))
+    if re.search(r"(?<![\w:*\-])mpt:", t):
+        return "%s usa funciones mpt: (de MALLA-PUNTOS) fuera de su copia" % destino
+    return None
 
 
 def escribir(destino, prefijo="bnt"):

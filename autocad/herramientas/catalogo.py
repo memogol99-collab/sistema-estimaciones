@@ -76,6 +76,7 @@ ARCHIVOS = [
     ("LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp",                "Batimetria/XYZ_Tools.lsp",                   ["xyz-dibujo"]),
     ("LISP_NubePuntos/PTO-INS-TEXTO  ( PIT ).lsp",             "Batimetria/PIT_PuntoInsTexto.lsp",           []),
     ("LISP_NubePuntos/perfil_transversal.lsp",                 "Batimetria/PERFIL_Transversal.lsp",          ["getfiled-c"]),
+    ("@fuente/BNP_BordesNube.lsp",                            "Batimetria/BNP_BordesNube.lsp",              []),   # 3.2.12 (lleva su copia de la red de MEMO_MallaTIN)
     # --- Bloques -----------------------------------------------------------
     ("LISP_Bloques/Insertar Bloques en Capa ( IBC ).lsp",      "Bloques/IBC_BloquesEnCapa.lsp",              ["compat-ibc"]),
     ("LISP_Bloques/Insertar Bloques en Capa ( IBCZ ).lsp",     "Bloques/IBCZ_BloquesEnCapaEscala.lsp",       ["renombrar:PV=IBPV", "renombrar:TM=IBTM", "compat-ibcz"]),
@@ -83,6 +84,11 @@ ARCHIVOS = [
     # --- Comandos unificados (código nuevo, en autocad/fuente) -----------
     ("@fuente/MEMO_Unificados.lsp",                            "Sistema/MEMO_Unificados.lsp",                []),
 ]
+
+# LISP con su propia copia de la red de triángulos de fuente/MEMO_MallaTIN.lsp
+# (prefijo): el generador se detiene si la copia no es igual a la de la malla
+# (se actualiza con herramientas/copiar_tin.py).
+COPIAS_TIN = {"@fuente/BNP_BordesNube.lsp": "bnt"}
 
 # Mensaje único de carga de los archivos combinados
 MENSAJE_COMBINADO = {
@@ -412,6 +418,8 @@ COMANDOS = {
     "XYZRESTAURAR": ("Restaurar capas",  "Restaura la visibilidad de capas.", "vista", "xyz"),
     "XYZAYUDA":     ("Ayuda XYZ",        "Ayuda de XYZ-Tools.", "ayuda", "xyz"),
     "XYZTEST":      ("Prueba XYZ",       "Pruebas internas de XYZ-Tools.", "info", "xyz"),
+    "BNP":          ("Bordes de nube",   "Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.", "borde", "puntos"),
+    "BORDESNUBE":   ("Bordes de nube",   "Igual que BNP.", "borde", "puntos"),
     # Perfil
     "PERFIL":       ("Perfil transv.",   "Genera secciones transversales batimétricas con retícula y área.", "perfil", "perfil"),
     # Edición
@@ -474,7 +482,7 @@ FICHAS = [
         ("Bacheo", ["RS", ["BNUM", "COTB", "EXR"], ["BTR", "HR"]],
                    ["MBACHEO", "RSC", "AEC", "RC2", "RSHATCH", "RS-CONFIG", "VERLISTA", "AXD", "EXRCSV"]),
         ("Vistas / Layout", ["CV", ["GV", "AV", "BV"], ["CLO", "SL", "CFTL"]], []),
-        ("Nube de Puntos", ["PIT", "PERFIL"], []),
+        ("Nube de Puntos", ["PIT", "PERFIL"], ["BNP"]),
         ("Topografía", ["BPOL", "ICE", ["UPP", "PCC", "CCN"], ["ECN", "MALLA-PUNTOS", "CLIPIT"]],
                        ["UPPA", "EXPORTAR-PUNTOS", "CPEC", "ECN-P", "ECN-M", "ECN-ETIQ", "ECN-ETIQM",
                         "ECN-RECOLOR", "ECN-DUPLICADOS", "ECN-CONFIG", "ECN-DESHACER", "ECN-LISTA"]),

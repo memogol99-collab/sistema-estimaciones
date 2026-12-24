@@ -49,42 +49,7 @@ recordada, diálogo). Con GDAL y python-gdal/numpy instalados también hace el
 recorte real con la misma línea de comandos que arma el LISP, lo compara píxel
 por píxel y revisa que las ortofotos de origen no cambien.
 
-## BNP_BordesNube.lsp
+## Ya pasaron a MemoPRO
 
-| Comando | Qué hace |
-|---|---|
-| `BNP` (o `BORDESNUBE`) | Dibuja los bordes de una nube de puntos (objetos POINT), como los de una superficie de Civil 3D, pero en AutoCAD solo: el borde exterior (uno por cada zona separada) y los bordes interiores, las islas o huecos sin puntos. Son polilíneas cerradas 2D (en elevación 0) o 3D (con la Z de cada punto), que pasan exactamente por los puntos de la orilla. |
-
-- Arma con los puntos la red de triángulos (TIN), la misma de `MLL`. Lleva su
-  propia copia, con el prefijo `bnt:`, que escribe `herramientas/copiar_tin.py`
-  desde `fuente/MEMO_MallaTIN.lsp`: así no necesita MemoPRO y no lo pisa si
-  los dos están cargados.
-- Quita los triángulos que tienen algún lado más largo que la *Longitud
-  máxima de lado* (en Civil 3D, *Maximum triangle length*): son los que
-  cruzan zonas sin puntos, por fuera o por dentro de la nube. El contorno de
-  lo que queda son los bordes.
-- Sugiere la longitud: 3 veces el lado típico de la red (la mediana de los
-  lados), redondeada a 2 cifras. Con líneas de batimetría cada 10 m sugiere
-  30 m: un hueco de más de 30 m entre puntos sale como isla.
-- Después de dibujar pregunta *¿Están bien los bordes? [Si/Cambiar/Quitar]*.
-  *Cambiar* borra los bordes y vuelve al cuadro sin volver a triangular;
-  *Quitar* (o Esc) los borra. Todo queda en un solo deshacer.
-- Enter al seleccionar = todos los POINT visibles (no los de capas apagadas o
-  congeladas). Los puntos repetidos (misma X,Y) cuentan una vez, con la Z
-  promedio. Dice cuántos puntos quedaron fuera de los bordes.
-- En el cuadro: no dibujar islas de área menor que un valor, polilíneas 2D o
-  3D y las capas (*BORDE_EXTERIOR* en rojo y *BORDE_ISLAS* en azul, si no
-  existen). Se recuerdan de una vez a otra (`MEMO_BNP_*`, con `setenv`); la
-  longitud no, porque depende de los puntos.
-
-Prueba sin AutoCAD: `python3 herramientas/probar_bnp.py`.
-- Revisa que la copia de la red sea igual a la de `fuente/MEMO_MallaTIN.lsp`.
-- Compara los bordes del LISP con los que salen en Python de los mismos
-  triángulos: las aristas de un solo triángulo de los que quedan, y el área
-  encerrada igual a la de esos triángulos. Los casos son una cuadrícula con
-  hueco, dos zonas, una forma de U, dos triángulos que se tocan en un punto,
-  puntos sueltos, repetidos y alineados, transectos con una isla y una nube
-  al azar con un hueco.
-- Prueba el comando con un AutoCAD simulado: el cuadro, Cambiar, Quitar, Esc,
-  el deshacer, 2D y 3D, las capas, los avisos y los ajustes recordados.
-- Todo se prueba con la copia ASCII, que es la que se entrega.
+* `BNP_BordesNube.lsp` (bordes de una nube de puntos): en MemoPRO 3.2.12, en
+  `fuente/BNP_BordesNube.lsp` y en el grupo *Nube de Puntos*.

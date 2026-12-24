@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  BNP_BordesNube.lsp  -  MemoPRO (EN PRUEBA)  v1.0  2026-12-23
+;;;  BNP_BordesNube.lsp - Bordes de una nube de puntos (MemoPRO)  v1.0
 ;;;
 ;;;  BNP  Bordes de una nube de puntos, como los de una superficie de
 ;;;       Civil 3D, en AutoCAD solo (también en ZWCAD), sin Civil 3D:
@@ -21,7 +21,9 @@
 ;;;  exterior y de contornos "Ocultar" de una superficie de Civil 3D, para
 ;;;  recortar con MLL o para medir el área con datos.
 ;;;
-;;;  Se carga con APPLOAD; no necesita MemoPRO.
+;;;  La red de triángulos es una copia de fuente/MEMO_MallaTIN.lsp con el
+;;;  prefijo bnt: (la escribe herramientas/copiar_tin.py; el generador se
+;;;  detiene si no es igual): BNP no necesita que MALLA-PUNTOS esté cargado.
 ;;; =====================================================================
 
 (vl-load-com)

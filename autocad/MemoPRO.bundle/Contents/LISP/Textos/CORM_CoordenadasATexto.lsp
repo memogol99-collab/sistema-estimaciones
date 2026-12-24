@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.11 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.12 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Textos/Coordenadas_a_texto ( CORM ).lsp
 ;;; Parches aplicados: corm-princ
 

@@ -295,6 +295,16 @@ def g_bloque(d):
     d.polygon([(210, 84), (128, 128), (128, 220), (210, 176)], outline=B, width=12)
 
 
+def g_borde(d):
+    # borde exterior que pasa por los puntos de la orilla y una isla adentro
+    borde = [(40, 92), (100, 40), (184, 52), (220, 128), (176, 216), (84, 208), (36, 160)]
+    d.line(borde + [borde[0]], fill=B, width=14, joint="curve")
+    for x, y in borde:
+        d.ellipse([x - 17, y - 17, x + 17, y + 17], fill=B)
+    isla = [(110, 104), (160, 112), (150, 160), (104, 150)]
+    d.line(isla + [isla[0]], fill=B, width=10, joint="curve")
+
+
 GLIFOS = {k[2:]: v for k, v in globals().items() if k.startswith("g_")}
 
 

@@ -2,12 +2,13 @@
 """
 Prueba automática de BNP (bordes de una nube de puntos), sin AutoCAD.
 
-Ejecuta la copia sólo ASCII de en_prueba/BNP_BordesNube.lsp (la que se
-entrega; la hace herramientas/lsp_ascii.py) con el intérprete minilisp.py y
-un AutoCAD simulado (POINT, capas, polilíneas, cuadro de diálogo, preguntas
-y deshacer):
+Ejecuta el BNP_BordesNube.lsp REAL del bundle (MemoPRO.bundle/Contents/LISP/
+Batimetria, el que genera construir_bundle.py desde fuente/) con el intérprete
+minilisp.py y un AutoCAD simulado (POINT, capas, polilíneas, cuadro de
+diálogo, preguntas y deshacer):
 
-1. La copia de la red de triángulos es igual a la de fuente/MEMO_MallaTIN.lsp.
+1. La copia de la red de triángulos es igual a la de fuente/MEMO_MallaTIN.lsp
+   y el archivo del bundle está al día con fuente/BNP_BordesNube.lsp.
 2. Bordes: para cada caso, los bordes que da el LISP se comparan con los que
    salen en Python de los mismos triángulos (las aristas de un solo
    triángulo que queda); el área encerrada es la de los triángulos que
@@ -25,7 +26,6 @@ import os
 import random
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 
@@ -36,8 +36,8 @@ import probar_xyz as PX  # noqa: E402
 from minilisp import Sym  # noqa: E402
 from probar_xyz import Abortar, Ename, campo, dot  # noqa: E402
 
-BNP = os.path.join(os.path.dirname(AQUI), "en_prueba", "BNP_BordesNube.lsp")
-LSP = BNP                       # el que se prueba (luego, la copia ASCII)
+BNP = os.path.join(os.path.dirname(AQUI), "fuente", "BNP_BordesNube.lsp")
+LSP = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Batimetria", "BNP_BordesNube.lsp")
 FALLAS = []
 
 
@@ -328,12 +328,9 @@ def acepta(**tiles):
 # ---------------------------------------------------------------------------
 def copia():
     print("\n1. LA RED DE TRIÁNGULOS")
-    texto = open(BNP, encoding="utf-8").read().replace("\r\n", "\n")
-    i = texto.index(copiar_tin.INICIO)
-    j = texto.index("\n", texto.index(copiar_tin.FIN, i)) + 1
-    chk(texto[i:j] == copiar_tin.seccion("bnt"),
-        "la copia (prefijo bnt:) es igual a la de fuente/MEMO_MallaTIN.lsp (herramientas/copiar_tin.py)")
-    chk("mpt:" not in texto, "no queda ninguna llamada a mpt: (no depende de MemoPRO)")
+    m = copiar_tin.revisar(BNP, "bnt")
+    chk(m is None, "la copia (prefijo bnt:) es igual a la de fuente/MEMO_MallaTIN.lsp y no usa mpt: (no necesita "
+        "que MALLA-PUNTOS esté cargado)" + ("" if m is None else ": " + m))
 
 
 # ---------------------------------------------------------------------------
@@ -651,25 +648,26 @@ def zonas(carpeta):
         "L) dos zonas separadas: dos exteriores; el resumen suma perímetros (28 + 18) y áreas (49 + 20)")
 
 
-def ascii(carpeta):
-    """Copia sólo ASCII: la que se entrega y la que se prueba. AutoCAD lee
-    un .lsp como ANSI; el archivo en UTF-8 mostraría los acentos mal (y
-    minilisp también lo lee así)."""
-    global LSP
-    dest = os.path.join(carpeta, "BNP_BordesNube.lsp")
-    subprocess.run([sys.executable, os.path.join(AQUI, "lsp_ascii.py"), BNP, dest], check=True,
-                   stdout=subprocess.DEVNULL)
-    datos = open(dest, "rb").read()
-    chk(all(b < 128 for b in datos) and b"\r\n" in datos, "la copia que se entrega sólo tiene ASCII y saltos CRLF")
-    LSP = dest
-    return dest
+def bundle():
+    """El archivo del bundle: el de fuente/ en ANSI (Windows-1252) con CRLF,
+    con el encabezado de la versión. Es el que se prueba."""
+    version = re.search(r'^VERSION = "([^"]+)"', open(os.path.join(AQUI, "construir_bundle.py"), encoding="utf-8").read(),
+                        re.M).group(1)
+    datos = open(LSP, "rb").read()
+    fuente = open(BNP, encoding="utf-8").read().replace("\r\n", "\n").replace("\n", "\r\n").encode("cp1252")
+    cab = ("Origen: @fuente/BNP_BordesNube.lsp" in datos.decode("latin-1")
+           and datos.startswith((";;; MemoPRO %s - archivo generado" % version).encode()))
+    chk(cab and datos.endswith(fuente) and datos.count(b"\n") == datos.count(b"\r\n"),
+        "el archivo del bundle (MemoPRO %s) está al día con fuente/BNP_BordesNube.lsp, en ANSI y con CRLF" % version)
 
 
 def main():
     carpeta = tempfile.mkdtemp(prefix="bnp_")
     try:
+        if not os.path.exists(LSP):
+            raise SystemExit("No existe %s: ejecute construir_bundle.py" % LSP)
         copia()
-        ascii(carpeta)
+        bundle()
         bordes(carpeta)
         comando(carpeta)
         zonas(carpeta)

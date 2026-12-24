@@ -1,4 +1,4 @@
-﻿MemoPRO 3.2.11
+﻿MemoPRO 3.2.12
 ========================================
 
 AutoCAD 2018 o posterior y ZWCAD 2018 o posterior, en inglés o en español.
@@ -57,6 +57,7 @@ Archivos LISP incluidos y sus comandos:
   Batimetria/XYZ_Tools.lsp                      XYZRESTAURAR XYZAYUDA XYZLOTES XYZBORRAR XYZ IXYZ PZ XYZUNIR P-Z IZ OZ ZM XYZU EXYZ XYZEXPORTAR XYZTEST
   Batimetria/PIT_PuntoInsTexto.lsp              PIT
   Batimetria/PERFIL_Transversal.lsp             PERFIL
+  Batimetria/BNP_BordesNube.lsp                 BNP BORDESNUBE
   Bloques/IBC_BloquesEnCapa.lsp                 IBC
   Bloques/IBCZ_BloquesEnCapaEscala.lsp          IBCZ ARBOLES RAP DES IBPV IBTM CFE VERBLOQUES VERCAPAS CONFIGESCALAS
   Bloques/IBM_BloquesMultiples.lsp              IBM
