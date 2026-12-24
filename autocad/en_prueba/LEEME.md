@@ -32,8 +32,18 @@ bien se pasan a `fuente/` y al catálogo (`herramientas/catalogo.py`).
   minutos. Si PowerShell no puede leer el encabezado, se recorta como antes.
 - La ventana de GDAL dice qué paso va (`Paso 1 de 3`...); el tercero (leer la
   ortofoto y guardar el recorte) es el que tarda, con su avance de 0 a 100.
-  Para recortes de más de 500 millones de píxeles RORTO dice antes cuánto
-  puede tardar (un millón de píxeles por segundo y núcleo, más o menos).
+  Ctrl+C en esa ventana (o cerrarla) detiene el recorte. Si puede tardar más
+  de un minuto, RORTO lo dice antes (un millón de píxeles por segundo y
+  núcleo, más o menos; v1.3 lo decía desde 500 millones de píxeles).
+- Si el recorte no se hace (v1.4), RORTO dice en qué paso se quedó, cuánto se
+  esperó, a qué hora empezó cada paso y si se detuvo con Ctrl+C o cerrando la
+  ventana, y muestra sólo los errores de GDAL. El aviso *the source raster
+  dataset has a SRS, but the cutline features not* es normal (el polígono va
+  en píxeles de la ventana) y ya no se muestra. Cada paso deja en
+  `%TEMP%\MemoPRO_orto\gdal.log` la marca `[Paso N de 3]` y la hora (`time /t`)
+  antes de lo que diga GDAL. Cuando sí se hace, dice cuánto tardó.
+- El VRT del paso 2 va en bloques de 1024 x 1024 (v1.4): la ortofoto se lee en
+  menos pedazos y más grandes, que con ECW cuesta menos.
 - Revisa los archivos con el FileSystemObject de Windows (rutas de red
   `\\servidor\...` y archivos de varios GB). Para encontrar el archivo de la
   ortofoto prueba primero lo rápido: donde AutoCAD dice que la encontró, la
@@ -66,7 +76,10 @@ preguntar). Con GDAL y python-gdal/numpy instalados también hace el recorte
 real con la misma línea de comandos que arma el LISP, lo compara píxel por
 píxel y revisa que las ortofotos de origen no cambien; con PowerShell (`pwsh`
 en Linux) lee además el encabezado de JP2 en bloques y en un solo bloque con
-el mismo script del LISP, y prueba el aviso con el encabezado simulado.
+el mismo script del LISP, y prueba el aviso con el encabezado simulado. Revisa
+la bitácora de cada recorte (los 3 pasos con su hora) y hace fallar el paso 2
+y el 3 para ver lo que dice RORTO; lo que dice con Ctrl+C se prueba con la
+bitácora que mandó el usuario.
 
 ## Ya pasaron a MemoPRO
 

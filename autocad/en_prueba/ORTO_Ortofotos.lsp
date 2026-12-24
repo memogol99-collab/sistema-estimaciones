@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  ORTO_Ortofotos.lsp  -  MemoPRO (EN PRUEBA)  v1.3  2026-12-24
+;;;  ORTO_Ortofotos.lsp  -  MemoPRO (EN PRUEBA)  v1.4  2026-12-24
 ;;;
 ;;;  IORTO  Importa una ortofoto (JP2, TIF, ECW, SID, JPG, PNG...) en su
 ;;;         lugar y a su escala: toma la georreferencia del archivo de
@@ -37,6 +37,11 @@
 ;;;  o días. Antes de empezar, PowerShell lee el encabezado del JP2 (sin leer
 ;;;  la imagen) y, si es así, RORTO lo dice con el tiempo aproximado y
 ;;;  pregunta si de todos modos se recorta.
+;;;
+;;;  Cada paso del recorte deja en la bitácora (gdal.log) su número y la
+;;;  hora en que empezó: si el recorte no se hace, RORTO dice en qué paso se
+;;;  quedó, cuánto tardó, si se detuvo con Ctrl+C (o cerrando la ventana) y
+;;;  sólo los errores de GDAL, sin sus avisos normales.
 ;;; =====================================================================
 
 (vl-load-com)
@@ -272,8 +277,15 @@
 ;;  2) el polígono como máscara (fuera = transparente), píxel por píxel
 ;;  3) el archivo final con las opciones del formato
 ;; La ventana dice qué paso va (sin acentos ni signos que cmd o bash lean
-;; distinto); el avance de GDAL va de 0 a 100 en cada paso.
+;; distinto); el avance de GDAL va de 0 a 100 en cada paso. En la bitácora
+;; queda "[Paso N de 3]" y la hora (time /t) antes de lo que diga GDAL.
+;; El VRT del paso 2 va en bloques de 1024 x 1024: menos lecturas (y más
+;; grandes) de la ortofoto, que con ECW cuestan cada una.
 ;; bin: carpeta de GDAL; env: o4w_env.bat o nil; tmp: carpeta temporal
+(defun orto:paso (n texto bitacora)
+  (strcat ">>" (orto:q bitacora) " echo [Paso " (itoa n) " de 3] && >>" (orto:q bitacora) " time /t && "
+          "echo Paso " (itoa n) " de 3: " texto " && "))
+
 (defun orto:linea-recorte (bin env src tmp ventana opciones salida bitacora / cfg xs ys p1 p2)
   (setq cfg '("--config" "GDAL_NUM_THREADS" "ALL_CPUS" "--config" "GDAL_PAM_ENABLED" "NO")
         xs (itoa (nth 2 ventana)) ys (itoa (nth 3 ventana))
@@ -281,17 +293,19 @@
   (strcat
     "title MemoPRO - recortando la ortofoto, no cierre esta ventana & "
     (if env (strcat "call " (orto:q env) " >nul 2>&1 & ") "")
-    "echo Paso 1 de 3: la ventana de la ortofoto && "
+    (orto:paso 1 "la ventana de la ortofoto" bitacora)
     (orto:q (strcat bin "gdal_translate.exe")) " "
     (orto:unir (append cfg (list "-of" "VRT" "-srcwin" (itoa (nth 0 ventana)) (itoa (nth 1 ventana)) xs ys
                                  "-a_ullr" "0" ys xs "0" (orto:q src) p1)) " ")
-    " 2>>" (orto:q bitacora) " && echo Paso 2 de 3: el poligono && "
+    " 2>>" (orto:q bitacora) " && "
+    (orto:paso 2 "el poligono" bitacora)
     (orto:q (strcat bin "gdalwarp.exe")) " "
-    (orto:unir (append cfg (list "-overwrite" "-of" "VRT" "-r" "near" "-te" "0" "0" xs ys "-ts" xs ys
+    (orto:unir (append cfg (list "-overwrite" "-of" "VRT" "-co" "BLOCKXSIZE=1024" "-co" "BLOCKYSIZE=1024"
+                                 "-r" "near" "-te" "0" "0" xs ys "-ts" xs ys
                                  "-cutline" (orto:q (strcat tmp "poligono.csv"))
                                  "-wo" "CUTLINE_ALL_TOUCHED=TRUE" "-dstalpha" p1 p2)) " ")
-    " 2>>" (orto:q bitacora)
-    " && echo Paso 3 de 3: leer la ortofoto y guardar el recorte. Puede tardar, el avance va de 0 a 100. && "
+    " 2>>" (orto:q bitacora) " && "
+    (orto:paso 3 "leer la ortofoto y guardar el recorte. Puede tardar, el avance va de 0 a 100. Ctrl+C lo detiene." bitacora)
     (orto:q (strcat bin "gdal_translate.exe")) " "
     (orto:unir (append cfg opciones (list p2 (orto:q salida))) " ")
     " 2>>" (orto:q bitacora)))
@@ -300,6 +314,57 @@
   (strcat (if env (strcat "call " (orto:q env) " >nul 2>&1 & ") "")
           (orto:q (strcat bin "gdalinfo.exe")) " --config GDAL_PAM_ENABLED NO -nomd -norat -noct -nofl "
           (orto:q src) " >" (orto:q salida) " 2>&1"))
+
+;; La bitácora de GDAL -> (paso detenido errores avisos horas)
+;;  paso: el último que empezó (1 a 3) o nil; detenido: T si dice ^C
+;;  (Ctrl+C o se cerró la ventana); errores y avisos: líneas de los ERROR y
+;;  Warning de GDAL, sin el aviso del SRS del polígono, que es normal (el
+;;  polígono va en píxeles de la ventana); horas: ((1 . "10:02 a. m.") ...)
+(defun orto:bitacora (lineas / s h hora paso det err avi horas modo)
+  (foreach l lineas
+    (setq s (vl-string-trim " \t" l) h hora hora nil)
+    (cond
+      ((= s "") (setq hora h))
+      ((wcmatch s "`[Paso # de 3`]*") (setq paso (atoi (substr s 7)) hora T modo nil))
+      ((and h (wcmatch s "#*:##*")) (setq horas (cons (cons paso s) horas)))
+      ((wcmatch s "`^C*") (setq det T modo nil))
+      ((wcmatch s "ERROR*") (setq err (cons s err) modo 'ERR))
+      ((wcmatch s "Warning*")
+       (if (wcmatch s "*cutline features*") (setq modo 'NADA) (setq avi (cons s avi) modo 'AVI)))
+      ((= modo 'ERR) (setq err (cons s err)))
+      ((= modo 'NADA) nil)
+      (T (setq avi (cons s avi)))))
+  (list paso det (reverse err) (reverse avi) (reverse horas)))
+
+;; "45 segundos", "12 minutos", "3 h 20 min"
+(defun orto:tiempo (seg / n)
+  (cond ((< seg 89.5) (setq n (fix (+ seg 0.5))) (strcat (itoa n) (if (= n 1) " segundo" " segundos")))
+        ((< seg 5370) (strcat (itoa (fix (+ (/ seg 60.0) 0.5))) " minutos"))
+        (T (setq n (fix (+ (/ seg 60.0) 0.5))) (strcat (itoa (/ n 60)) " h " (itoa (rem n 60)) " min"))))
+
+;; Qué pasó cuando el recorte no se hizo. res: lo de orto:bitacora;
+;; seg: lo que se esperó; rc: lo que devolvió la ventana (Ctrl+C: 0xC000013A)
+(defun orto:informe-fallo (res seg rc / paso det err avi horas x)
+  (setq paso (nth 0 res) det (or (nth 1 res) (equal rc -1073741510)) err (nth 2 res) avi (nth 3 res)
+        horas (nth 4 res))
+  (strcat
+    "\nNo se pudo hacer el recorte"
+    (if det ": se detuvo con Ctrl+C o al cerrar la ventana de GDAL" "")
+    (if paso
+      (strcat (if det ", en el paso " ": GDAL se detuvo en el paso ") (itoa paso) " de 3 ("
+              (nth (1- paso) '("la ventana de la ortofoto" "el polígono" "leer la ortofoto y guardar el recorte")) ")")
+      "")
+    (if (>= seg 1.5) (strcat ", después de " (orto:tiempo seg)) "")
+    "."
+    (if horas
+      (progn
+        (setq x (orto:unir (mapcar '(lambda (h) (strcat "el paso " (itoa (car h)) " a las " (cdr h))) horas) ", "))
+        (strcat "\n  Empezó " x (if (wcmatch x "*`.") "" ".")))   ; "p. m." ya lleva punto
+      "")
+    (cond
+      (err (strcat "\n  GDAL dice:" (apply 'strcat (mapcar '(lambda (x) (strcat "\n    " x)) err))))
+      ((and avi (not det)) (strcat "\n  GDAL avisó:" (apply 'strcat (mapcar '(lambda (x) (strcat "\n    " x)) avi))))
+      (T ""))))
 
 ;; Polígono para el -cutline (CSV con WKT, en píxeles de la ventana)
 (defun orto:csv (loc)
@@ -929,7 +994,7 @@
 ;;; Devuelve la imagen recortada (ename) o nil.
 ;;; ---------------------------------------------------------------------
 (defun orto:recortar (e src / ed z ins u v w h bin inf nb pts win xs ys loc sal fmt out cmp tmp bitacora
-                        ni ullr lin rc x ne lento)
+                        ni ullr lin rc ne lento t0 seg)
   (setq ed (entget e)
         z (cadddr (assoc 10 ed))
         ins (list (cadr (assoc 10 ed)) (caddr (assoc 10 ed)))
@@ -990,18 +1055,19 @@
               (orto:escribir-lineas (strcat tmp "ultimo_recorte.txt") (list (strcat "cmd.exe /s /c \"" lin "\"")))
               (princ (strcat "\nRecortando con GDAL en una ventana aparte: dice qué paso va, con su avance de 0 a 100,"
                              "\n  y se cierra sola al terminar."
-                             (if (and (> (* (float xs) ys) 5.0e8) (/= lento 'LENTO))
+                             (if (and (>= (orto:segundos-recorte xs ys) 60) (/= lento 'LENTO))
                                (strcat "\n  Es un recorte grande (" (rtos (/ (* (float xs) ys) 1.0e6) 2 0)
                                        " millones de píxeles): puede tardar " (orto:duracion (orto:segundos-recorte xs ys))
                                        " (más o menos, según la computadora).")
                                "")))
-              (setq rc (orto:ejecutar lin 1))
+              (setq t0 (getvar "DATE")
+                    rc (orto:ejecutar lin 1)
+                    seg (* 86400.0 (- (getvar "DATE") t0)))
               (cond
                 ((or (null rc) (and (numberp rc) (/= rc 0)) (not (orto:existe out)))
-                 (princ "\nNo se pudo hacer el recorte.")
-                 (if (setq x (vl-remove-if '(lambda (s) (= s "")) (orto:leer-lineas bitacora)))
-                   (progn (princ " GDAL dice:") (foreach s x (princ (strcat "\n  " s)))))
-                 (princ (strcat "\n  (La línea completa quedó en " tmp "ultimo_recorte.txt)"))
+                 (princ (orto:informe-fallo (orto:bitacora (orto:leer-lineas bitacora)) seg rc))
+                 (princ (strcat "\n  (La línea completa quedó en " tmp "ultimo_recorte.txt, y lo que dijo GDAL en "
+                                bitacora ")"))
                  (orto:borrar out)   ; lo que haya quedado a medias
                  nil)
                 ((progn   ; archivo de mundo (.tfw, .j2w...) para QGIS y para IORTO
@@ -1024,7 +1090,7 @@
                  (setq ed (entget ne))
                  (if (not (and (= (fix (+ 0.5 (cadr (assoc 13 ed)))) xs) (= (fix (+ 0.5 (caddr (assoc 13 ed)))) ys)))
                    (princ "\nAviso: AutoCAD lee el archivo nuevo con otro tamaño; revise su posición."))
-                 (princ (strcat "\nListo, guardada: " out "\n  " (itoa xs) " x " (itoa ys) " píxeles, "
+                 (princ (strcat "\nListo en " (orto:tiempo seg) ", guardada: " out "\n  " (itoa xs) " x " (itoa ys) " píxeles, "
                                 (orto:megas out) ", en el mismo lugar y recortada al polígono."))
                  (initget "Si No")
                  (if (= (getkword "\n¿Quitar la ortofoto original del dibujo? (el archivo no se borra) [Si/No] <No>: ") "Si")

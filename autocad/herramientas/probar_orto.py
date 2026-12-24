@@ -313,11 +313,14 @@ def hay_gdal():
 
 
 def bash(linea_windows):
-    """La línea que arma el LISP para cmd.exe, corrida en bash (bin = "")."""
-    i = linea_windows.find('"gdal')
-    linea = linea_windows[i:]
+    """La línea que arma el LISP para cmd.exe, corrida en bash (bin = ""): sin
+    el título de la ventana, y la hora con date en vez de time /t."""
+    linea = linea_windows
+    if linea.startswith("title "):
+        linea = linea[linea.index(" & ") + 3:]
     for exe in ("gdal_translate", "gdalwarp", "gdalinfo"):
         linea = linea.replace('"%s.exe"' % exe, exe)
+    linea = linea.replace(" time /t ", " date +%H:%M ")
     return subprocess.run(["bash", "-c", linea], capture_output=True, text=True)
 
 
@@ -419,6 +422,7 @@ def con_gdal(L, tmp):
         ("girada 30° -> TIF", "rgb", gir, pgir, ".tif", None),
         ("girada 30° -> JP2", "jp2", gir, pgir, ".jp2", None),
     ]
+    bit_prob = []
     for n, (nombre, k, (ins, u, v), pts, ext, cmp) in enumerate(casos):
         inf = infos[k]
         win = f("ORTO:VENTANA", pts, ins, u, v, inf[0], inf[1])
@@ -436,6 +440,15 @@ def con_gdal(L, tmp):
         if not os.path.exists(out):
             ver(nombre, False, r.stderr[-600:] + open(trab + "gdal.log").read()[-600:])
             continue
+        log = open(trab + "gdal.log").read()
+        res = f("ORTO:BITACORA", log.splitlines())
+        horas = res[4] or []
+        if not (res[0] == 3 and res[1] is None and res[2] is None and res[3] is None
+                and [h[1] for h in horas] == [1, 2, 3] and all(re.fullmatch(r"\d\d:\d\d", h[2]) for h in horas)):
+            bit_prob.append("%s: %r" % (nombre, res))
+        if n == 0:
+            ver("en la bitácora queda el aviso del SRS del polígono (normal; RORTO no lo muestra)",
+                "cutline features" in log, log)
         o = gdal.Open(out)
         A = o.ReadAsArray()
         A = A[None] if A.ndim == 2 else A
@@ -506,6 +519,32 @@ def con_gdal(L, tmp):
             ver(nombre + ": sin .aux.xml", False, "dejó " + out + ".aux.xml")
         if ext == ".tif" and os.path.exists(out + ".msk"):
             ver(nombre + ": máscara dentro del TIF", False, "dejó " + out + ".msk")
+    ver("bitácora de cada recorte: los 3 pasos con su hora, sin errores ni avisos que mostrar",
+        not bit_prob, "; ".join(bit_prob))
+
+    # recortes que fallan: en qué paso y lo que dice GDAL
+    def fallar(nombre, cambiar):
+        trab = os.path.join(tmp, nombre) + "/"
+        os.makedirs(trab)
+        win = f("ORTO:VENTANA", pent, *norte, W, H)
+        with open(trab + "poligono.csv", "w") as fh:
+            fh.write("\n".join(f("ORTO:CSV", win[5])) + "\n")
+        out = trab + "no existe/SALIDA.tif"
+        linea = f("ORTO:LINEA-RECORTE", "", None, src["jp2"], trab, win, f("ORTO:OPCIONES", ".tif", 3, None, None),
+                  out, trab + "gdal.log")
+        r = bash(cambiar(linea, trab))
+        res = f("ORTO:BITACORA", open(trab + "gdal.log").read().splitlines())
+        return r.returncode, res, f("ORTO:INFORME-FALLO", res, 75.0, r.returncode)
+    rc, res, txt = fallar("falla3", lambda l, t: l)
+    ver("falla al guardar (carpeta que no existe): paso 3 de 3, con el ERROR de GDAL y sin el aviso del polígono",
+        rc != 0 and res[0] == 3 and res[2] and "GDAL se detuvo en el paso 3 de 3 (leer la ortofoto y guardar el recorte)" in txt
+        and "después de 75 segundos" in txt and "GDAL dice:" in txt and "ERROR" in txt and "cutline" not in txt
+        and "Ctrl+C" not in txt and "Empezó el paso 1 a las " in txt, txt)
+    rc, res, txt = fallar("falla2", lambda l, t: l.replace(t + "poligono.csv", t + "no existe.csv"))
+    ver("falla en el polígono: paso 2 de 3 y no llega al 3",
+        rc != 0 and res[0] == 2 and "en el paso 2 de 3 (el polígono)" in txt and "ERROR" in txt
+        and len(res[4]) == 2, txt)
+
     cambios = []
     for s, (h, lados) in originales.items():
         if huella(s) != h:
@@ -671,12 +710,55 @@ def jp2_bloques(L, tmp):
         [L.llamar("ORTO:DURACION", x) for x in (30, 600, 5400, 7200, 3 * 86400)])
 
 
+def informe(L):
+    """Lo que dice RORTO cuando el recorte no se hace (bitácora de GDAL)."""
+    print("Recorte que no se hizo: qué pasó (bitácora de GDAL)")
+    f = lambda *a: L.llamar(*a)  # noqa: E731
+    aviso = ["Warning 1: the source raster dataset has a SRS, but the cutline features",
+             "not.  We assume that the cutline coordinates are expressed in the destination SRS.",
+             "If not, cutline results may be incorrect."]
+    # lo que mandó el usuario (v1.3, sin marcas de los pasos)
+    res = f("ORTO:BITACORA", aviso + ["^C", ""])
+    txt = f("ORTO:INFORME-FALLO", res, 754.0, 1)
+    ver("v1.3: aviso del polígono y ^C -> se detuvo con Ctrl+C, sin el aviso",
+        res[1] == T and not res[2] and not res[3] and txt ==
+        "\nNo se pudo hacer el recorte: se detuvo con Ctrl+C o al cerrar la ventana de GDAL, después de 13 minutos.", txt)
+    lineas = ["[Paso 1 de 3] ", "10:02 p. m.", "[Paso 2 de 3] ", "10:02 p. m."] + aviso + \
+             ["[Paso 3 de 3] ", "", "10:03 p. m.", "^C"]
+    res = f("ORTO:BITACORA", lineas)
+    txt = f("ORTO:INFORME-FALLO", res, 3 * 3600 + 20 * 60 + 10, -1073741510)
+    ver("v1.4: en qué paso se detuvo y a qué hora empezó cada paso",
+        res[0] == 3 and txt == "\nNo se pudo hacer el recorte: se detuvo con Ctrl+C o al cerrar la ventana de GDAL, "
+        "en el paso 3 de 3 (leer la ortofoto y guardar el recorte), después de 3 h 20 min.\n  Empezó el paso 1 a las "
+        "10:02 p. m., el paso 2 a las 10:02 p. m., el paso 3 a las 10:03 p. m.", txt)
+    res = f("ORTO:BITACORA", ["[Paso 1 de 3]", "21:02", "[Paso 2 de 3]", "21:02"])
+    txt = f("ORTO:INFORME-FALLO", res, 5, 1)
+    ver("hora sin a. m./p. m.: termina con punto", txt.endswith("Empezó el paso 1 a las 21:02, el paso 2 a las 21:02."), txt)
+    res = f("ORTO:BITACORA", ["[Paso 1 de 3]", "9:15", "[Paso 2 de 3]", "9:15", "[Paso 3 de 3]", "9:16",
+                              "Warning 1: algo que sí importa", "  y sigue",
+                              "ERROR 1: ZIncrError: no hay espacio en el disco", "ERROR 1: segundo error"])
+    txt = f("ORTO:INFORME-FALLO", res, 0.4, 1)
+    ver("errores de GDAL (con los avisos aparte) y sin tiempo si fue enseguida",
+        res[2] == ["ERROR 1: ZIncrError: no hay espacio en el disco", "ERROR 1: segundo error"]
+        and res[3] == ["Warning 1: algo que sí importa", "y sigue"] and "después" not in txt
+        and txt.endswith("GDAL dice:\n    ERROR 1: ZIncrError: no hay espacio en el disco\n    ERROR 1: segundo error"), txt)
+    res = f("ORTO:BITACORA", ["[Paso 3 de 3]", "9:16", "Warning 1: algo que sí importa"])
+    txt = f("ORTO:INFORME-FALLO", res, 30, 3)
+    ver("sin errores: los avisos que no son normales", txt.endswith("GDAL avisó:\n    Warning 1: algo que sí importa"), txt)
+    ver("bitácora vacía (no llegó a correr)", f("ORTO:INFORME-FALLO", f("ORTO:BITACORA", None), 0, None)
+        == "\nNo se pudo hacer el recorte.", f("ORTO:INFORME-FALLO", f("ORTO:BITACORA", None), 0, None))
+    ver("tiempos", [f("ORTO:TIEMPO", x) for x in (0.6, 1.2, 45, 89.4, 90, 754, 5369, 5400, 3 * 3600 + 20 * 60)]
+        == ["1 segundo", "1 segundo", "45 segundos", "89 segundos", "2 minutos", "13 minutos", "89 minutos",
+            "1 h 30 min", "3 h 20 min"], [f("ORTO:TIEMPO", x) for x in (0.6, 1.2, 45, 89.4, 90, 754, 5369, 5400, 12000)])
+
+
 def main():
     estructura()
     L = lisp()
     puras(L)
     busqueda(L)
     nombre_salida(L)
+    informe(L)
     if hay_gdal():
         tmp = tempfile.mkdtemp(prefix="probar_orto_")
         try:
