@@ -64,14 +64,12 @@ class Lisp:
                 return [Sym("QUOTE"), uno()]
             if t.startswith('"'):
                 return t[1:-1].encode("latin-1", "replace").decode("unicode_escape", "replace") if "\\" in t else t[1:-1]
-            try:
+            # sólo números como los de AutoLISP: Python también lee "inf", "nan" o "1_000"
+            if re.fullmatch(r"[-+]?\d+", t):
                 return int(t)
-            except ValueError:
-                pass
-            try:
+            if re.fullmatch(r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?", t):
                 return float(t)
-            except ValueError:
-                return Sym(t.upper())
+            return Sym(t.upper())
 
         out = []
         while pos < len(toks):

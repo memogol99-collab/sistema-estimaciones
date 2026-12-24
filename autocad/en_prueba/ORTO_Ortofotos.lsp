@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  ORTO_Ortofotos.lsp  -  MemoPRO (EN PRUEBA)  v1.2  2026-12-22
+;;;  ORTO_Ortofotos.lsp  -  MemoPRO (EN PRUEBA)  v1.3  2026-12-24
 ;;;
 ;;;  IORTO  Importa una ortofoto (JP2, TIF, ECW, SID, JPG, PNG...) en su
 ;;;         lugar y a su escala: toma la georreferencia del archivo de
@@ -30,6 +30,13 @@
 ;;;  mapeadas y las rutas de búsqueda; al final en la ruta guardada en el
 ;;;  dibujo (si es de red y no responde, Windows tarda). Si no aparece, se
 ;;;  pide; antes de recortar se revisa que sea la misma imagen del dibujo.
+;;;
+;;;  Un JP2 que GDAL lee con OpenJPEG y que está guardado en un solo bloque
+;;;  (o en bloques enormes) se lee lentísimo: por cada pedazo de 1024 x 1024
+;;;  OpenJPEG recorre casi todo el archivo, y un recorte grande tarda horas
+;;;  o días. Antes de empezar, PowerShell lee el encabezado del JP2 (sin leer
+;;;  la imagen) y, si es así, RORTO lo dice con el tiempo aproximado y
+;;;  pregunta si de todos modos se recorta.
 ;;; =====================================================================
 
 (vl-load-com)
@@ -198,9 +205,10 @@
     (list (nth 0 r) (nth 1 r) (nth 2 r) (nth 3 r) (nth 4 r) (nth 5 r))))
 
 ;;; ---------------------------------------------------------------------
-;;; Lo que dice gdalinfo (texto) -> (ancho alto bandas alfa tipo gt)
+;;; Lo que dice gdalinfo (texto) -> (ancho alto bandas alfa tipo gt driver)
 ;;;  bandas: bandas de datos (sin la de transparencia); alfa: T si la
-;;;  última es transparencia; gt: GeoTransform o nil (sin georreferencia)
+;;;  última es transparencia; gt: GeoTransform o nil (sin georreferencia);
+;;;  driver: el de GDAL que la lee ("JP2OpenJPEG", "JP2ECW", "GTiff"...)
 ;;; ---------------------------------------------------------------------
 (defun orto:valor (l clave / i)
   (if (setq i (vl-string-search clave l))
@@ -211,10 +219,11 @@
   (if (and i j (> j i))
     (mapcar 'orto:numero (orto:partir (substr l (+ i 2) (- j i 1)) ","))))
 
-(defun orto:info-de-lineas (lineas / l w h n ci tipo org px gt sz)
+(defun orto:info-de-lineas (lineas / l w h n ci tipo org px gt sz drv)
   (while lineas
     (setq l (car lineas) lineas (cdr lineas))
     (cond
+      ((wcmatch l "Driver: *") (setq drv (car (orto:partir (substr l 9) "/"))))
       ((wcmatch l "Size is *")
        (setq sz (orto:partir (substr l 9) ",")
              w (atoi (vl-string-trim " " (car sz))) h (atoi (vl-string-trim " " (cadr sz)))))
@@ -231,7 +240,7 @@
     (setq gt (list (car org) (car px) 0.0 (cadr org) 0.0 (cadr px))))
   (if (and w h n (> w 0) (> h 0))
     (list w h (if (= ci "Alpha") (1- n) n) (= ci "Alpha") (if tipo tipo "?")
-          (if (= (length gt) 6) gt))))
+          (if (= (length gt) 6) gt) drv)))
 
 ;;; ---------------------------------------------------------------------
 ;;; Líneas de comandos de GDAL
@@ -262,6 +271,8 @@
 ;;  1) ventana de píxeles exacta (VRT: no copia nada, sólo la apunta)
 ;;  2) el polígono como máscara (fuera = transparente), píxel por píxel
 ;;  3) el archivo final con las opciones del formato
+;; La ventana dice qué paso va (sin acentos ni signos que cmd o bash lean
+;; distinto); el avance de GDAL va de 0 a 100 en cada paso.
 ;; bin: carpeta de GDAL; env: o4w_env.bat o nil; tmp: carpeta temporal
 (defun orto:linea-recorte (bin env src tmp ventana opciones salida bitacora / cfg xs ys p1 p2)
   (setq cfg '("--config" "GDAL_NUM_THREADS" "ALL_CPUS" "--config" "GDAL_PAM_ENABLED" "NO")
@@ -270,15 +281,17 @@
   (strcat
     "title MemoPRO - recortando la ortofoto, no cierre esta ventana & "
     (if env (strcat "call " (orto:q env) " >nul 2>&1 & ") "")
+    "echo Paso 1 de 3: la ventana de la ortofoto && "
     (orto:q (strcat bin "gdal_translate.exe")) " "
     (orto:unir (append cfg (list "-of" "VRT" "-srcwin" (itoa (nth 0 ventana)) (itoa (nth 1 ventana)) xs ys
                                  "-a_ullr" "0" ys xs "0" (orto:q src) p1)) " ")
-    " 2>>" (orto:q bitacora) " && "
+    " 2>>" (orto:q bitacora) " && echo Paso 2 de 3: el poligono && "
     (orto:q (strcat bin "gdalwarp.exe")) " "
     (orto:unir (append cfg (list "-overwrite" "-of" "VRT" "-r" "near" "-te" "0" "0" xs ys "-ts" xs ys
                                  "-cutline" (orto:q (strcat tmp "poligono.csv"))
                                  "-wo" "CUTLINE_ALL_TOUCHED=TRUE" "-dstalpha" p1 p2)) " ")
-    " 2>>" (orto:q bitacora) " && "
+    " 2>>" (orto:q bitacora)
+    " && echo Paso 3 de 3: leer la ortofoto y guardar el recorte. Puede tardar, el avance va de 0 a 100. && "
     (orto:q (strcat bin "gdal_translate.exe")) " "
     (orto:unir (append cfg opciones (list p2 (orto:q salida))) " ")
     " 2>>" (orto:q bitacora)))
@@ -556,6 +569,101 @@
      (if r (setenv "MEMO_GDAL_BIN" r))
      r)))
 
+;;; ---------------------------------------------------------------------
+;;; Bloques (teselas) de un JP2, leídos del encabezado con PowerShell
+;;; (AutoLISP no lee archivos binarios). Escribe en salida una línea:
+;;; "ancho alto tesela-ancho tesela-alto bytes", o "ERROR ...".
+;;; ---------------------------------------------------------------------
+(setq orto:*ps-jp2*
+  '("param([string]$ruta, [string]$salida)"
+    "try {"
+    "  $f = [System.IO.File]::Open($ruta, 'Open', 'Read', 'ReadWrite')"
+    "  $r = New-Object System.IO.BinaryReader($f)"
+    "  $tam = $f.Length"
+    "  function N($n) { $b = $r.ReadBytes($n); if ($b.Length -ne $n) { throw 'corto' }; $v = [double]0; foreach ($x in $b) { $v = $v * 256 + $x }; $v }"
+    "  $cs = -1"
+    "  if ((N 2) -eq 65359) { $cs = 0 } else {"
+    "    $p = 0"
+    "    while ($p + 8 -le $tam) {"
+    "      $f.Position = $p; $lb = N 4; $tb = N 4; $h = 8"
+    "      if ($lb -eq 1) { $lb = N 8; $h = 16 }"
+    "      if ($tb -eq 1785737827) { $cs = $p + $h; break }"
+    "      if ($lb -lt $h) { break }"
+    "      $p = $p + $lb"
+    "    }"
+    "  }"
+    "  if ($cs -lt 0) { throw 'no es JP2' }"
+    "  $f.Position = $cs"
+    "  if ((N 2) -ne 65359) { throw 'sin SOC' }"
+    "  if ((N 2) -ne 65361) { throw 'sin SIZ' }"
+    "  $null = N 4"
+    "  $xs = N 4; $ys = N 4; $xo = N 4; $yo = N 4; $xt = N 4; $yt = N 4"
+    "  $f.Close()"
+    "  (($xs - $xo), ($ys - $yo), $xt, $yt, $tam) -join ' ' | Out-File -Encoding ascii $salida"
+    "} catch { 'ERROR ' + $_.Exception.Message | Out-File -Encoding ascii $salida }"))
+
+;; (ancho alto tesela-ancho tesela-alto bytes) del JP2, o nil si no se pudo leer
+(defun orto:teselas (src / tmp ps sal l r)
+  (setq tmp (orto:temp) ps (strcat tmp "jp2info.ps1") sal (strcat tmp "jp2info.txt"))
+  (orto:borrar sal)
+  (if (and (orto:escribir-lineas ps orto:*ps-jp2*)
+           (orto:ejecutar (strcat "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "
+                                  (orto:q ps) " " (orto:q src) " " (orto:q sal))
+                          0)
+           (setq l (car (orto:leer-lineas sal)))
+           (not (wcmatch l "ERROR*"))
+           (= (length (setq r (mapcar 'orto:numero (vl-remove "" (orto:partir (vl-string-trim " \t" l) " "))))) 5)
+           (> (nth 0 r) 0) (> (nth 1 r) 0) (> (nth 2 r) 0) (> (nth 3 r) 0))
+    r))
+
+(defun orto:gb (b)
+  (if (>= b 1.0e9) (strcat (rtos (/ b 1073741824.0) 2 1) " GB") (strcat (rtos (/ b 1048576.0) 2 0) " MB")))
+
+(defun orto:nucleos () (max 1 (atoi (cond ((getenv "NUMBER_OF_PROCESSORS")) ("1")))))
+
+;; Lo que tarda más o menos el paso 3 (leer y guardar), cuando la ortofoto se
+;; lee bien: un millón de píxeles por segundo en cada núcleo (JP2 sin pérdida)
+(defun orto:segundos-recorte (xs ys) (/ (* (float xs) ys) (* 1.0e6 (orto:nucleos))))
+
+;; "unos 25 minutos", "unas 17 horas", "unos 3 días"
+(defun orto:duracion (seg / m)
+  (setq m (/ seg 60.0))
+  (cond ((< m 1.5) "un minuto")
+        ((< m 90) (strcat "unos " (itoa (fix (+ m 0.5))) " minutos"))
+        ((< m 2880) (strcat "unas " (itoa (fix (+ (/ m 60) 0.5))) " horas"))
+        (T (strcat "unos " (itoa (fix (+ (/ m 1440) 0.5))) " días"))))
+
+;; Antes de recortar un JP2 que GDAL lee con OpenJPEG: si está guardado en
+;; un solo bloque o en bloques enormes, cada pedazo de 1024 x 1024 obliga a
+;; recorrer casi todo el archivo (unos 200 MB por segundo, repartido en los
+;; núcleos). Lo dice con el tiempo aproximado y pregunta.
+;; T = recortar; LENTO = recortar aunque tarde; nil = el usuario no quiere esperar.
+(defun orto:revisar-jp2 (src inf xs ys / tes tw th pzs bytes seg)
+  (cond
+    ((not (member (strcase (cond ((vl-filename-extension src)) ("")) T) '(".jp2" ".j2k" ".jpf" ".jpx" ".jph"))) T)
+    ((/= (nth 6 inf) "JP2OpenJPEG") T)
+    ((null (setq tes (orto:teselas src))) T)
+    ((<= (* (setq tw (nth 2 tes)) (setq th (nth 3 tes))) 6.7e7) T)    ; bloques de hasta 8192 x 8192: bien
+    (T
+     (setq pzs (* (orto:techo (/ xs 1024.0)) (orto:techo (/ ys 1024.0)))
+           bytes (* (nth 4 tes) (min 1.0 (/ (* tw th) (* (nth 0 tes) (nth 1 tes)))))
+           seg (/ (* pzs (/ bytes 2.0e8)) (orto:nucleos)))
+     (princ (strcat "\n\nATENCIÓN: esta ortofoto JP2 está guardada "
+                    (if (and (>= tw (nth 0 tes)) (>= th (nth 1 tes)))
+                      (strcat "en un solo bloque de " (orto:num (nth 0 tes)) " x " (orto:num (nth 1 tes)) " píxeles")
+                      (strcat "en bloques muy grandes, de " (orto:num tw) " x " (orto:num th) " píxeles"))
+                    ", y el GDAL de esta computadora la lee con OpenJPEG:"
+                    "\n  para cada pedazo de 1024 x 1024 píxeles tiene que recorrer casi todo el archivo ("
+                    (orto:gb (nth 4 tes)) ")."
+                    "\n  El recorte tiene " (itoa pzs) " pedazos: puede tardar " (orto:duracion seg)
+                    " o más, y mientras tanto la ventana de GDAL se queda en 0."
+                    "\n  Para que tarde minutos, GDAL tiene que leer el JP2 con ECW: instale el soporte ECW"
+                    "\n  (en el instalador de OSGeo4W, el paquete gdal-ecw, que es gratis). Una ortofoto en TIF"
+                    "\n  o ECW, o un JP2 guardado en bloques chicos, también se recorta en minutos."))
+     (initget "Si No")
+     (if (= (getkword "\n¿Recortar de todos modos? [Si/No] <No>: ") "Si") 'LENTO))))
+
+;;; ---------------------------------------------------------------------
 ;; o4w_env.bat (prepara GDAL_DATA, PROJ...) si existe junto a GDAL
 (defun orto:env (bin / f)
   (if (orto:existe (setq f (strcat bin "o4w_env.bat"))) f))
@@ -585,7 +693,7 @@
      (if (= (vl-string-trim " " (cond ((car (orto:leer-lineas fin))) (""))) "0") 0 1))
     (T (princ "\nWindows no deja ejecutar programas desde AutoCAD.") nil)))
 
-;; gdalinfo -> (ancho alto bandas alfa tipo gt) o nil (y muestra el error)
+;; gdalinfo -> (ancho alto bandas alfa tipo gt driver) o nil (y muestra el error)
 (defun orto:info (bin src / sal l r)
   (setq sal (strcat (orto:temp) "info.txt"))
   (orto:borrar sal)
@@ -783,9 +891,26 @@
   (if (not (vl-catch-all-error-p (vl-catch-all-apply 'vla-GetBoundingBox (list o 'mn 'mx))))
     (vl-catch-all-apply 'vla-ZoomWindow (list (vlax-get-acad-object) mn mx))))
 
+;; (archivo formato) del nombre elegido; sin extensión conocida, la de ext
+(defun orto:salida-de (r ext / i)
+  (setq i (strcase (cond ((vl-filename-extension r)) ("")) T))
+  (cond
+    ((member i '(".tif" ".tiff")) (list r ".tif"))
+    ((member i '(".jp2" ".j2k")) (list r ".jp2"))
+    ((= i ".png") (list r ".png"))
+    ((member i '(".jpg" ".jpeg")) (list r ".jpg"))
+    (T (list (strcat r ext) ext))))
+
+;; ¿El archivo nuevo (o su archivo de mundo) pisaría la ortofoto original?
+(defun orto:pisa-original-p (sal src)
+  (or (orto:misma-ruta-p (car sal) src)
+      (orto:misma-ruta-p (car (orto:mundos (car sal))) (car (orto:mundos src)))))
+
 ;; Archivo de salida: por omisión en la carpeta del dibujo,
-;; <nombre>_RECORTE.<tif|jp2>, sin pisar uno que ya exista
-(defun orto:pedir-salida (src / ext dir base nom i r)
+;; <nombre>_RECORTE.<tif|jp2>, sin pisar uno que ya exista. Si se elige la
+;; ortofoto original (o un nombre que pisaría su archivo de mundo), lo dice
+;; y vuelve a preguntar.
+(defun orto:pedir-salida (src / ext dir base nom i r sal)
   (setq ext (strcase (cond ((vl-filename-extension src)) ("")) T)
         ext (if (member ext '(".jp2" ".j2k")) ".jp2" ".tif")
         dir (if (= (getvar "DWGTITLED") 1) (getvar "DWGPREFIX") (orto:barra (vl-filename-directory src)))
@@ -793,23 +918,18 @@
         nom (strcat base ext)
         i 1)
   (while (orto:existe nom) (setq i (1+ i) nom (strcat base "_" (itoa i) ext)))
-  (if (setq r (getfiled "Guardar la ortofoto recortada (TIF/PNG sin pérdida, JP2 sin pérdida o comprimido)"
-                        nom (if (= ext ".jp2") "jp2;tif;png;jpg" "tif;jp2;png;jpg") 1))
-    (progn
-      (setq i (strcase (cond ((vl-filename-extension r)) ("")) T))
-      (cond
-        ((member i '(".tif" ".tiff")) (list r ".tif"))
-        ((member i '(".jp2" ".j2k")) (list r ".jp2"))
-        ((= i ".png") (list r ".png"))
-        ((member i '(".jpg" ".jpeg")) (list r ".jpg"))
-        (T (list (strcat r ext) ext))))))
+  (while (and (setq r (getfiled "Guardar la ortofoto recortada (TIF/PNG sin pérdida, JP2 sin pérdida o comprimido)"
+                                nom (if (= ext ".jp2") "jp2;tif;png;jpg" "tif;jp2;png;jpg") 1))
+              (orto:pisa-original-p (setq sal (orto:salida-de r ext)) src))
+    (princ "\nEse nombre pisaría la ortofoto original (o su archivo de mundo): escriba otro nombre para el recorte."))
+  (if r sal))
 
 ;;; ---------------------------------------------------------------------
 ;;; Recorte (lo usan RORTO e IORTO). e = IMAGE; src = su archivo.
 ;;; Devuelve la imagen recortada (ename) o nil.
 ;;; ---------------------------------------------------------------------
 (defun orto:recortar (e src / ed z ins u v w h bin inf nb pts win xs ys loc sal fmt out cmp tmp bitacora
-                        ni ullr lin rc x ne)
+                        ni ullr lin rc x ne lento)
   (setq ed (entget e)
         z (cadddr (assoc 10 ed))
         ins (list (cadr (assoc 10 ed)) (caddr (assoc 10 ed)))
@@ -832,7 +952,7 @@
      (setq nb (nth 2 inf))
      (princ (strcat "\nOrtofoto: " src "\n  " (itoa w) " x " (itoa h) " píxeles, " (itoa nb)
                     (if (= nb 1) " banda" " bandas") (if (nth 3 inf) " + transparencia" "")
-                    " (" (nth 4 inf) ")."))
+                    " (" (nth 4 inf) ")" (if (nth 6 inf) (strcat "; GDAL la lee con " (nth 6 inf)) "") "."))
      (cond
        ((null (setq pts (orto:pedir-poligono))) nil)
        ((null (setq win (orto:ventana pts ins u v w h))) (princ "\nEl polígono no toca la ortofoto.") nil)
@@ -841,11 +961,8 @@
         (princ (strcat "\nSe conservan " (itoa xs) " x " (itoa ys) " píxeles ("
                        (rtos (/ (* 100.0 xs ys) (* (float w) h)) 2 1) " % de la ortofoto)."))
         (cond
+          ((not (setq lento (orto:revisar-jp2 src inf xs ys))) (princ "\nRecorte cancelado: no se hizo nada.") nil)
           ((null (setq sal (orto:pedir-salida src))) nil)
-          ((or (orto:misma-ruta-p (car sal) src)
-               (orto:misma-ruta-p (car (orto:mundos (car sal))) (car (orto:mundos src))))
-           (princ "\nEse nombre pisaría la ortofoto original o su archivo de mundo; guarde el recorte con otro nombre.")
-           nil)
           (T
            (setq out (car sal) fmt (cadr sal))
            (if (= fmt ".jp2")
@@ -871,7 +988,13 @@
                     lin (orto:linea-recorte bin (orto:env bin) src tmp win
                                             (orto:opciones fmt nb cmp ullr) out bitacora))
               (orto:escribir-lineas (strcat tmp "ultimo_recorte.txt") (list (strcat "cmd.exe /s /c \"" lin "\"")))
-              (princ "\nRecortando con GDAL (con ortofotos grandes puede tardar unos minutos)...")
+              (princ (strcat "\nRecortando con GDAL en una ventana aparte: dice qué paso va, con su avance de 0 a 100,"
+                             "\n  y se cierra sola al terminar."
+                             (if (and (> (* (float xs) ys) 5.0e8) (/= lento 'LENTO))
+                               (strcat "\n  Es un recorte grande (" (rtos (/ (* (float xs) ys) 1.0e6) 2 0)
+                                       " millones de píxeles): puede tardar " (orto:duracion (orto:segundos-recorte xs ys))
+                                       " (más o menos, según la computadora).")
+                               "")))
               (setq rc (orto:ejecutar lin 1))
               (cond
                 ((or (null rc) (and (numberp rc) (/= rc 0)) (not (orto:existe out)))

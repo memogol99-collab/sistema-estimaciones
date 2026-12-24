@@ -366,8 +366,10 @@ def con_gdal(L, tmp):
         sal = os.path.join(tmp, "info_%s.txt" % k)
         bash(f("ORTO:LINEA-INFO", "", None, s, sal))
         infos[k] = f("ORTO:INFO-DE-LINEAS", open(sal).read().splitlines())
-    ver("gdalinfo JP2: tamaño, 3 bandas, georreferencia",
-        infos["jp2"] == [1200, 900, 3, None, "Byte", [575000.0, 0.25, 0.0, 2121000.0, 0.0, -0.25]], infos["jp2"])
+    ver("gdalinfo JP2: tamaño, 3 bandas, georreferencia y el driver que la lee",
+        infos["jp2"] == [1200, 900, 3, None, "Byte", [575000.0, 0.25, 0.0, 2121000.0, 0.0, -0.25], "JP2OpenJPEG"],
+        infos["jp2"])
+    ver("gdalinfo TIF: driver GTiff", infos["rgb"][6] == "GTiff", infos["rgb"])
     ver("gdalinfo RGBA: 3 bandas + transparencia", infos["rgba"][2:5] == [3, Sym("T"), "Byte"], infos["rgba"])
     ver("gdalinfo gris: 1 banda", infos["gris"][2] == 1, infos["gris"])
     ver("gdalinfo RGBI: 4 bandas sin transparencia", infos["rgbi"][2:4] == [4, None], infos["rgbi"])
@@ -512,15 +514,174 @@ def con_gdal(L, tmp):
     ver("las ortofotos originales no cambiaron ni tienen archivos nuevos al lado", not cambios, ", ".join(cambios))
 
 
+def con_stubs(L, simulado, funcion, *args):
+    """Llama una función del LISP con algunas funciones cambiadas por las de Python."""
+    G = L.glob
+    antes = [(n, G.get(Sym(n))) for n, _ in simulado]
+    try:
+        for n, fn in simulado:
+            G[Sym(n)] = fn
+        return L.llamar(funcion, *args)
+    finally:
+        for n, fn in antes:
+            if fn is None:
+                G.pop(Sym(n), None)
+            else:
+                G[Sym(n)] = fn
+
+
+def nombre_salida(L):
+    """El nombre del recorte: si se elige la ortofoto original (o un nombre que
+    pisaría su archivo de mundo), lo dice y vuelve a preguntar."""
+    print("Nombre del archivo recortado (RORTO)")
+    B = L.builtins
+    src = "D:\\Ortos\\ORTOFOTO GENERAL MANZANILLO 2024.jp2"
+    L.glob[Sym("*SYSVAR-DWGTITLED*")] = 0
+
+    def pedir(respuestas, origen=src):
+        dialogos, salida = [], []
+        viejo = (B.get(Sym("GETFILED")), B.get(Sym("PRINC")))
+        B[Sym("GETFILED")] = lambda *a: dialogos.append(a) or (respuestas.pop(0) if respuestas else None)
+        B[Sym("PRINC")] = lambda *a: (salida.append(a[0]) or a[0]) if a else None
+        try:
+            r = con_stubs(L, [("ORTO:EXISTE", lambda r: None), ("ORTO:NORMALIZAR", lambda r: r)],
+                          "ORTO:PEDIR-SALIDA", origen)
+        finally:
+            B[Sym("GETFILED")], B[Sym("PRINC")] = viejo
+        return r, dialogos, "".join(x for x in salida if isinstance(x, str))
+
+    nuevo = "D:\\Ortos\\ORTOFOTO GENERAL MANZANILLO 2024_RECORTE.jp2"
+    r, d, s = pedir([src, nuevo])
+    ver("elige la original: lo dice y vuelve a preguntar (no termina)",
+        r == [nuevo, ".jp2"] and len(d) == 2 and s.count("pisaría la ortofoto original") == 1
+        and d[0][1] == nuevo and d[1][1] == nuevo, (r, d, s))
+    r, d, s = pedir([src.lower().replace("\\", "/"), "E:\\otro.tif"])
+    ver("la original escrita con minúsculas y / también", r == ["E:\\otro.tif", ".tif"] and len(d) == 2, (r, d))
+    r, d, s = pedir(["D:\\Ortos\\base.tiff", "D:\\Ortos\\base_2.tif"], "D:\\Ortos\\base.tif")
+    ver("un nombre que pisaría el archivo de mundo (.tfw) de la original: vuelve a preguntar",
+        r == ["D:\\Ortos\\base_2.tif", ".tif"] and len(d) == 2 and "archivo de mundo" in s, (r, d, s))
+    r, d, s = pedir(["D:\\Ortos\\nuevo"])
+    ver("sin extensión: la del formato de la original", r == ["D:\\Ortos\\nuevo.jp2", ".jp2"] and len(d) == 1, r)
+    r, d, s = pedir([None])
+    ver("cancelar el cuadro: no hay archivo", r is None and len(d) == 1 and not s, (r, s))
+
+
+def pwsh():
+    for x in ("pwsh", "powershell"):
+        if shutil.which(x):
+            return shutil.which(x)
+    return None
+
+
+def jp2_bloques(L, tmp):
+    """Encabezado del JP2 con PowerShell (el script del LISP) y el aviso de
+    RORTO cuando OpenJPEG va a tardar horas."""
+    from osgeo import gdal
+    print("JP2 guardado en un solo bloque: encabezado (PowerShell) y aviso")
+    ps = pwsh()
+    rgb = os.path.join(tmp, "rgb.tif")
+    casos = {"teselas.jp2": ["BLOCKXSIZE=512", "BLOCKYSIZE=256"], "un bloque.jp2": ["BLOCKXSIZE=1200", "BLOCKYSIZE=900"],
+             "crudo.j2k": ["CODEC=J2K"], "normal.jp2": []}
+    for nombre, opc in casos.items():
+        gdal.Translate(os.path.join(tmp, nombre), rgb, format="JP2OpenJPEG", creationOptions=["QUALITY=20"] + opc)
+
+    def ejecutar(linea, estilo):
+        r = subprocess.run(["bash", "-c", linea.replace("powershell.exe", "'%s'" % ps)], capture_output=True, text=True)
+        return r.returncode
+    escritos = {}
+
+    def escribir(ruta, lineas):
+        escritos[ruta] = list(lineas)
+        open(ruta, "w").write("\n".join(lineas) + "\n")
+        return T
+    simulado = [("ORTO:TEMP", lambda: tmp + "/"), ("ORTO:EJECUTAR", ejecutar), ("ORTO:ESCRIBIR-LINEAS", escribir),
+                ("ORTO:LEER-LINEAS", lambda r: open(r).read().splitlines() if os.path.exists(r) else None),
+                ("ORTO:BORRAR", lambda r: (os.path.exists(r) and os.remove(r)) or T)]
+    if ps:
+        res = {n: con_stubs(L, simulado, "ORTO:TESELAS", os.path.join(tmp, n)) for n in casos}
+        tam = {n: float(os.path.getsize(os.path.join(tmp, n))) for n in casos}
+        ver("PowerShell lee el encabezado: JP2 en bloques de 512 x 256",
+            res["teselas.jp2"] == [1200.0, 900.0, 512.0, 256.0, tam["teselas.jp2"]], res["teselas.jp2"])
+        ver("JP2 en un solo bloque (toda la imagen)",
+            res["un bloque.jp2"] == [1200.0, 900.0, 1200.0, 900.0, tam["un bloque.jp2"]], res["un bloque.jp2"])
+        ver("J2K sin cajas JP2 y JP2 normal (bloques de 1024, el alto recortado a 900)",
+            res["crudo.j2k"][:4] == [1200.0, 900.0, 1024.0, 900.0] and res["normal.jp2"][:4] == [1200.0, 900.0, 1024.0, 900.0],
+            (res["crudo.j2k"], res["normal.jp2"]))
+        ver("un TIF o un archivo que no existe: nil (se sigue como antes)",
+            con_stubs(L, simulado, "ORTO:TESELAS", rgb) is None
+            and con_stubs(L, simulado, "ORTO:TESELAS", os.path.join(tmp, "no existe.jp2")) is None)
+        guion = [x for x in escritos.values()][0]
+        ver("el script de PowerShell no lleva comillas dobles ni acentos",
+            all('"' not in x and all(ord(c) < 128 for c in x) for x in guion), guion)
+    else:
+        print("   (Sin PowerShell: se omite la lectura del encabezado.)")
+
+    # el aviso, con el encabezado simulado
+    B = L.builtins
+
+    def revisar(src, inf, xs, ys, teselas, respuesta=None, nucleos="8"):
+        llamadas, salida, preguntas = [], [], []
+        viejo = {k: B.get(Sym(k)) for k in ("PRINC", "GETKWORD", "INITGET")}
+        B[Sym("PRINC")] = lambda *a: (salida.append(a[0]) or a[0]) if a else None
+        B[Sym("GETKWORD")] = lambda m: preguntas.append(m) or respuesta
+        B[Sym("INITGET")] = lambda *a: None
+        ENV["NUMBER_OF_PROCESSORS"] = nucleos
+        try:
+            r = con_stubs(L, [("ORTO:TESELAS", lambda s: llamadas.append(s) or teselas)], "ORTO:REVISAR-JP2",
+                          src, inf, xs, ys)
+        finally:
+            for k, v in viejo.items():
+                B[Sym(k)] = v
+            ENV.pop("NUMBER_OF_PROCESSORS", None)
+        return r, llamadas, "".join(x for x in salida if isinstance(x, str)), preguntas
+
+    inf = [464488, 390316, 3, T, "Byte", None, "JP2OpenJPEG"]
+    grande = [464488.0, 390316.0, 464488.0, 390316.0, 36507222016.0]
+    r, ll, s, q = revisar("C:\\x.tif", inf[:6] + ["GTiff"], 74591, 56448, grande)
+    ver("TIF: no revisa nada", r == T and not ll and not q)
+    r, ll, s, q = revisar("C:\\x.jp2", inf[:6] + ["JP2ECW"], 74591, 56448, grande)
+    ver("JP2 que GDAL lee con ECW: no revisa nada", r == T and not ll and not q)
+    r, ll, s, q = revisar("C:\\x.jp2", inf, 74591, 56448, [464488.0, 390316.0, 1024.0, 1024.0, 3.6e10])
+    ver("JP2 en bloques de 1024 con OpenJPEG: sigue sin preguntar", r == T and ll and not q and not s, s)
+    r, ll, s, q = revisar("C:\\x.jp2", inf, 74591, 56448, grande, "Si")
+    ver("JP2 de un solo bloque con OpenJPEG: lo dice con el tiempo y pregunta; Si = recortar aunque tarde",
+        r == Sym("LENTO") and q and "un solo bloque de 464488 x 390316 píxeles" in s and "4088 pedazos" in s
+        and "unas 26 horas" in s and "(34.0 GB)" in s and "gdal-ecw" in s and "se queda en 0" in s, (r, s))
+    r, ll, s, q = revisar("C:\\x.jp2", inf, 74591, 56448, grande, None)
+    ver("Enter (No) = no recortar", r is None and q, r)
+    r, ll, s, q = revisar("C:\\x.J2K", inf, 2000, 1500, [20000.0, 20000.0, 10000.0, 10000.0, 4.0e8], "No", "4")
+    ver("bloques de 10000 x 10000 (muy grandes) y un recorte chico: minutos",
+        r is None and "en bloques muy grandes, de 10000 x 10000 píxeles" in s and "4 pedazos" in s
+        and ("un minuto" in s or "minutos" in s), s)
+    r, ll, s, q = revisar("C:\\x.jp2", inf, 74591, 56448, None)
+    ver("si PowerShell no pudo leer el encabezado: sigue como antes", r == T and ll and not q)
+
+    ENV["NUMBER_OF_PROCESSORS"] = "8"
+    try:
+        dur = [L.llamar("ORTO:DURACION", L.llamar("ORTO:SEGUNDOS-RECORTE", x, y))
+               for x, y in ((74591, 56448), (20000, 20000), (3000, 2000))]
+        ENV["NUMBER_OF_PROCESSORS"] = "no sé"
+        dur.append(L.llamar("ORTO:DURACION", L.llamar("ORTO:SEGUNDOS-RECORTE", 10000, 10000)))
+    finally:
+        ENV.pop("NUMBER_OF_PROCESSORS", None)
+    ver("tiempo de un recorte grande que se lee bien (8 núcleos; sin dato, 1)",
+        dur == ["unos 9 minutos", "un minuto", "un minuto", "unos 2 minutos"], dur)
+    ver("duraciones", [L.llamar("ORTO:DURACION", x) for x in (30, 600, 5400, 7200, 3 * 86400)]
+        == ["un minuto", "unos 10 minutos", "unas 2 horas", "unas 2 horas", "unos 3 días"],
+        [L.llamar("ORTO:DURACION", x) for x in (30, 600, 5400, 7200, 3 * 86400)])
+
+
 def main():
     estructura()
     L = lisp()
     puras(L)
     busqueda(L)
+    nombre_salida(L)
     if hay_gdal():
         tmp = tempfile.mkdtemp(prefix="probar_orto_")
         try:
             con_gdal(L, tmp)
+            jp2_bloques(L, tmp)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     else:

@@ -16,8 +16,24 @@ bien se pasan a `fuente/` y al catálogo (`herramientas/catalogo.py`).
   una vez y lo recuerda (`MEMO_GDAL_BIN`).
 - La ortofoto original nunca se modifica: GDAL sólo la lee (sin dejar
   `.aux.xml` a su lado), el recorte no puede guardarse con su nombre ni con el
-  de su archivo de mundo, y en el dibujo se queda salvo que se conteste `Si` a
+  de su archivo de mundo (si se elige, lo dice y vuelve a abrir el cuadro para
+  guardar, v1.3), y en el dibujo se queda salvo que se conteste `Si` a
   quitarla (por omisión `No`; el archivo nunca se borra).
+- JP2 lentos (v1.3). Al recortar dice con qué driver de GDAL se lee la
+  ortofoto. Si es `JP2OpenJPEG` (no hay soporte ECW) y el JP2 está guardado
+  en un solo bloque o en bloques de más de 8192 x 8192, OpenJPEG recorre casi
+  todo el archivo por cada pedazo de 1024 x 1024 que lee: un recorte grande
+  tarda horas o días y la ventana de GDAL se queda en 0. Antes de empezar,
+  PowerShell lee el encabezado del JP2 (el script `jp2info.ps1` que el LISP
+  escribe en `%TEMP%\MemoPRO_orto\`; sólo lee unos bytes), y si es así RORTO
+  lo dice con el tiempo aproximado (unos 200 MB por segundo y núcleo) y
+  pregunta `¿Recortar de todos modos? [Si/No] <No>`. Con el soporte ECW de
+  GDAL (paquete `gdal-ecw` de OSGeo4W) el JP2 se lee con `JP2ECW` y tarda
+  minutos. Si PowerShell no puede leer el encabezado, se recorta como antes.
+- La ventana de GDAL dice qué paso va (`Paso 1 de 3`...); el tercero (leer la
+  ortofoto y guardar el recorte) es el que tarda, con su avance de 0 a 100.
+  Para recortes de más de 500 millones de píxeles RORTO dice antes cuánto
+  puede tardar (un millón de píxeles por segundo y núcleo, más o menos).
 - Revisa los archivos con el FileSystemObject de Windows (rutas de red
   `\\servidor\...` y archivos de varios GB). Para encontrar el archivo de la
   ortofoto prueba primero lo rápido: donde AutoCAD dice que la encontró, la
@@ -45,9 +61,12 @@ archivo como lo lee AutoCAD (`herramientas/lispestricto.py`: paréntesis,
 variables declaradas), porque minilisp perdona errores que AutoCAD no, y hace
 y revisa la copia ASCII, que es la que carga en las pruebas. Simula AutoCAD
 para la búsqueda del archivo (red que no responde, unidades mapeadas, carpeta
-recordada, diálogo). Con GDAL y python-gdal/numpy instalados también hace el
-recorte real con la misma línea de comandos que arma el LISP, lo compara píxel
-por píxel y revisa que las ortofotos de origen no cambien.
+recordada, diálogo) y el nombre del recorte (elegir la original vuelve a
+preguntar). Con GDAL y python-gdal/numpy instalados también hace el recorte
+real con la misma línea de comandos que arma el LISP, lo compara píxel por
+píxel y revisa que las ortofotos de origen no cambien; con PowerShell (`pwsh`
+en Linux) lee además el encabezado de JP2 en bloques y en un solo bloque con
+el mismo script del LISP, y prueba el aviso con el encabezado simulado.
 
 ## Ya pasaron a MemoPRO
 
