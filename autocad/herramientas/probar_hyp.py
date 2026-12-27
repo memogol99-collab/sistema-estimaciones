@@ -307,7 +307,7 @@ def estructura(carpeta):
     chk(not p, "número de argumentos y variables declaradas %s" % p)
     chk(compat.adaptar(texto)[1] == [] and compat.revisar(texto) == [], "nada que adaptar para ZWCAD o AutoCAD en inglés")
     nombres = set(re.findall(r"(?im)^\(defun c:(\w+)", texto))
-    chk(nombres == {"LNWP", "LNWT", "ILNW", "ELNW", "IBRD", "EBRD"}, "comandos definidos: %s" % sorted(nombres))
+    chk(nombres == {"LNWP", "LNWT", "RLNW", "ILNW", "ELNW", "IBRD", "EBRD"}, "comandos definidos: %s" % sorted(nombres))
     try:
         texto.encode("cp1252")
         ok = True
@@ -391,7 +391,7 @@ def funciones(carpeta):
 
     # lista de paralelas
     cfg = py(f("hyp:cfg-p"))
-    chk(dict((k, v) for k, v in cfg)["sep"] == 20.0, "ajustes iniciales: separación 20")
+    chk(dict(x for x in cfg if len(x) == 2)["sep"] == 20.0, "ajustes iniciales: separación 20")
 
     def lista(**cambios):
         c = f("hyp:cfg-p")
@@ -482,6 +482,155 @@ def funciones(carpeta):
             chk(False, "punto de afuera fuera de %s" % k)
     r = py(f("hyp:leer-brd", ["hola", "1 2"]))
     chk(r[0] is None, "BRD: sin polígono")
+
+
+def largo_dentro_py(pts, poli, fuera=False):
+    """Largo de la línea pts que queda dentro (o fuera) del polígono, calculado aparte."""
+    total = 0.0
+    n = len(poli)
+    for a, b in zip(pts, pts[1:]):
+        ts = [0.0, 1.0]
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        for i in range(n):
+            c, d = poli[i], poli[(i + 1) % n]
+            fx, fy = d[0] - c[0], d[1] - c[1]
+            den = ex * fy - ey * fx
+            if abs(den) < 1e-12:
+                continue
+            t = ((c[0] - a[0]) * fy - (c[1] - a[1]) * fx) / den
+            u = ((c[0] - a[0]) * ey - (c[1] - a[1]) * ex) / den
+            if 0 <= t <= 1 and 0 <= u <= 1:
+                ts.append(t)
+        ts.sort()
+        for t0, t1 in zip(ts, ts[1:]):
+            m = (a[0] + ex * (t0 + t1) / 2, a[1] + ey * (t0 + t1) / 2)
+            borde = min(dist_seg(m, poli[i], poli[(i + 1) % n]) for i in range(n)) < 1e-6
+            if borde or dentro(m, poli) != fuera:
+                total += (t1 - t0) * math.hypot(ex, ey)
+    return total
+
+
+def largo(pts):
+    return sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+
+
+def recorte(carpeta):
+    print("\n4. Recortar líneas a un polígono")
+    cad = nuevo(carpeta)
+    f = cad.llamar
+    cuadro = [[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]]
+    chk(py(f("hyp:recortar", [[-50.0, 50.0], [150.0, 50.0]], cuadro, None)) == [[[0.0, 50.0], [100.0, 50.0]]],
+        "una recta que cruza un cuadrado: queda la parte de adentro")
+    r = py(f("hyp:recortar", [[-50.0, 50.0], [150.0, 50.0]], cuadro, T))
+    chk(r == [[[-50.0, 50.0], [0.0, 50.0]], [[100.0, 50.0], [150.0, 50.0]]], "Fuera: quedan las dos partes de afuera")
+    chk(f("hyp:recortar", [[-50.0, 150.0], [150.0, 150.0]], cuadro, None) is None, "una recta que no toca: nada")
+    chk(py(f("hyp:recortar", [[10.0, 10.0], [20.0, 20.0]], cuadro, None)) == [[[10.0, 10.0], [20.0, 20.0]]],
+        "una recta toda adentro: igual")
+    u = [[0.0, 0.0], [30.0, 0.0], [30.0, 30.0], [20.0, 30.0], [20.0, 10.0], [10.0, 10.0], [10.0, 30.0], [0.0, 30.0]]
+    r = py(f("hyp:recortar", [[-5.0, 20.0], [35.0, 20.0]], u, None))
+    chk(r == [[[0.0, 20.0], [10.0, 20.0]], [[20.0, 20.0], [30.0, 20.0]]], "una U: dos partes")
+    r = py(f("hyp:recortar", [[-10.0, 50.0], [50.0, 50.0], [50.0, -10.0]], cuadro, None))
+    chk(r == [[[0.0, 50.0], [50.0, 50.0], [50.0, 0.0]]], "una polilínea con vértice adentro")
+    r = py(f("hyp:recortar", [[-10.0, 30.0], [100.0, 30.0], [200.0, 30.0]], cuadro, None))
+    chk(r == [[[0.0, 30.0], [100.0, 30.0]]], "un vértice de la línea justo en el lado del polígono")
+    # al azar contra el cálculo en Python
+    rnd = random.Random(11)
+    malas = 0
+    for k in range(80):
+        n = rnd.randint(5, 16)
+        cx, cy = rnd.uniform(-1e4, 1e4), rnd.uniform(-1e4, 1e4)
+        poli = [[cx + rr * math.cos(2 * math.pi * i / n), cy + rr * math.sin(2 * math.pi * i / n)]
+                for i in range(n) for rr in [rnd.uniform(30, 120)]]
+        pts = [[cx + rnd.uniform(-150, 150), cy + rnd.uniform(-150, 150)] for _ in range(rnd.randint(2, 5))]
+        fuera = rnd.random() < 0.3
+        piezas = py(f("hyp:recortar", pts, poli, T if fuera else None)) or []
+        bien = abs(sum(largo(q) for q in piezas) - largo_dentro_py(pts, poli, fuera)) < 1e-6
+        for q in piezas:
+            for a, b in zip(q, q[1:]):
+                if dentro(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), poli) == fuera:
+                    bien = False
+        malas += 0 if bien else 1
+    chk(malas == 0, "80 recortes al azar: el largo que queda es el de Python y todo queda del lado pedido (%d malos)" % malas)
+    # bordes escalonados cada 0.5 m (como los que exporta HYPACK) con líneas
+    # que pasan justo por vértices o van encima de un lado
+    malas = 0
+    for k in range(60):
+        n = rnd.randint(8, 30)
+        poli, x, y = [], 0.0, 0.0
+        cx, cy = rnd.choice([0.0, 572000.0]), rnd.choice([0.0, 2111000.0])
+        for i in range(n):
+            ang = 2 * math.pi * i / n
+            rr = rnd.choice([10, 12, 15, 20])
+            poli.append([cx + round(2 * rr * math.cos(ang)) / 2, cy + round(2 * rr * math.sin(ang)) / 2])
+        poli = [q for i, q in enumerate(poli) if q != poli[i - 1]]
+        if len(poli) < 3 or abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poli, poli[1:] + poli[:1]))) < 1:
+            continue
+        if rnd.random() < 0.5:
+            v = rnd.choice(poli)
+            pts = [[v[0], cy - 30.0], [v[0], cy + 30.0]] if rnd.random() < 0.5 else [[cx - 30.0, v[1]], [cx + 30.0, v[1]]]
+        else:
+            pts = [[cx + rnd.choice([-30, 30]) * 1.0, cy + rnd.randint(-40, 40) / 2], [cx + rnd.randint(-40, 40) / 2, cy + rnd.choice([-30, 30]) * 1.0]]
+        fuera = rnd.random() < 0.3
+        piezas = py(f("hyp:recortar", pts, poli, T if fuera else None)) or []
+        if abs(sum(largo(q) for q in piezas) - largo_dentro_py(pts, poli, fuera)) > 1e-6:
+            malas += 1
+    chk(malas == 0, "60 bordes escalonados con líneas por vértices y lados: igual que Python (%d malos)" % malas)
+
+    # nombres de las partes
+    r = py(f("hyp:aplicar-recorte", [["0+020", [[-5.0, 20.0], [35.0, 20.0]]], ["0+040", [[-5.0, 50.0], [35.0, 50.0]]],
+                                     ["0+060", [[-5.0, 5.0], [35.0, 5.0]]]], [u, None]))
+    chk([l[0] for l in r[0]] == ["0+020", "0+020-2", "0+060"] and r[1] == 1 and r[2] == 1,
+        "partes de más: 0+020-2; la que queda fuera no está (%s)" % [l[0] for l in r[0]])
+
+    # LNWT con Recortar
+    eje = cad.lwpoly([(0, 50), (100, 50)])
+    pol = cad.lwpoly([(0, 0), (100, 0), (100, 100), (60, 100), (60, 30), (40, 30), (40, 100), (0, 100)], cerrada=True)
+    cad.responder([eje, [0.0, 50.0, 0.0]], "Intervalo", 10.0, "Largo", 80.0, 80.0, "Extremos", "No",
+                  "Recortar", [pol, [0.0, 0.0, 0.0]], None, None, "Si", "No")
+    cad.comando("LNWT")
+    t = cad.vivas("LWPOLYLINE", "HYP_TRANSVERSALES")
+    nombres = [CAD.nombre(x) for x in t]
+    chk(len(t) == 11 and nombres[5] == "0+050" and mismos_puntos(CAD.pts(t[10]), [(100, 100), (100, 0)]) and mismos_puntos(CAD.pts(t[5]), [(50, 30), (50, 0)])
+        and mismos_puntos(CAD.pts(t[0]), [(0, 100), (0, 0)]),
+        "LNWT Recortar: dentro del polígono (hueco de 40 a 60: 0+050 sólo abajo; las que van sobre el borde, 0+000 y 0+100, se quedan)")
+    chk(any("Recortar=dentro de un polígono de 8 vértices" in s for s in cad.salida), "LNWT: el menú dice el recorte")
+
+    # RLNW sobre líneas importadas con rótulo
+    cad2 = nuevo(carpeta)
+    lnw = os.path.join(carpeta, "r.lnw")
+    open(lnw, "w").write("LNS 3\nLIN 2\nPTS -50 20\nPTS 150 20\nLNN A\nEOL\nLIN 2\nPTS -50 500\nPTS 150 500\nLNN B\nEOL\n"
+                         "LIN 2\nPTS 50 -50\nPTS 50 150\nLNN C\nEOL\n")
+    cad2.responder(lnw, "Si", 2.0)
+    cad2.comando("ILNW")
+    isla = cad2.lwpoly([(40, 0), (60, 0), (60, 40), (40, 40)], cerrada=True, capa="BORDE_ISLAS")
+    marco = cad2.lwpoly([(0, 0), (100, 0), (100, 100), (0, 100)], cerrada=True)
+    cad2.selecciones.append(lambda e: True)
+    cad2.responder([marco, [0.0, 0.0, 0.0]], None)
+    cad2.comando("RLNW")
+    l = cad2.vivas("LWPOLYLINE", "HYP_LINEAS")
+    chk(sorted(CAD.nombre(x) for x in l) == ["A", "C"] and mismos_puntos(CAD.pts([x for x in l if CAD.nombre(x) == "A"][0]),
+                                                                       [(0, 20), (100, 20)]),
+        "RLNW Dentro: A y C recortadas al marco, B (fuera) borrada; los bordes seleccionados no se tocan")
+    txt = cad2.vivas("TEXT", "HYP_NOMBRES")
+    chk(sorted(campo(x[1], 1) for x in txt) == ["A", "C"]
+        and any(campo(x[1], 1) == "A" and cerca(campo(x[1], 11)[1], 20.0) and cerca(campo(x[1], 11)[0], -1.0) for x in txt),
+        "RLNW: los rótulos van al nuevo inicio, el de B se borra")
+    chk(len(cad2.vivas("LWPOLYLINE", "0")) == 1 and len(cad2.vivas("LWPOLYLINE", "BORDE_ISLAS")) == 1, "RLNW: los polígonos siguen igual")
+    chk(any("2 líneas recortadas" in s for s in cad2.salida) and any("1 línea quedó" in s for s in cad2.salida), "RLNW: lo dice")
+    cad2.selecciones.append(lambda e: str(campo(e[1], 8)) == "HYP_LINEAS")
+    cad2.responder([isla, [0.0, 0.0, 0.0]], None)
+    cad2.comando("RLNW")
+    l = cad2.vivas("LWPOLYLINE", "HYP_LINEAS")
+    chk(sorted(CAD.nombre(x) for x in l) == ["A", "A-2", "C"]
+        and mismos_puntos(CAD.pts([x for x in l if CAD.nombre(x) == "C"][0]), [(50, 40), (50, 100)]),
+        "RLNW con la isla (propone Fuera): A se parte en A y A-2; C queda arriba de la isla")
+    chk(any("<Fuera>" in q for q in cad2.preguntas_todas[-1:]), "RLNW: con una isla de BNP propone Fuera")
+    salida = os.path.join(carpeta, "rr.lnw")
+    cad2.selecciones.append(lambda e: str(campo(e[1], 8)) == "HYP_LINEAS")
+    cad2.responder(salida)
+    cad2.comando("ELNW")
+    chk([x[4:] for x in renglones(salida) if x.startswith("LNN")] == ["A", "A-2", "C"], "ELNW después de recortar: A, A-2, C")
+    chk(cad2.marcas.count("inicio") == cad2.marcas.count("fin"), "deshacer: cada inicio con su fin")
 
 
 def costo(carpeta):
@@ -693,6 +842,7 @@ def main():
         funciones(carpeta)
         comandos(carpeta)
         costo(carpeta)
+        recorte(carpeta)
     finally:
         shutil.rmtree(carpeta, ignore_errors=True)
     print("\n" + ("TODO BIEN" if not FALLAS else "%d FALLAS:\n  - " % len(FALLAS) + "\n  - ".join(FALLAS)))

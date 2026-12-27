@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  HYP_LineasBordes.lsp - Líneas planeadas y bordes de HYPACK (MemoPRO)  v1.0
+;;;  HYP_LineasBordes.lsp - Líneas planeadas y bordes de HYPACK (MemoPRO)  v1.1
 ;;;
 ;;;  Preparar en AutoCAD (o ZWCAD) lo que HYPACK necesita antes de salir a
 ;;;  levantar, y leer lo que ya está hecho en HYPACK:
@@ -12,6 +12,9 @@
 ;;;        izquierda y a la derecha; el nombre es el cadenamiento (0+020).
 ;;;  ILNW  Importar un .LNW de HYPACK: una polilínea por línea, con nombre.
 ;;;  ELNW  Exportar líneas y polilíneas a un .LNW (los arcos van en tramos).
+;;;  RLNW  Recortar líneas planeadas ya dibujadas a un polígono (borde): se
+;;;        queda la parte de adentro (o la de afuera, si el borde es Outside).
+;;;        LNWP y LNWT también recortan al dibujar (opción Recortar).
 ;;;  IBRD  Importar un borde .BRD de HYPACK (polilínea cerrada).
 ;;;  EBRD  Exportar una polilínea cerrada (o círculo) a un borde .BRD.
 ;;;
@@ -347,6 +350,7 @@
       (setq xs (cddr xs)))
     (setq k (1+ k)))
   mejor)
+
 ;; Un punto fuera del polígono (para un borde Outside): a la izquierda de
 ;; todo, a media altura
 (defun hyp:afuera (pts / xmin xmax ymin ymax m)
@@ -356,14 +360,17 @@
   (list (- xmin m) (/ (+ ymin ymax) 2.0)))
 
 ;; ¿El punto p está dentro del polígono?
-(defun hyp:dentro-p (p pts / l a b c)
-  (setq l (append pts (list (car pts))))
+(defun hyp:dentro-p (p pts) (hyp:dentro-cerrado-p p (append pts (list (car pts)))))
+
+;; Lo mismo con el polígono ya cerrado (el primer punto repetido al final)
+(defun hyp:dentro-cerrado-p (p l / a b c)
   (while (cdr l)
     (setq a (car l) b (cadr l) l (cdr l))
     (if (and (/= (> (cadr a) (cadr p)) (> (cadr b) (cadr p)))
              (< (car p) (+ (car a) (/ (* (- (cadr p) (cadr a)) (- (car b) (car a))) (- (cadr b) (cadr a))))))
       (setq c (not c))))
   c)
+
 ;; Área (positiva) de un polígono
 (defun hyp:area (pts / s l a b)
   (setq s 0.0 l (append pts (list (car pts))))
@@ -371,6 +378,92 @@
     (setq a (car l) b (cadr l) l (cdr l)
           s (+ s (- (* (car a) (cadr b)) (* (car b) (cadr a))))))
   (abs (/ s 2.0)))
+
+;; Cómo queda el tramo a-b respecto al polígono cerrado l (el primer punto
+;; repetido al final), en una sola pasada por sus lados: se anota dónde
+;; cruza cada lado la recta del tramo y qué lados van sobre ella. Un punto
+;; del tramo está adentro si a partir de él, hacia adelante en la recta, hay
+;; un número impar de cruces (como el rayo de hyp:dentro-p, pero sobre la
+;; recta del tramo); si queda sobre un lado, se queda de los dos lados.
+;; Devuelve ((s1 s2 se-queda) ...) a lo largo del tramo, de 0 a su largo.
+(defun hyp:partes-tramo (a b l fuera / len ux uy c d hc hd sc sd cruces col cortes r n m k dentro sobre)
+  (setq len (distance a b) ux (/ (- (car b) (car a)) len) uy (/ (- (cadr b) (cadr a)) len)
+        c (car l) hc (- (* (- (car c) (car a)) uy) (* (- (cadr c) (cadr a)) ux)))
+  (while (cdr l)
+    (setq d (cadr l) l (cdr l)
+          hd (- (* (- (car d) (car a)) uy) (* (- (cadr d) (cadr a)) ux)))
+    (cond
+      ((and (< (abs hc) 1e-9) (< (abs hd) 1e-9))
+       (setq sc (+ (* (- (car c) (car a)) ux) (* (- (cadr c) (cadr a)) uy))
+             sd (+ (* (- (car d) (car a)) ux) (* (- (cadr d) (cadr a)) uy))
+             col (cons (list (min sc sd) (max sc sd)) col)
+             cortes (cons sc (cons sd cortes))))
+      ((/= (> hc 0.0) (> hd 0.0))
+       (setq sc (+ (* (- (car c) (car a)) ux) (* (- (cadr c) (cadr a)) uy))
+             sd (+ (* (- (car d) (car a)) ux) (* (- (cadr d) (cadr a)) uy))
+             sc (+ sc (* (- sd sc) (/ hc (- hc hd))))
+             cruces (cons sc cruces) cortes (cons sc cortes))))
+    (setq c d hc hd))
+  ;; los cortes dentro del tramo, ordenados, con sus extremos
+  (setq r (list 0.0))
+  (foreach x (vl-sort cortes '<)
+    (if (and (> x (+ (car r) 1e-9)) (< x (- len 1e-9))) (setq r (cons x r))))
+  (setq cortes (reverse (cons len r)) r nil
+        cruces (vl-sort cruces '<) n (length cruces) k 0)
+  ;; k: cruces hasta el punto medio (van en orden, como los puntos medios)
+  (while (cdr cortes)
+    (setq m (/ (+ (car cortes) (cadr cortes)) 2.0))
+    (while (and cruces (<= (car cruces) m)) (setq k (1+ k) cruces (cdr cruces)))
+    (setq dentro (= 1 (rem (- n k) 2))
+          sobre (vl-some '(lambda (i) (and (<= (- (car i) 1e-6) m) (<= m (+ (cadr i) 1e-6)))) col)
+          r (cons (list (car cortes) (cadr cortes) (or sobre (if fuera (not dentro) dentro))) r)
+          cortes (cdr cortes)))
+  (reverse r))
+
+;; Recorta la línea pts al polígono poli: las partes de adentro (o las de
+;; afuera si fuera es T); lo que va justo sobre el borde se queda. Devuelve
+;; la lista de partes (cada una, sus puntos).
+(defun hyp:recortar (pts poli fuera / cerr l a b u cur piezas q p1 p2 len)
+  (setq cerr (append poli (list (car poli))) l pts)
+  (while (cdr l)
+    (setq a (car l) b (cadr l) l (cdr l) len (distance a b))
+    (if (> len 1e-9)
+      (progn
+        (setq u (list (/ (- (car b) (car a)) len) (/ (- (cadr b) (cadr a)) len)))
+        (foreach i (hyp:partes-tramo a b cerr fuera)
+          (setq p1 (list (+ (car a) (* (car i) (car u))) (+ (cadr a) (* (car i) (cadr u))))
+                p2 (list (+ (car a) (* (cadr i) (car u))) (+ (cadr a) (* (cadr i) (cadr u)))))
+          (if (caddr i)
+            (setq cur (if cur (cons p2 cur) (list p2 p1)))
+            (if cur (setq piezas (cons (reverse cur) piezas) cur nil)))))))
+  (if cur (setq piezas (cons (reverse cur) piezas)))
+  (setq l nil)
+  (foreach q (reverse piezas)
+    (if (> (hyp:largo q) 1e-6) (setq l (cons (hyp:limpiar q) l))))
+  (reverse l))
+
+;; Aplica el recorte (poli fuera) a ((nombre pts) ...). Devuelve
+;; (líneas quitadas partidas); las partes de más se llaman nombre-2, -3...
+(defun hyp:aplicar-recorte (lineas recorte / r quitadas partidas piezas k)
+  (setq quitadas 0 partidas 0)
+  (princ (strcat "\n  Recortando " (itoa (length lineas)) " líneas a un polígono de "
+                 (itoa (length (car recorte))) " vértices..."))
+  (foreach l lineas
+    (setq piezas (hyp:recortar (cadr l) (car recorte) (cadr recorte)) k 0)
+    (cond ((null piezas) (setq quitadas (1+ quitadas)))
+          ((cdr piezas) (setq partidas (1+ partidas))))
+    (foreach q piezas
+      (setq k (1+ k) r (cons (list (if (= k 1) (car l) (strcat (car l) "-" (itoa k))) q) r))))
+  (list (reverse r) quitadas partidas))
+
+(defun hyp:aviso-recorte (quitadas partidas)
+  (if (> quitadas 0)
+    (princ (strcat "\n  " (itoa quitadas) (if (= quitadas 1) " línea queda" " líneas quedan")
+                   " fuera del polígono: no se dibuja" (if (= quitadas 1) "." "n."))))
+  (if (> partidas 0)
+    (princ (strcat "\n  " (itoa partidas) (if (= partidas 1) " línea cruza" " líneas cruzan")
+                   " el polígono más de una vez: cada parte de más se llama como la línea con -2, -3..."))))
+
 ;;; ---------------------------------------------------------------------
 ;;; Dibujo
 ;;; ---------------------------------------------------------------------
@@ -393,6 +486,10 @@
 ;; Datos MEMO_HYP de una entidad: ((1000 . nombre) ...) o nil
 (defun hyp:datos (e / x)
   (if (setq x (cdr (assoc -3 (entget e (list hyp:*app*))))) (cdr (car x))))
+
+;; Dónde queda el punto del rótulo de una línea (medio texto antes del inicio);
+;; sirve para encontrarlo: se compara con dos alturas de distancia
+(defun hyp:inicio-rotulo (pts) (list (car (car pts)) (cadr (car pts))))
 
 ;; Rótulo del nombre antes del inicio de la línea, a lo largo de ella
 (defun hyp:rotulo (pts nombre capa alto / a u ang izq)
@@ -615,7 +712,8 @@
         (cons "alt" (hyp:ajuste "MEMO_HYP_ALT"))
         (cons "pref" (hyp:ajuste "MEMO_HYP_PREF"))
         (cons "inicio" (fix (hyp:ajuste-num "MEMO_HYP_INICIO")))
-        (cons "texto" (hyp:ajuste-num "MEMO_HYP_TEXTO"))))
+        (cons "texto" (hyp:ajuste-num "MEMO_HYP_TEXTO"))
+        (cons "recorte" nil)))
 
 (defun hyp:guardar-p (cfg)
   (foreach k '(("sep" . "MEMO_HYP_SEP") ("lado" . "MEMO_HYP_LADO") ("cant" . "MEMO_HYP_CANT")
@@ -653,6 +751,15 @@
     (setq r (cons (list (car l) pts) r) k (1+ k)))
   (reverse r))
 
+;; Si hay recorte en cfg, recorta las líneas y avisa
+(defun hyp:recortar-si (lineas cfg / r)
+  (if (cdr (assoc "recorte" cfg))
+    (progn
+      (setq r (hyp:aplicar-recorte lineas (cdr (assoc "recorte" cfg))))
+      (hyp:aviso-recorte (cadr r) (caddr r))
+      (car r))
+    lineas))
+
 (defun hyp:menu-p (cfg / op v l)
   (setq l (hyp:lista-p cfg))
   (princ (strcat "\n  Separación=" (hyp:txt (cdr (assoc "sep" cfg)) 3)
@@ -663,9 +770,10 @@
                  "  Alternar sentido=" (cdr (assoc "alt" cfg))
                  "\n  Nombres=" (if l (strcat (car (car l)) " a " (car (last l))) "(ninguna)")
                  " (" (itoa (length l)) " líneas)"
-                 "  Texto=" (if (> (cdr (assoc "texto" cfg)) 0.0) (hyp:txt (cdr (assoc "texto" cfg)) 3) "sin nombres")))
-  (initget "Separacion Lado Cantidad Eje eXtender Alternar Nombres Texto")
-  (setq op (getkword "\nOpción [Separacion/Lado/Cantidad/Eje/eXtender/Alternar/Nombres/Texto] <Dibujar>: "))
+                 "  Texto=" (if (> (cdr (assoc "texto" cfg)) 0.0) (hyp:txt (cdr (assoc "texto" cfg)) 3) "sin nombres")
+                 "  Recortar=" (hyp:txt-recorte (cdr (assoc "recorte" cfg)))))
+  (initget "Separacion Lado Cantidad Eje eXtender Alternar Nombres Texto Recortar")
+  (setq op (getkword "\nOpción [Separacion/Lado/Cantidad/Eje/eXtender/Alternar/Nombres/Texto/Recortar] <Dibujar>: "))
   (cond
     ((null op) nil)
     ((= op "Separacion")
@@ -688,6 +796,7 @@
            ((/= v "") (setq cfg (hyp:pon cfg "pref" v))))
      (list (hyp:pon cfg "inicio" (hyp:pedir-entero "\nNúmero de la primera línea (la de más a la izquierda)"
                                                    (cdr (assoc "inicio" cfg)) 0 999999))))
+    ((= op "Recortar") (list (hyp:pon cfg "recorte" (hyp:pedir-recorte))))
     ((= op "Texto")
      (list (hyp:pon cfg "texto" (hyp:pedir-dist "\nAltura del texto de los nombres (0 = sin nombres)"
                                                 (cdr (assoc "texto" cfg)) 0.0))))))
@@ -706,8 +815,9 @@
             ((null (hyp:lista-p cfg)) (princ "\n  No hay ninguna línea: cambie Lado, Cantidad o Eje."))
             ((> (length (hyp:lista-p cfg)) hyp:*max-lineas*)
              (princ (strcat "\n  Son más de " (itoa hyp:*max-lineas*) " líneas: aumente la separación.")))
+            ((null (setq lineas (hyp:recortar-si (hyp:calcular-p eje cfg) cfg)))
+             (princ "\n  Ninguna línea toca el polígono de recorte: revise Recortar."))
             (T
-             (setq lineas (hyp:calcular-p eje cfg))
              (if (setq hyp:*nuevas* (hyp:dibujar-lineas lineas "HYP_LINEAS" "HYP_NOMBRES" (cdr (assoc "texto" cfg))))
                (progn
                  (princ (strcat "\n  " (itoa (length lineas)) " líneas en la capa HYP_LINEAS."))
@@ -738,7 +848,8 @@
         (cons "extremos" (hyp:ajuste "MEMO_HYP_EXTREMOS"))
         (cons "alt" (hyp:ajuste "MEMO_HYP_TALT"))
         (cons "pref" (hyp:ajuste "MEMO_HYP_TPREF"))
-        (cons "texto" (hyp:ajuste-num "MEMO_HYP_TTEXTO"))))
+        (cons "texto" (hyp:ajuste-num "MEMO_HYP_TTEXTO"))
+        (cons "recorte" nil)))
 
 (defun hyp:guardar-t (cfg)
   (foreach k '(("int" . "MEMO_HYP_INTERVALO") ("izq" . "MEMO_HYP_IZQ") ("der" . "MEMO_HYP_DER")
@@ -782,9 +893,10 @@
                  "  Alternar sentido=" (cdr (assoc "alt" cfg))
                  "  Prefijo=" (if (= (cdr (assoc "pref" cfg)) "") "(ninguno)" (cdr (assoc "pref" cfg)))
                  "  Texto=" (if (> (cdr (assoc "texto" cfg)) 0.0) (hyp:txt (cdr (assoc "texto" cfg)) 3) "sin nombres")
-                 " (" (itoa n) " líneas)"))
-  (initget "Intervalo Largo Cadenamiento Extremos Alternar Nombres Texto")
-  (setq op (getkword "\nOpción [Intervalo/Largo/Cadenamiento/Extremos/Alternar/Nombres/Texto] <Dibujar>: "))
+                 " (" (itoa n) " líneas)"
+                 "\n  Recortar=" (hyp:txt-recorte (cdr (assoc "recorte" cfg)))))
+  (initget "Intervalo Largo Cadenamiento Extremos Alternar Nombres Texto Recortar")
+  (setq op (getkword "\nOpción [Intervalo/Largo/Cadenamiento/Extremos/Alternar/Nombres/Texto/Recortar] <Dibujar>: "))
   (cond
     ((null op) nil)
     ((= op "Intervalo")
@@ -805,6 +917,7 @@
      (setq v (getstring (strcat "\nPrefijo antes del cadenamiento (. = sin prefijo) <"
                                 (cdr (assoc "pref" cfg)) ">: ")))
      (list (cond ((= v ".") (hyp:pon cfg "pref" "")) ((/= v "") (hyp:pon cfg "pref" v)) (T cfg))))
+    ((= op "Recortar") (list (hyp:pon cfg "recorte" (hyp:pedir-recorte))))
     ((= op "Texto")
      (list (hyp:pon cfg "texto" (hyp:pedir-dist "\nAltura del texto de los nombres (0 = sin nombres)"
                                                 (cdr (assoc "texto" cfg)) 0.0))))))
@@ -827,8 +940,9 @@
                (princ (strcat "\n  Son más de " (itoa hyp:*max-lineas*) " líneas: aumente el intervalo.")))
               ((< (+ (cdr (assoc "izq" cfg)) (cdr (assoc "der" cfg))) 1e-6)
                (princ "\n  Las transversales no tendrían largo: revise Largo."))
+              ((null (setq lineas (hyp:recortar-si (hyp:calcular-t eje cfg) cfg)))
+               (princ "\n  Ninguna transversal toca el polígono de recorte: revise Recortar."))
               (T
-               (setq lineas (hyp:calcular-t eje cfg))
                (if (setq hyp:*nuevas* (hyp:dibujar-lineas lineas "HYP_TRANSVERSALES" "HYP_NOMBRES"
                                                           (cdr (assoc "texto" cfg))))
                  (progn
@@ -848,6 +962,74 @@
                       (hyp:ofrecer-lnw lineas)
                       (princ "\nListo. U deshace las líneas."))))
                  (setq fin T)))))))))
+  (hyp:fin))
+
+;;; ---------------------------------------------------------------------
+;;; RLNW: recortar líneas ya dibujadas
+;;; ---------------------------------------------------------------------
+;; El rótulo de una línea: TEXT de HYP_NOMBRES con su nombre junto al inicio
+(defun hyp:buscar-rotulo (nombre inicio / ss i d e r)
+  (if (setq ss (ssget "_X" '((0 . "TEXT") (8 . "HYP_NOMBRES"))))
+    (progn
+      (setq i 0)
+      (while (and (null r) (< i (sslength ss)))
+        (setq e (ssname ss i) d (entget e) i (1+ i))
+        (if (and (= (cdr (assoc 1 d)) nombre)
+                 (< (distance (list (car (cdr (assoc 11 d))) (cadr (cdr (assoc 11 d)))) inicio)
+                    (* 2.0 (cdr (assoc 40 d)))))
+          (setq r e)))))
+  r)
+
+(defun c:RLNW (/ *error* ss rec i e d r x pts piezas nombre orden capa rot alto k cambios
+                 n-rec n-quit n-part hechas)
+  (defun *error* (m) (hyp:error "RLNW" m))
+  (hyp:inicio)
+  (princ "\nSeleccione las líneas planeadas que va a recortar: ")
+  (cond
+    ((null (setq ss (ssget '((0 . "LINE,LWPOLYLINE,POLYLINE"))))) (princ "\nNada seleccionado."))
+    ((null (setq rec (hyp:pedir-recorte))))
+    (T
+     (setq i 0 n-rec 0 n-quit 0 n-part 0)
+     (princ (strcat "\nRecortando " (itoa (sslength ss)) " líneas a un polígono de " (itoa (length (car rec))) " vértices..."))
+     ;; primero se calcula todo; luego se cambia el dibujo
+     (while (< i (sslength ss))
+       (setq e (ssname ss i) i (1+ i) d (entget e) r (hyp:vertices e))
+       (if (and r (>= (length (car r)) 2) (not (equal (hyp:limpiar (car r)) (car rec) 1e-9)))
+         (progn
+           (setq pts (if (cadr r) (append (car r) (list (car (car r)))) (car r))
+                 piezas (hyp:recortar pts (car rec) (cadr rec)))
+           (if (not (and piezas (null (cdr piezas)) (equal (car piezas) (hyp:limpiar pts) 1e-6)))
+             (setq cambios (cons (list e d pts piezas) cambios))))))
+     (foreach c (reverse cambios)
+       (setq e (car c) d (cadr c) pts (caddr c) piezas (cadddr c)
+             x (hyp:datos e) nombre (cdr (assoc 1000 x)) orden (cdr (assoc 1071 x))
+             capa (cdr (assoc 8 d))
+             rot (if nombre (hyp:buscar-rotulo nombre (hyp:inicio-rotulo pts)))
+             alto (if rot (cdr (assoc 40 (entget rot)))) k 0)
+       (cond ((null piezas) (setq n-quit (1+ n-quit)))
+             ((cdr piezas) (setq n-part (1+ n-part) n-rec (1+ n-rec)))
+             (T (setq n-rec (1+ n-rec))))
+       (foreach q piezas
+         (setq k (1+ k)
+               hechas (hyp:polilinea q capa nil
+                                     (if nombre
+                                       (list (cons 1000 (if (= k 1) nombre (strcat nombre "-" (itoa k))))
+                                             (cons 1071 (if orden orden 1000000000))))))
+         (if (and hechas rot)
+           (hyp:rotulo q (if (= k 1) nombre (strcat nombre "-" (itoa k))) "HYP_NOMBRES" alto)))
+       (if rot (entdel rot))
+       (entdel e))
+     (if (null cambios)
+       (princ "\nNinguna línea cruza el polígono: no cambió nada.")
+       (progn
+         (if (> n-rec 0) (princ (strcat "\n" (itoa n-rec) (if (= n-rec 1) " línea recortada." " líneas recortadas."))))
+         (if (> n-quit 0)
+           (princ (strcat "\n" (itoa n-quit) (if (= n-quit 1) " línea quedó" " líneas quedaron")
+                          " fuera del polígono: se borr" (if (= n-quit 1) "ó." "aron."))))
+         (if (> n-part 0)
+           (princ (strcat "\n" (itoa n-part) (if (= n-part 1) " se partió" " se partieron")
+                          " en varias partes (nombre-2, -3...).")))
+         (princ "\nU deshace el recorte.")))))
   (hyp:fin))
 
 ;;; ---------------------------------------------------------------------
@@ -955,10 +1137,11 @@
         ((wcmatch (strcase (cdr (assoc 8 d))) "*ISLA*") "Fuera")
         (T "Dentro")))
 
-(defun c:EBRD (/ *error* s r pts p f lado)
-  (defun *error* (m) (hyp:error "EBRD" m))
-  (hyp:inicio)
-  (while (and (null pts) (setq s (entsel "\nSeleccione el borde (polilínea cerrada o círculo): ")))
+
+;; Pide un borde (polilínea cerrada o círculo). Devuelve (entidad puntos), o
+;; nil con Enter.
+(defun hyp:elegir-borde (pregunta / s r pts)
+  (while (and (null pts) (setq s (entsel pregunta)))
     (cond
       ((not (member (cdr (assoc 0 (entget (car s)))) '("LWPOLYLINE" "POLYLINE" "CIRCLE")))
        (princ "\n  Debe ser una polilínea o un círculo."))
@@ -967,10 +1150,33 @@
       ((< (hyp:area (car r)) 1e-6) (princ "\n  Esa polilínea no encierra ningún área."))
       (T
        (setq pts (car r))
-       (if (not (cadr r)) (princ "\n  La polilínea no está cerrada: el borde se cierra con su primer punto.")))))
+       (if (not (cadr r)) (princ "\n  La polilínea no está cerrada: se cierra con su primer punto.")))))
+  (if pts (list (car s) pts)))
+
+;; Pide el polígono para recortar y qué parte se queda: (puntos fuera-p), o nil
+(defun hyp:pedir-recorte (/ b lado)
+  (if (setq b (hyp:elegir-borde "\nSeleccione el polígono para recortar las líneas (Enter = no recortar): "))
+    (progn
+      (setq lado (hyp:lado-borde (car b)))
+      (initget "Dentro Fuera")
+      (setq lado (cond ((getkword (strcat "\n¿Qué parte de las líneas se queda? Fuera = borde Outside (islas) [Dentro/Fuera] <"
+                                         lado ">: ")))
+                       (lado)))
+      (list (cadr b) (= lado "Fuera")))))
+
+(defun hyp:txt-recorte (r)
+  (if r
+    (strcat (if (cadr r) "fuera" "dentro") " de un polígono de " (itoa (length (car r))) " vértices")
+    "no"))
+
+(defun c:EBRD (/ *error* b pts p f lado)
+  (defun *error* (m) (hyp:error "EBRD" m))
+  (hyp:inicio)
+  (if (setq b (hyp:elegir-borde "\nSeleccione el borde (polilínea cerrada o círculo): "))
+    (setq pts (cadr b)))
   (if pts
     (progn
-      (setq lado (hyp:lado-borde (car s)))
+      (setq lado (hyp:lado-borde (car b)))
       (initget "Dentro Fuera")
       (setq lado (cond ((getkword (strcat "\n¿Qué puntos conserva HYPACK? Fuera = casilla Outside (islas) [Dentro/Fuera] <"
                                          lado ">: ")))
@@ -988,5 +1194,5 @@
          (princ (strcat "\nNo se pudo escribir " f " (¿abierto en otro programa?)."))))))
   (hyp:fin))
 
-(princ "\nMemoPRO HYPACK v1.0: LNWP (paralelas), LNWT (transversales), ILNW/ELNW (líneas .LNW), IBRD/EBRD (bordes .BRD).")
+(princ "\nMemoPRO HYPACK v1.1: LNWP (paralelas), LNWT (transversales), RLNW (recortar), ILNW/ELNW (líneas .LNW), IBRD/EBRD (bordes .BRD).")
 (princ)

@@ -6,7 +6,7 @@ bien se pasan a `fuente/` y al catálogo (`herramientas/catalogo.py`).
 
 ## En prueba
 
-### `HYP_LineasBordes.lsp`: líneas planeadas y bordes de HYPACK (v1.0)
+### `HYP_LineasBordes.lsp`: líneas planeadas y bordes de HYPACK (v1.1)
 
 | Comando | Qué hace |
 |---|---|
@@ -14,12 +14,13 @@ bien se pasan a `fuente/` y al catálogo (`herramientas/catalogo.py`).
 | `LNWT` | Transversales a un eje cada tantos metros; el nombre es el cadenamiento (`1+020`) |
 | `ILNW` | Importa un `.LNW` de HYPACK (una polilínea por línea, con su nombre) |
 | `ELNW` | Exporta líneas y polilíneas a un `.LNW` |
+| `RLNW` | Recorta líneas ya dibujadas a un polígono (como *Recortar líneas* del Editor de líneas de HYPACK) |
 | `IBRD` | Importa un borde `.BRD` (respeta Inside / Outside) |
 | `EBRD` | Exporta una polilínea cerrada o un círculo a un `.BRD`, Inside u Outside |
 
 `LNWP` y `LNWT` muestran los ajustes en la línea de comandos; se cambia el que
 haga falta (separación, lado, cantidad, extender, alternar sentido, nombres,
-texto) y Enter dibuja. Luego preguntan `[Si/Cambiar/Quitar]` y si se exportan
+texto, recortar) y Enter dibuja. Luego preguntan `[Si/Cambiar/Quitar]` y si se exportan
 al `.LNW`. Los ajustes se recuerdan.
 
 * **Paralelas**: esquinas en punta; en vueltas cerradas por dentro se quitan
@@ -27,6 +28,17 @@ al `.LNW`. Los ajustes se recuerdan.
   5°. Se numeran de izquierda a derecha (izquierda según el sentido del eje).
 * **Transversales**: en un vértice del eje van por la bisectriz. Con
   *Extremos = Si* también hay una en cada extremo del eje.
+* **Recortar** (opción de `LNWP` y `LNWT`, y el comando `RLNW`): se elige el
+  polígono (polilínea cerrada o círculo) y qué parte se queda:
+  * *Dentro* (lo normal) o *Fuera*. Propone *Fuera* si el borde es Outside
+    (de `IBRD`) o está en una capa `*ISLA*`.
+  * Lo que va justo sobre el borde se queda.
+  * Las líneas que quedan fuera no se dibujan (en `RLNW`, se borran).
+  * Si una línea cruza el polígono más de una vez, cada parte de más se llama
+    como la línea con `-2`, `-3`...
+  * `RLNW` mueve el rótulo del nombre al nuevo inicio de cada parte.
+  * Recorre los lados del polígono una vez por tramo de línea: con un borde
+    de 8000 vértices tarda unos segundos.
 * **Nombres**: se guardan en la polilínea (datos `MEMO_HYP`). `ELNW` los usa
   y escribe las líneas en el orden en que se crearon; las que no tienen nombre
   se llaman `L001`, `L002`...
