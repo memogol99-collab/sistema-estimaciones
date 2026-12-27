@@ -267,6 +267,8 @@ class Lisp:
             Sym(">="): lambda *a: b(all(a[i] >= a[i + 1] for i in range(len(a) - 1))),
             Sym("MIN"): lambda *a: min(a), Sym("MAX"): lambda *a: max(a),
             Sym("ABS"): abs, Sym("SQRT"): lambda a: math.sqrt(a),
+            Sym("SIN"): math.sin, Sym("COS"): math.cos,
+            Sym("ATAN"): lambda a, c=None: math.atan(a) if c is None else math.atan2(a, c),
             Sym("EXPT"): lambda a, c: a ** c, Sym("REM"): lambda a, c: math.fmod(a, c) if not num(a, c) else a % c,
             Sym("FIX"): lambda a: int(a) if a >= 0 else -int(-a), Sym("FLOAT"): float,
             Sym("NOT"): lambda a: b(a is None), Sym("NULL"): lambda a: b(a is None),
