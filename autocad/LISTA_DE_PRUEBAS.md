@@ -19,6 +19,7 @@
 | T3 | `IXYZ` con un archivo de sondajes | *Colores* ya dice *Tabla de colores (TCOLOR)*; los puntos salen con los mismos colores que en HYPACK | |
 | T4 | `COLZ` → Sondajes | Abre con *Tabla HYPACK (.HCF)* y *Profundidad*; mismos colores que T3 | |
 | T5 | `CPEC` con puntos; `MALLA-PUNTOS` con color; `ECN` | Todos con los colores de la tabla; `ECN-LIMPIA` regresa los de antes | |
+| T7 | `TCOLOR` → *Rango* → 0, 25, 1 → guardar como *Default 0.00 a 25.00.hcf* | Dice *27 bandas de 0.00 a 25.00*; mismos colores de Default repartidos de 0 a 25; la tabla nueva se abre igual en HYPACK y la original no cambia | |
 | T6 | `TCOLOR` → *Usar* (queda No) → `CPEC` | Vuelve a preguntar la escala Topográfica/Batimétrica, como antes | |
 
 ## 1a. Lo nuevo en 3.2.18: Reducir sondajes (RSON) en Batimetría
@@ -482,7 +483,7 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | `RORTO` | Recorta una ortofoto del dibujo con un polígono y guarda un archivo nuevo sólo con lo recortado, sin perder calidad (TIF, JP2, PNG o JPG); la original no se modifica. Usa GDAL (QGIS u OSGeo4W). | |
 | `UPPA` | UPP con referencia a objetos automática (nodo, punto medio, intersección). | |
 | `EXPORTAR-PUNTOS` | Exporta puntos a CSV. | |
-| `TCOLOR` | Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. También lista las bandas y dibuja la leyenda. | |
+| `TCOLOR` | Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda. | |
 | `CPEC` | Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa). | |
 | `ECN-P` | ECN: propagación de elevación por clic. | |
 | `ECN-M` | ECN: método manual. | |

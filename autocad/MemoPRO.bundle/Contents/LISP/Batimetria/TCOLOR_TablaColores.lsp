@@ -3,6 +3,7 @@
 
 ;;; =====================================================================
 ;;; TCOLOR - Tabla de colores de MemoPRO (formato .HCF de HYPACK)
+;;; Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo.
 ;;; La tabla que se elige aquí la usan todos los comandos que colorean por
 ;;; elevación o profundidad: COLZ, XYZ-Tools (IXYZ), MALLA-PUNTOS, CPEC y ECN.
 ;;; Funciones de la tabla: MEMO_Lib (memo:tc-...).
@@ -61,13 +62,45 @@
         (setq ant (car x) i (1+ i)))
       (princ (strcat "\nLeyenda de " (itoa n) " bandas en la capa LEYENDA_TABLA.")))))
 
+;; Rango: mínimo, máximo e intervalo nuevos con el mismo estilo de colores.
+;; Se guarda como otro .HCF (también se abre en HYPACK) y queda en uso.
+(defun tcolor:rango (/ b n v0 vm paso r vals bandas ruta f d nombre)
+  (setq b (memo:tc-bandas) n (length b)
+        v0 (caar b) vm (car (nth (- n 2) b)) paso (- (car (cadr b)) v0)
+        d (memo:tc-decimales (abs paso)))
+  (princ (strcat "\nRango de ahora: de " (rtos v0 2 d) " a " (rtos vm 2 d) " cada " (rtos paso 2 d)
+                 " (" (itoa n) " bandas). Los colores se reparten en el rango nuevo."))
+  (setq v0 (cond ((getreal (strcat "\nMínimo <" (rtos v0 2 d) ">: "))) (v0))
+        vm (cond ((getreal (strcat "\nMáximo <" (rtos vm 2 d) ">: "))) (vm))
+        paso (cond ((getreal (strcat "\nIntervalo <" (rtos paso 2 d) ">: "))) (paso)))
+  (if (= (type (setq r (memo:tc-valores v0 vm paso))) 'STR)
+    (princ (strcat "\nNo se cambió el rango: " r "."))
+    (progn
+      (setq d (memo:tc-decimales paso))
+      (if (not (equal (cadr r) vm 1e-9))
+        (princ (strcat "\nEl máximo queda en " (rtos (cadr r) 2 d) " (múltiplo del intervalo).")))
+      (setq vm (cadr r) bandas (memo:tc-estirar b (car r))
+            nombre (strcat (vl-filename-directory (memo:tc-ruta)) "\\" (memo:tc-nombre) " " (rtos v0 2 d) " a " (rtos vm 2 d) ".hcf"))
+      (princ (strcat "\n" (itoa (length bandas)) " bandas de " (rtos v0 2 d) " a " (rtos vm 2 d) " cada " (rtos paso 2 d) "."))
+      (setq ruta (getfiled "Guardar la tabla con el rango nuevo" nombre "hcf" 1))
+      (cond
+        ((null ruta) (princ "\nNo se guardó; la tabla sigue igual."))
+        ((setq f (open ruta "w"))
+          (foreach s (memo:tc-texto bandas v0 vm paso (memo:tc-cola (memo:tc-ruta))) (write-line s f))
+          (close f)
+          (setenv "MEMO_CCN_HCF" ruta)
+          (setenv "MEMO_TABLA_USAR" "Si")
+          (memo:tc-olvidar)
+          (tcolor:estado))
+        (T (princ (strcat "\nNo se pudo escribir " ruta ".")))))))
+
 (defun c:TCOLOR (/ op)
   (memo:tc-olvidar)
   (tcolor:estado)
   (while
     (progn
-      (initget "Tabla Z Usar Lista Leyenda")
-      (setq op (getkword (strcat "\n[Tabla/Z " (if (memo:tc-profundidad-p) "Profundidad" "Cota")
+      (initget "Tabla Rango Z Usar Lista Leyenda")
+      (setq op (getkword (strcat "\n[Tabla/Rango/Z " (if (memo:tc-profundidad-p) "Profundidad" "Cota")
                                  "/Usar " (if (= (getenv "MEMO_TABLA_USAR") "Si") "Si" "No")
                                  "/Lista/Leyenda] <salir>: "))))
     (cond
@@ -85,6 +118,7 @@
           (T (tcolor:elegir)))
         (tcolor:estado))
       ((null (memo:tc-bandas)) (princ "\nPrimero elija la tabla (opción Tabla)."))
+      ((= op "Rango") (tcolor:rango))
       ((= op "Lista") (tcolor:lista))
       ((= op "Leyenda") (tcolor:leyenda))))
   (princ))

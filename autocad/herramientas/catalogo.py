@@ -389,7 +389,7 @@ COMANDOS = {
     "EXP":          ("Exportar (EXP)",   "Alias de EXPORTAR-PUNTOS.", "export", "puntos"),
     "X-Y":          ("Coord. polígono",  "Exporta las coordenadas X Y de una polilínea a TXT.", "export", "puntos"),
     "CPEC":         ("Color por Z",      "Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa).", "color", "puntos"),
-    "TCOLOR":       ("Tabla de colores", "Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. También lista las bandas y dibuja la leyenda.", "tabla_color", "curvas"),
+    "TCOLOR":       ("Tabla de colores", "Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda.", "tabla_color", "curvas"),
     # Curvas
     "COLZ":         ("Color por Z",      "Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).", "curvas", "curvas"),
     "CCN":          ("Color curvas",     "Nombre anterior de COLZ.", "curvas", "curvas"),

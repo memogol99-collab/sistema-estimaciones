@@ -2386,6 +2386,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | T3 | `IXYZ` con un archivo de sondajes | *Colores* ya dice *Tabla de colores (TCOLOR)*; los puntos salen con los mismos colores que en HYPACK | |
 | T4 | `COLZ` → Sondajes | Abre con *Tabla HYPACK (.HCF)* y *Profundidad*; mismos colores que T3 | |
 | T5 | `CPEC` con puntos; `MALLA-PUNTOS` con color; `ECN` | Todos con los colores de la tabla; `ECN-LIMPIA` regresa los de antes | |
+| T7 | `TCOLOR` → *Rango* → 0, 25, 1 → guardar como *Default 0.00 a 25.00.hcf* | Dice *27 bandas de 0.00 a 25.00*; mismos colores de Default repartidos de 0 a 25; la tabla nueva se abre igual en HYPACK y la original no cambia | |
 | T6 | `TCOLOR` → *Usar* (queda No) → `CPEC` | Vuelve a preguntar la escala Topográfica/Batimétrica, como antes | |
 
 ## 1a. Lo nuevo en 3.2.18: Reducir sondajes (RSON) en Batimetría

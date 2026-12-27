@@ -8,6 +8,13 @@ COLZ con *Guardar .HCF*).
 `TCOLOR` (en la parte que se despliega de *Batimetría* y de *Topografía*):
 
 * **Tabla**: elige el `.HCF`. Queda en uso.
+* **Rango**: el **mismo estilo de colores** con otro *Mínimo*, *Máximo* e
+  *Intervalo* (Enter deja el de ahora). Los colores de la tabla se reparten en
+  las bandas nuevas, de la primera a la última, como en el editor de HYPACK;
+  el máximo se ajusta a un múltiplo del intervalo (hasta 256 bandas). Se
+  guarda como otro `.HCF` (propone *«tabla» «mínimo» a «máximo».hcf* junto a
+  la original, que no se toca), con las zonas y colores personales de la
+  original, y queda en uso. También se abre en HYPACK.
 * **Z**: *Profundidad* (Z negativa = hondo; la tabla dice metros de
   profundidad, como en HYPACK) o *Cota* (Z tal cual).
 * **Usar**: *Si* / *No*. Con *Si*, los comandos colorean con la tabla.

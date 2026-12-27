@@ -33,7 +33,7 @@ Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva
 
 ## Novedades 3.2.19
 
-* **Tabla de colores para todos: `TCOLOR`**, *Tabla de colores* en la parte que se despliega de *Batimetría* y de *Topografía*. Eliges una tabla `.HCF` de HYPACK y si la Z es profundidad o cota, y con ella colorean **COLZ, XYZ-Tools (IXYZ), MALLA-PUNTOS, CPEC y ECN**. También lista las bandas y dibuja la leyenda. Detalles en [docs/TCOLOR_TablaColores.md](docs/TCOLOR_TablaColores.md).
+* **Tabla de colores para todos: `TCOLOR`**, *Tabla de colores* en la parte que se despliega de *Batimetría* y de *Topografía*. Eliges una tabla `.HCF` de HYPACK, le cambias el **rango** con el mismo estilo de colores si quieres (mínimo, máximo e intervalo; se guarda como otro `.HCF`), y si la Z es profundidad o cota, y con ella colorean **COLZ, XYZ-Tools (IXYZ), MALLA-PUNTOS, CPEC y ECN**. También lista las bandas y dibuja la leyenda. Detalles en [docs/TCOLOR_TablaColores.md](docs/TCOLOR_TablaColores.md).
 
 ## Novedades 3.2.18
 

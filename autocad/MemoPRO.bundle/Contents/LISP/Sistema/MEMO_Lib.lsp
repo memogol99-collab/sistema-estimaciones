@@ -940,6 +940,72 @@
       (setq memo:*tc-vistos* (cons (cons quien (memo:tc-estado)) (vl-remove a memo:*tc-vistos*)))
       (memo:tc-usar-p))))
 
+;; --- Cambiar el rango con el mismo estilo de colores (TCOLOR, Rango) ---
+
+;; Renglones del .HCF que van después de las bandas (las 5 zonas y los
+;; colores personales de HYPACK), tal cual, o nil
+(defun memo:tc-cola (ruta / f s r n i)
+  (if (and ruta (setq f (open ruta "r")))
+    (progn
+      (while (setq s (read-line f)) (setq r (cons s r)))
+      (close f)
+      (setq r (reverse r) n (distof (vl-string-trim " \t" (if (car r) (car r) "")) 2))
+      (if (and n (> (length r) (+ 4 (fix n))))
+        (progn (setq i (+ 4 (fix n))) (repeat i (setq r (cdr r))) r)))))
+
+;; Decimales para escribir el intervalo sin perderlo (2 a 4)
+(defun memo:tc-decimales (paso / d)
+  (setq d 2)
+  (while (and (< d 4) (> (abs (- (* paso (expt 10.0 d)) (fix (+ 0.5 (* paso (expt 10.0 d)))))) 1e-6))
+    (setq d (1+ d)))
+  d)
+
+;; Valores de las bandas de vmin a vmax cada paso, como HYPACK: vmin,
+;; vmin+paso... vmax y vmax+0.01. El máximo se ajusta a un múltiplo del
+;; intervalo. Devuelve (valores vmax) o un texto con el problema.
+(defun memo:tc-valores (vmin vmax paso / k vals i v)
+  (cond
+    ((not (> paso 0)) "el intervalo debe ser mayor que cero")
+    ((not (> vmax vmin)) "el máximo debe ser mayor que el mínimo")
+    ((> (setq k (fix (+ 0.5 (/ (- vmax vmin) paso)))) 254) "serían más de 256 bandas; use un intervalo mayor")
+    (T
+      (if (< k 1) (setq k 1))
+      (setq vmax (+ vmin (* k paso)) vals (list vmin) i 1)
+      (repeat k
+        ;; -1 + 5*0.2 da -0.0000000000000002: que sea 0
+        (setq v (+ vmin (* i paso)) vals (cons (if (< (abs v) (* paso 1e-6)) 0.0 v) vals) i (1+ i)))
+      (list (reverse (cons (+ vmax 0.01) vals)) vmax))))
+
+;; Las bandas de la tabla con valores nuevos: los colores de la tabla se
+;; reparten en las bandas nuevas (el mismo estilo, de la primera a la última)
+(defun memo:tc-estirar (bandas valores / n m j u k f a b)
+  (setq n (length bandas) m (length valores) j 0)
+  (mapcar
+    '(lambda (v)
+       (setq u (if (> m 1) (/ (* j (1- n)) (float (1- m))) 0.0)
+             k (min (fix u) (- n 2)) f (- u k)
+             a (cadr (nth k bandas)) b (cadr (nth (1+ k) bandas)) j (1+ j))
+       (list v (mapcar '(lambda (x y) (fix (+ 0.5 x (* f (- y x))))) a b)))
+    valores))
+
+;; Renglones de un .HCF (cola = zonas y colores personales; nil = las hace)
+(defun memo:tc-texto (bandas vmin vmax paso cola / d n k zonas)
+  (setq d (memo:tc-decimales paso) n (length bandas))
+  (if (null cola)
+    (progn
+      (setq k 0)
+      (repeat 5
+        (setq zonas (cons (itoa (memo:tc-ref (cadr (nth (fix (+ 0.5 (* k (/ (1- n) 4.0)))) bandas)))) zonas) k (1+ k)))
+      (setq cola (append '("0" "0") (reverse zonas)))
+      (repeat 16 (setq cola (append cola '("16777215"))))))
+  (append
+    (list (itoa n) (rtos vmin 2 d) (rtos vmax 2 d) (rtos paso 2 d))
+    (mapcar '(lambda (x) (strcat (rtos (car x) 2 d) " " (itoa (memo:tc-ref (cadr x))))) bandas)
+    cola))
+
+;; COLORREF de Windows (lo que guarda el .HCF): rojo + verde*256 + azul*65536
+(defun memo:tc-ref (rgb) (+ (car rgb) (* 256 (cadr rgb)) (* 65536 (caddr rgb))))
+
 ;; Texto corto: "Default (37 bandas, profundidad)"
 (defun memo:tc-resumen (/ b)
   (if (setq b (memo:tc-bandas))

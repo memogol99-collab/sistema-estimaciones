@@ -186,6 +186,81 @@ def tcolor(carpeta):
     chk(cad.env.get("MEMO_TABLA_USAR") == "No", "Usar otra vez: los comandos dejan de usarla")
 
 
+def estirar_py(bandas, valores):
+    n, m = len(bandas), len(valores)
+    out = []
+    for j, v in enumerate(valores):
+        u = j * (n - 1) / (m - 1)
+        k = min(int(u), n - 2)
+        fr = u - k
+        a, b = bandas[k][1], bandas[k + 1][1]
+        out.append((v, tuple(int(0.5 + x + fr * (y - x)) for x, y in zip(a, b))))
+    return out
+
+
+def leer_hcf(ruta):
+    r = open(ruta, newline="").read().split("\n")
+    r = [x.rstrip("\r") for x in r if x != ""]
+    n = int(r[0])
+    bandas = []
+    for x in r[4:4 + n]:
+        v, c = x.split()
+        c = int(c)
+        bandas.append((float(v), (c % 256, c // 256 % 256, c // 65536)))
+    return r[:4], bandas, r[4 + n:]
+
+
+def rango(carpeta):
+    print("\n2a. TCOLOR, Rango: el mismo estilo de colores con otro rango")
+    ruta, bandas = escribir_tabla(carpeta, "Default", -1.0, 6.0, 0.2)
+    cola = leer_hcf(ruta)[2]
+    nueva = os.path.join(carpeta, "Puerto 0 a 25.hcf")
+    cad = sim(carpeta, "TCOLOR")
+    cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
+    cad.responder("Rango", 0.0, 25.0, 1.0, nueva, None)
+    cad.comando("TCOLOR")
+    cab, nb, cola2 = leer_hcf(nueva)
+    vals = [0.0] + [float(k) for k in range(1, 26)] + [25.01]
+    ref = estirar_py(bandas, vals)
+    chk(cab == ["27", "0.00", "25.00", "1.00"] and [round(v, 2) for v, _ in nb] == vals,
+        "de 0 a 25 cada 1: 27 bandas (con las de abajo y arriba), valores como HYPACK")
+    chk([c for _, c in nb] == [c for _, c in ref] and nb[0][1] == bandas[0][1] and nb[-1][1] == bandas[-1][1],
+        "los colores de la tabla se reparten: el primero y el último iguales, los de en medio pasan igual que en la original")
+    chk(cola2 == cola, "las 5 zonas y los colores personales de HYPACK se conservan")
+    chk(cad.env.get("MEMO_CCN_HCF") == nueva and len(py(f(cad, "memo:tc-bandas"))) == 27,
+        "la tabla nueva queda en uso para todos los comandos")
+    chk(cad.archivos[-1][1].endswith("Default 0.00 a 25.00.hcf") and cad.archivos[-1][3] == 1,
+        "propone guardarla junto a la original como 'Default 0.00 a 25.00.hcf'")
+    # mismo rango: misma tabla
+    cad = sim(carpeta, "TCOLOR")
+    cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
+    igual = os.path.join(carpeta, "igual.hcf")
+    cad.responder("Rango", None, None, None, igual, None)
+    cad.comando("TCOLOR")
+    if open(igual).read() != open(ruta).read():
+        import difflib
+        print("".join(list(difflib.unified_diff(open(ruta).readlines(), open(igual).readlines()))[:12]))
+    chk(open(igual).read() == open(ruta).read(), "Enter a todo (mismo rango): sale la misma tabla, idéntica")
+    # máximo que no es múltiplo; intervalo con más decimales
+    cad = sim(carpeta, "TCOLOR")
+    cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
+    otra = os.path.join(carpeta, "otra.hcf")
+    cad.responder("Rango", 2.0, 10.1, 0.25, otra, None)
+    cad.comando("TCOLOR")
+    cab, nb, _ = leer_hcf(otra)
+    salida = "".join(x for x in cad.salida if isinstance(x, str))
+    chk(cab == ["34", "2.00", "10.00", "0.25"] and "El máximo queda en 10.00" in salida,
+        "máximo 10.1 cada 0.25: queda en 10.00 y avisa; 34 bandas")
+    # errores y cancelar
+    cad = sim(carpeta, "TCOLOR")
+    cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
+    cad.responder("Rango", 0.0, 100.0, 0.1, "Rango", 5.0, 1.0, 0.5, "Rango", 0.0, 10.0, 1.0, None, None)
+    cad.comando("TCOLOR")
+    salida = "".join(x for x in cad.salida if isinstance(x, str))
+    chk("más de 256 bandas" in salida and "máximo debe ser mayor" in salida and cad.env.get("MEMO_CCN_HCF") == ruta,
+        "más de 256 bandas o máximo menor: no cambia nada y dice por qué; cancelar al guardar tampoco")
+
+
 # ----------------------------------------------------------------------- 3
 def preparar(carpeta, *archivos, z="Profundidad"):
     ruta, bandas = escribir_tabla(carpeta, "Default", -1.0, 6.0, 0.2)
@@ -264,6 +339,7 @@ def main():
     try:
         lib(carpeta)
         tcolor(carpeta)
+        rango(carpeta)
         comandos(carpeta)
     finally:
         shutil.rmtree(carpeta, ignore_errors=True)
