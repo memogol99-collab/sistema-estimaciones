@@ -1,4 +1,4 @@
-//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.13 para ZWCAD (menú clásico)
+//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.14 para ZWCAD (menú clásico)
 //  Archivo generado por construir_bundle.py: no editar a mano.
 //  Se carga con MEMO_MENU (o con MemoPRO_Instalar.lsp).
 ***MENUGROUP=MemoPRO_ZW
@@ -85,10 +85,8 @@ ID_ZP_SL [Suprimir layouts (SL)]^C^CSL;
 ID_ZP_CFTL [<-Config. layouts (CFTL)]^C^CCFTL;
 ID_ZW_M75 [->Nube de Puntos]
 ID_ZP_PIT [Punto en texto (PIT)]^C^CPIT;
-ID_ZP_PERFIL [Perfil transv. (PERFIL)]^C^CPERFIL;
-ID_ZW_M78 [->Más comandos]
-ID_ZP_BNP [<-<-Bordes de nube (BNP)]^C^CBNP;
-ID_ZW_M80 [->Topografía]
+ID_ZP_PERFIL [<-Perfil transv. (PERFIL)]^C^CPERFIL;
+ID_ZW_M78 [->Topografía]
 ID_ZP_BPOL [Borra por pol. (BPOL)]^C^CBPOL;
 ID_ZP_ICE [Importar puntos (ICE)]^C^CICE;
 ID_ZP_UPP [Unir puntos (UPP)]^C^CUPP;
@@ -97,7 +95,7 @@ ID_ZP_CCN [Color curvas (CCN)]^C^CCCN;
 ID_ZP_ECN [Elevar curvas (ECN)]^C^CECN;
 ID_ZP_MALLA_PUNTOS [Malla de puntos (MALLA-PUNTOS)]^C^CMALLA-PUNTOS;
 ID_ZP_CLIPIT [CLIPIT (CLIPIT)]^C^CCLIPIT;
-ID_ZW_M89 [->Más comandos]
+ID_ZW_M87 [->Más comandos]
 ID_ZP_IORTO [Importar ortofoto (IORTO)]^C^CIORTO;
 ID_ZP_RORTO [Recortar ortofoto (RORTO)]^C^CRORTO;
 ID_ZP_UPPA [Unir puntos (osnap) (UPPA)]^C^CUPPA;
@@ -112,10 +110,11 @@ ID_ZP_ECN_DUPLICADOS [Duplicados (ECN-DUPLICADOS)]^C^CECN-DUPLICADOS;
 ID_ZP_ECN_CONFIG [Config. ECN (ECN-CONFIG)]^C^CECN-CONFIG;
 ID_ZP_ECN_DESHACER [Deshacer ECN (ECN-DESHACER)]^C^CECN-DESHACER;
 ID_ZP_ECN_LISTA [<-<-Listar (ECN-LISTA)]^C^CECN-LISTA;
-ID_ZW_M104 [->Batimetría]
+ID_ZW_M102 [->Batimetría]
 ID_ZP_X_Y [Coord. polígono (X-Y)]^C^CX-Y;
 ID_ZP_CCN_2 [Color curvas (CCN)]^C^CCCN;
-ID_ZW_M107 [->Más comandos]
+ID_ZW_M105 [->Más comandos]
+ID_ZP_BNP [Bordes de nube (BNP)]^C^CBNP;
 ID_ZP_XYZ [XYZ-Tools (XYZ)]^C^CXYZ;
 ID_ZP_IXYZ [Importar XYZ (IXYZ)]^C^CIXYZ;
 ID_ZP_PZ [Procesar XYZ (PZ)]^C^CPZ;
@@ -128,10 +127,10 @@ ID_ZP_ZM [Z mín/máx (ZM)]^C^CZM;
 ID_ZP_XYZLOTES [Lotes (XYZLOTES)]^C^CXYZLOTES;
 ID_ZP_XYZBORRAR [Borrar lote (XYZBORRAR)]^C^CXYZBORRAR;
 ID_ZP_XYZAYUDA [<-<-Ayuda XYZ (XYZAYUDA)]^C^CXYZAYUDA;
-ID_ZW_M120 [->Bloques]
+ID_ZW_M119 [->Bloques]
 ID_ZP_IBM [Bloques múltiples (IBM)]^C^CIBM;
 ID_ZP_IBC [Bloques en capa (IBC)]^C^CIBC;
-ID_ZW_M123 [->Más comandos]
+ID_ZW_M122 [->Más comandos]
 ID_ZP_IBCZ [Bloques escala (IBCZ)]^C^CIBCZ;
 ID_ZP_ARBOLES [Árboles (ARBOLES)]^C^CARBOLES;
 ID_ZP_RAP [RAP (RAP)]^C^CRAP;
@@ -142,12 +141,12 @@ ID_ZP_CFE [Poste CFE (CFE)]^C^CCFE;
 ID_ZP_VERBLOQUES [Ver bloques (VERBLOQUES)]^C^CVERBLOQUES;
 ID_ZP_VERCAPAS [Ver capas (VERCAPAS)]^C^CVERCAPAS;
 ID_ZP_CONFIGESCALAS [<-<-Ver escalas (CONFIGESCALAS)]^C^CCONFIGESCALAS;
-ID_ZW_M134 [->MEMO]
+ID_ZW_M133 [->MEMO]
 ID_ZP_MEMOPRO_2 [Todos los comandos (MEMOPRO)]^C^CMEMOPRO;
 ID_ZP_MEMO_AYUDA [Ayuda (MEMO_AYUDA)]^C^CMEMO_AYUDA;
 ID_ZP_MEMO_CONFIG [Configurar (MEMO_CONFIG)]^C^CMEMO_CONFIG;
 ID_ZP_MEMO_INFO [Info (MEMO_INFO)]^C^CMEMO_INFO;
-ID_ZW_M139 [->Más comandos]
+ID_ZW_M138 [->Más comandos]
 ID_ZP_MEMO_VERIFICAR [Verificar (MEMO_VERIFICAR)]^C^CMEMO_VERIFICAR;
 ID_ZP_MEMO_COMPILAR [Compilar (MEMO_COMPILAR)]^C^CMEMO_COMPILAR;
 ID_ZP_MEMO_QUITAR_ANTERIOR [Quitar menú viejo (MEMO_QUITAR_ANTERIOR)]^C^CMEMO_QUITAR_ANTERIOR;
@@ -306,7 +305,6 @@ ID_ZP_SL [Elimina layouts seleccionados de una lista.]
 ID_ZP_CFTL [Configura página de varios layouts a la vez (copiar de uno existente).]
 ID_ZP_PIT [Convierte '-18 36' en '-18.36' y crea puntos en el punto de inserción.]
 ID_ZP_PERFIL [Genera secciones transversales batimétricas con retícula y área.]
-ID_ZP_BNP [Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.]
 ID_ZP_BPOL [Borra/recorta objetos por un objeto cerrado.]
 ID_ZP_ICE [Importa puntos desde TXT/CSV/XYZ con capas y etiquetas.]
 ID_ZP_UPP [Une puntos con una polilínea.]
@@ -331,6 +329,7 @@ ID_ZP_ECN_DESHACER [ECN: deshace el último coloreo.]
 ID_ZP_ECN_LISTA [ECN: lista curvas por capa/elevación.]
 ID_ZP_X_Y [Exporta las coordenadas X Y de una polilínea a TXT.]
 ID_ZP_CCN_2 [Colorea curvas de nivel existentes por intervalos (no modifica geometría).]
+ID_ZP_BNP [Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.]
 ID_ZP_XYZ [Menú principal de XYZ-Tools (importar, procesar, unir, exportar).]
 ID_ZP_IXYZ [Importa archivos XYZ con simbología por profundidad.]
 ID_ZP_PZ [Procesa puntos XYZ de un archivo o del dibujo: invertir, offset, rangos de Z, eliminar rango, Z mín/máx.]

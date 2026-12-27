@@ -31,6 +31,10 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.14
+
+* *Bordes de nube* (`BNP`) pasa al grupo *Batimetría* (en la parte que se despliega y en *Más comandos*); antes estaba en *Nube de Puntos*.
+
 ## Novedades 3.2.13
 
 * **Ortofotos: `IORTO` y `RORTO`**, en la parte que se despliega del grupo *Topografía* (en el menú desplegable, *Más comandos*). Es el `ORTO_Ortofotos.lsp` v1.4 que se probó aparte: si lo cargabas con `APPLOAD` o en el *Conjunto de inicio*, ya no hace falta.
@@ -42,7 +46,7 @@ Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva
 
 ## Novedades 3.2.12
 
-* **Bordes de una nube de puntos: `BNP`** (o `BORDESNUBE`), *Bordes de nube* en la parte que se despliega del grupo *Nube de Puntos* (en el menú desplegable, *Más comandos*). Dibuja el borde exterior y las islas (huecos sin puntos) de una nube de POINT, como los de una superficie de Civil 3D, en AutoCAD o ZWCAD sin Civil 3D.
+* **Bordes de una nube de puntos: `BNP`** (o `BORDESNUBE`), *Bordes de nube* en la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *Más comandos*; desde 3.2.14, antes estaba en *Nube de Puntos*). Dibuja el borde exterior y las islas (huecos sin puntos) de una nube de POINT, como los de una superficie de Civil 3D, en AutoCAD o ZWCAD sin Civil 3D.
   * Arma la red de triángulos de `MLL`, quita los que tienen algún lado más largo que la *Longitud máxima de lado* (en Civil 3D, *Maximum triangle length*) y dibuja el contorno de lo que queda: una polilínea cerrada por cada zona separada y una por cada isla, que pasan exactamente por los puntos de la orilla.
   * Sugiere la longitud: 3 veces el lado típico de la red (con líneas de batimetría cada 10 m, 30 m). Con 0 no quita ninguno y sale el contorno convexo.
   * En el cuadro también se elige si se dibujan las islas y desde qué área, polilíneas 2D (en elevación 0) o 3D (con la Z de cada punto) y las capas: *BORDE_EXTERIOR* (rojo) y *BORDE_ISLAS* (azul). Se recuerdan de una vez a otra, menos la longitud, que depende de los puntos.

@@ -32,7 +32,7 @@ import iconos
 import compat  # noqa: E402
 import copiar_tin  # noqa: E402
 
-VERSION = "3.2.13"
+VERSION = "3.2.14"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -2215,7 +2215,9 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.13: ortofotos (probar primero)
+## 1. Lo nuevo en 3.2.13 y 3.2.14: ortofotos, y Bordes de nube en Batimetría (probar primero)
+
+En 3.2.14 *Bordes de nube* (`BNP`) pasa al grupo *Batimetría*: ver la prueba B1 de la sección 1a.
 
 `IORTO` inserta una ortofoto en su lugar y a su escala y `RORTO` la recorta con un polígono y guarda un archivo nuevo sólo con lo recortado. Están en la parte que se despliega del grupo *Topografía* (en el menú desplegable, *Topografía* → *Más comandos*). Es el mismo `ORTO_Ortofotos.lsp` v1.4 que se probó aparte, ahora dentro de MemoPRO. Para recortar se necesita GDAL (viene con QGIS u OSGeo4W).
 
@@ -2229,18 +2231,18 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 
 ## 1a. Versión 3.2.12: bordes de una nube de puntos
 
-`BNP` (o *Bordes de nube*, en la parte que se despliega del grupo *Nube de Puntos*) dibuja el borde exterior y las islas de una nube de puntos, como los de una superficie de Civil 3D: quita los triángulos con algún lado más largo que la *Longitud maxima de lado* y dibuja el contorno de lo que queda. Es el mismo `BNP_BordesNube.lsp` que se probó aparte, ahora dentro de MemoPRO.
+`BNP` (o *Bordes de nube*, en la parte que se despliega del grupo *Batimetría*; en 3.2.12 y 3.2.13 estaba en *Nube de Puntos*) dibuja el borde exterior y las islas de una nube de puntos, como los de una superficie de Civil 3D: quita los triángulos con algún lado más largo que la *Longitud maxima de lado* y dibuja el contorno de lo que queda. Es el mismo `BNP_BordesNube.lsp` que se probó aparte, ahora dentro de MemoPRO.
 
 Para probar: una nube de POINT (por ejemplo, importada con `IXYZ`) con un hueco sin puntos adentro.
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
-| B1 | Ficha *MemoPRO*, grupo *Nube de Puntos*: flecha de abajo del panel | Se despliega *Bordes de nube* (los botones a la vista siguen siendo *PIT* y *PERFIL*, como en el original). En el menú desplegable: *MemoPRO* → *Nube de Puntos* → *Más comandos* → *Bordes de nube* | |
+| B1 | Ficha *MemoPRO*, grupo *Batimetría*: flecha de abajo del panel (3.2.14) | Se despliega *Bordes de nube*, primero, antes de los de XYZ-Tools (los botones a la vista siguen siendo *X-Y* y *CCN*, como en el original). En el menú desplegable: *MemoPRO* → *Batimetría* → *Más comandos* → *Bordes de nube*. *Nube de Puntos* vuelve a tener sólo *PIT* y *PERFIL* | |
 | B2 | Si cargabas `BNP_BordesNube.lsp` con `APPLOAD` o en el *Conjunto de inicio*, quítalo de ahí. Abre AutoCAD, `BNP` (o *Bordes de nube*) → Enter (todos los puntos) | Dice cuántos puntos y triángulos hay y abre el cuadro *Bordes de nube de puntos (BNP)* con la longitud sugerida | |
 | B3 | *Aceptar* | El borde exterior en rojo (capa *BORDE_EXTERIOR*) y el del hueco en azul (*BORDE_ISLAS*); dice perímetro, área, islas y área con puntos | |
 | B4 | *Cambiar* → otra longitud → *Aceptar* → *Si*; luego `U` | Borra los bordes de antes y dibuja los nuevos; un solo `U` los quita | |
 | B5 | `MEMO_VERIFICAR` en un dibujo nuevo | Sigue diciendo *Todo correcto* (ya revisa `BNP` y `BORDESNUBE`) | |
-| B6 | ZWCAD: menú *MemoPRO* → *Nube de Puntos* → *Más comandos* → *Bordes de nube* (o escribir `BNP`) | Funciona igual que en AutoCAD | |
+| B6 | ZWCAD: menú *MemoPRO* → *Batimetría* → *Más comandos* → *Bordes de nube* (o escribir `BNP`) | Funciona igual que en AutoCAD | |
 
 ## 1b. Versión 3.2.11: Procesar Z con puntos del dibujo
 
