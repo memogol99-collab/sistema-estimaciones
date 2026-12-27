@@ -1,5 +1,6 @@
-;;; MemoPRO 3.2.18 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.19 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/ColorearPorElevacion.lsp
+;;; Parches aplicados: tabla-color
 
 ;;================================================
 ;; ColorearPorElevacion_CCN_Puntos_v5.lsp
@@ -43,7 +44,9 @@
 )
 
 (defun c:CPEC (/ modo ss i e z zs zmin zmax)
-  (setq modo (getint "\nEscala [1=Topografica / 2=Batimetrica]: "))
+  (if (and memo:tc-usar-p (memo:tc-usar-p))
+    (progn (setq modo 0) (princ (strcat "\nColores: tabla " (memo:tc-resumen))))
+    (setq modo (getint "\nEscala [1=Topografica / 2=Batimetrica]: ")))
 
   (if (setq ss (ssget '((0 . "POINT"))))
     (progn
@@ -68,7 +71,7 @@
             (setq e (ssname ss i)
                   z (CPEC-Z e))
             (if (numberp z)
-              (CPEC-SETCOLOR e (CPEC-COLOR z zmin zmax modo))
+              (if (= modo 0) (memo:tc-colorear e (memo:tc-rgb z)) (CPEC-SETCOLOR e (CPEC-COLOR z zmin zmax modo)))
             )
             (setq i (1+ i))
           )
@@ -88,3 +91,4 @@
 
 (princ "\nCPEC Puntos CCN v5 cargado.")
 (princ)
+

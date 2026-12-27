@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.18 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.19 - archivo generado por construir_bundle.py
 ;;; Origen: @fuente/MEMO_Lib.lsp
 
 ;;; =====================================================================
@@ -800,5 +800,151 @@
   (if r
     (strcat (substr txt 1 (1- (car r))) nuevo (substr txt (1+ (cadr r))))
     txt))
+
+;;; ---------------------------------------------------------------------
+;;; Tabla de colores de MemoPRO (formato .HCF de HYPACK)
+;;; La elige TCOLOR y la usan todos los comandos que colorean por
+;;; elevación (COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC, ECN).
+;;;   MEMO_CCN_HCF    ruta de la tabla
+;;;   MEMO_TABLA_USAR "Si": los comandos colorean con la tabla
+;;;   MEMO_TABLA_Z    "Profundidad" (Z negativa = hondo, de fábrica) o "Cota"
+;;; .HCF: N, mínimo, máximo, intervalo y N renglones "valor color": el 1º
+;;; es la banda de abajo (< valor), cada uno pinta desde el valor anterior
+;;; hasta el suyo y el último (máximo + 0.01) es la de arriba. Color:
+;;; COLORREF de Windows (rojo + verde*256 + azul*65536).
+;;; ---------------------------------------------------------------------
+(setq memo:*tc-cache* nil)
+
+(defun memo:tc-ruta () (cond ((getenv "MEMO_CCN_HCF")) ("")))
+(defun memo:tc-profundidad-p () (/= (getenv "MEMO_TABLA_Z") "Cota"))
+
+;; Renglones de un .HCF -> ((valor (r g b)) ...), o un texto con el problema
+(defun memo:tc-leer (renglones / n l p v c bandas ant)
+  (setq l renglones n (distof (vl-string-trim " \t" (if (car l) (car l) "")) 2))
+  (if (or (null n) (/= n (fix n)) (< n 3))
+    "el primer renglón no es el número de bandas"
+    (progn
+      (setq l (cdr (cdddr l)))
+      (repeat (fix n)
+        (setq p (memo:split (vl-string-trim " \t" (memo:reemplazar (if (car l) (car l) "") "\t" " ")) " ")
+              p (vl-remove "" p) l (cdr l)
+              v (if (car p) (distof (car p) 2)) c (if (cadr p) (distof (cadr p) 2)))
+        (if (and v c (= c (fix c)) (>= c 0) (< c 16777216) (or (null ant) (> v ant)))
+          (setq bandas (cons (list v (list (rem (fix c) 256) (rem (/ (fix c) 256) 256) (rem (/ (fix c) 65536) 256))) bandas)
+                ant v)
+          (setq n 0)))
+      (if (= n 0) "un renglón de color no es \"valor color\" o no va de menor a mayor" (reverse bandas)))))
+
+(defun memo:tc-leer-archivo (ruta / f s r)
+  (if (and ruta (/= ruta "") (setq f (open ruta "r")))
+    (progn
+      (while (setq s (read-line f)) (setq r (cons s r)))
+      (close f)
+      (memo:tc-leer (reverse r)))
+    "no se pudo abrir"))
+
+;; Bandas de la tabla elegida (se leen una vez por ruta), o nil
+(defun memo:tc-bandas (/ r)
+  (if (/= (car memo:*tc-cache*) (memo:tc-ruta))
+    (setq r (memo:tc-leer-archivo (memo:tc-ruta))
+          memo:*tc-cache* (list (memo:tc-ruta) (if (listp r) r))))
+  (cadr memo:*tc-cache*))
+
+(defun memo:tc-olvidar () (setq memo:*tc-cache* nil))
+
+;; ¿Los comandos colorean con la tabla?
+(defun memo:tc-usar-p () (and (= (getenv "MEMO_TABLA_USAR") "Si") (memo:tc-bandas)))
+
+(defun memo:tc-nombre () (vl-filename-base (memo:tc-ruta)))
+
+;; Número de banda (1 = la de abajo) de una Z, como en HYPACK
+(defun memo:tc-banda (z / d b i n)
+  (setq d (if (memo:tc-profundidad-p) (- z) z) b (memo:tc-bandas) n (length b) i 1)
+  (if (< d (caar b))
+    1
+    (progn
+      (setq b (cdr b) i 2)
+      (while (and (< i n) (>= d (caar b))) (setq b (cdr b) i (1+ i)))
+      i)))
+
+;; Color (r g b) de una Z con la tabla
+(defun memo:tc-rgb (z) (cadr (nth (1- (memo:tc-banda z)) (memo:tc-bandas))))
+;; Lugar (1 = la Z más baja) de la banda de una Z en memo:tc-clases
+(defun memo:tc-indice-z (z)
+  (if (memo:tc-profundidad-p) (- (1+ (length (memo:tc-bandas))) (memo:tc-banda z)) (memo:tc-banda z)))
+
+;; Pone el color verdadero rgb a una entidad (y a sus atributos)
+(defun memo:tc-colorear (e rgb / d)
+  (entmod (memo:tc-color-data (entget e) rgb))
+  (if (= (cdr (assoc 66 (entget e))) 1)
+    (progn
+      (setq d (entnext e))
+      (while (and d (= (cdr (assoc 0 (entget d))) "ATTRIB"))
+        (entmod (memo:tc-color-data (entget d) rgb))
+        (setq d (entnext d)))))
+  (entupd e))
+
+;; Quita el color verdadero (para volver a un color de índice o PorCapa)
+(defun memo:tc-quitar-420 (e aci / o)
+  (if (assoc 420 (entget e))
+    (progn
+      (setq o (vl-catch-all-apply 'vlax-ename->vla-object (list e)))
+      (if (not (vl-catch-all-error-p o)) (vl-catch-all-apply 'vla-put-color (list o (if aci aci 256)))))))
+
+;; Color verdadero (grupo 420: rojo*65536 + verde*256 + azul)
+(defun memo:tc-420 (rgb) (+ (* 65536 (car rgb)) (* 256 (cadr rgb)) (caddr rgb)))
+
+;; Datos de una entidad con ese color verdadero (quita 62 y 420 de antes)
+(defun memo:tc-color-data (d rgb)
+  (append (vl-remove-if '(lambda (x) (member (car x) '(62 420 430))) d)
+          (list '(62 . 256) (cons 420 (memo:tc-420 rgb)))))
+
+;; Clases en Z (nombre bajo alto rgb [UNDER/OVER]), de la Z menor a la mayor,
+;; para comandos que trabajan con intervalos de cota: <prefijo>_BAJO (abierta
+;; abajo), <prefijo>_01, _02... y <prefijo>_ALTO (abierta arriba). Con
+;; Profundidad las bandas se voltean. Los límites se corren un pelo para que
+;; una Z justo en el límite caiga en la misma banda que en HYPACK.
+(defun memo:tc-clases (prefijo / b n i ant r e k)
+  (setq b (memo:tc-bandas) n (length b) i 1 e 1e-9)
+  (foreach x b
+    (setq r (cons
+      (if (memo:tc-profundidad-p)
+        (cond ((= i 1) (list nil (- (car x)) 1e99 (cadr x) 'OVER))
+              ((= i n) (list nil -1e99 (+ (- ant) e) (cadr x) 'UNDER))
+              (T (list nil (+ (- (car x)) e) (+ (- ant) e) (cadr x))))
+        (cond ((= i 1) (list nil -1e99 (car x) (cadr x) 'UNDER))
+              ((= i n) (list nil (- ant e) 1e99 (cadr x) 'OVER))
+              ((= i (1- n)) (list nil ant (- (car x) e) (cadr x)))
+              (T (list nil ant (car x) (cadr x)))))
+      r))
+    (setq ant (car x) i (1+ i)))
+  (if (not (memo:tc-profundidad-p)) (setq r (reverse r)))
+  (setq k -1)
+  (mapcar
+    '(lambda (c)
+       (setq k (1+ k))
+       (cons (strcat prefijo "_" (cond ((= k 0) "BAJO") ((= k (1- n)) "ALTO") ((< k 10) (strcat "0" (itoa k))) (T (itoa k))))
+             (cdr c)))
+    r))
+
+;; Los comandos con lista de colores (XYZ-Tools, COLZ) ponen la tabla al
+;; abrir su cuadro sólo si se eligió o cambió desde la última vez, para no
+;; deshacer lo que el usuario escogió en ese cuadro.
+(setq memo:*tc-vistos* nil)
+(defun memo:tc-estado () (list (memo:tc-ruta) (getenv "MEMO_TABLA_USAR") (getenv "MEMO_TABLA_Z")))
+(defun memo:tc-nuevo-p (quien / a)
+  (setq a (assoc quien memo:*tc-vistos*))
+  (if (equal (cdr a) (memo:tc-estado))
+    nil
+    (progn
+      (setq memo:*tc-vistos* (cons (cons quien (memo:tc-estado)) (vl-remove a memo:*tc-vistos*)))
+      (memo:tc-usar-p))))
+
+;; Texto corto: "Default (37 bandas, profundidad)"
+(defun memo:tc-resumen (/ b)
+  (if (setq b (memo:tc-bandas))
+    (strcat (memo:tc-nombre) " (" (itoa (length b)) " bandas de " (rtos (caar b) 2 2) " a "
+            (rtos (car (nth (- (length b) 2) b)) 2 2) ", " (if (memo:tc-profundidad-p) "profundidad" "cota") ")")
+    "ninguna"))
 
 (princ)

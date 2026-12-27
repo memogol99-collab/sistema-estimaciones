@@ -237,8 +237,25 @@
       (alert (strcat (vl-filename-base ruta) ".HCF no es una tabla de color de HYPACK: " r "."))
       (progn
         (setenv "MEMO_CCN_HCF" ruta)
+        (setenv "MEMO_TABLA_USAR" "Si")
+        (if memo:tc-olvidar (memo:tc-olvidar))
         (setq *ccn:ui* (ccn:put "palette" "2" *ccn:ui*))
         (princ (strcat "\n" (ccnh:resumen)))))))
+
+;; La tabla de colores de MemoPRO (TCOLOR) es la misma de la paleta "2": si se
+;; eligió o cambió desde la última vez, COLZ abre con ella y con su Z
+(defun ccnh:con-tabla (ui)
+  (if (and memo:tc-nuevo-p (memo:tc-nuevo-p "COLZ"))
+    (ccn:put "zmode" (if (memo:tc-profundidad-p) "1" "0") (ccn:put "palette" "2" ui))
+    ui))
+
+;; Al colorear con la tabla, los demás comandos la usan también, con la misma Z
+(defun ccnh:sincronizar (ui)
+  (if (= (ccn:get "palette" ui) "2")
+    (progn
+      (setenv "MEMO_TABLA_USAR" "Si")
+      (setenv "MEMO_TABLA_Z" (if (= (ccn:get "zmode" ui) "1") "Profundidad" "Cota"))
+      (if memo:tc-nuevo-p (memo:tc-nuevo-p "COLZ")))))
 
 ;; Botón Guardar .HCF: las clases de ahora como tabla de HYPACK
 (defun ccnh:guardar (clases / ruta f)

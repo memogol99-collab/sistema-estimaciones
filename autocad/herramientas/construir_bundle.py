@@ -32,7 +32,7 @@ import iconos
 import compat  # noqa: E402
 import copiar_tin  # noqa: E402
 
-VERSION = "3.2.18"
+VERSION = "3.2.19"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -407,6 +407,92 @@ MALLA_PUNTOS_TIN = [
 # XYZ-Tools: el cuadro Procesar (PZ) también trabaja con PUNTOS DEL DIBUJO.
 # El código nuevo está en fuente/XYZ_PuntosDibujo.lsp; estos pares conectan el
 # cuadro y el flujo de Procesar. Cada texto viejo debe aparecer una sola vez.
+# 3.2.19: todos los comandos que colorean por elevación usan la tabla de TCOLOR
+TABLA_COLOR = {
+    "Batimetria/XYZ_Tools.lsp": ([
+        ("""(xyzt:fill-popup "palette" '("CCN topografica" "CCN batimetrica"))""",
+         """(xyzt:fill-popup "palette" '("CCN topografica" "CCN batimetrica" "Tabla de colores (TCOLOR)"))"""),
+        ("(foreach key xyzt:keys (set_tile key (xyzt:get key *xyzt:ui*)))",
+         """(if (and memo:tc-nuevo-p (memo:tc-nuevo-p "XYZ")) (setq *xyzt:ui* (xyzt:put "palette" "2" *xyzt:ui*)))\n"""
+         "  (foreach key xyzt:keys (set_tile key (xyzt:get key *xyzt:ui*)))"),
+        ("(defun xyzt:classes (cfg stats lot / s lo hi step count mode i out upper)",
+         "(defun xyzt:classes-base (cfg stats lot / s lo hi step count mode i out upper)"),
+        ("(defun xyzt:class-index (z classes outside / i found info kind next)\n  (setq i 0 found nil)",
+         "(defun xyzt:class-index (z classes outside / i found info kind next)\n  (setq i 0 found nil)\n"
+         "  (if *xyzt:tabla* (setq outside \"1\"))"),
+    ], """
+;;; MemoPRO 3.2.19: Colores = Tabla de colores (TCOLOR): las bandas de la tabla
+;;; .HCF elegida (memo:tc-clases), con sus bandas abiertas de abajo y de arriba.
+(setq *xyzt:tabla* nil)
+(defun xyzt:classes (cfg stats lot)
+  (setq *xyzt:tabla* (= (xyzt:get "palette" cfg) "2"))
+  (cond
+    ((not *xyzt:tabla*) (xyzt:classes-base cfg stats lot))
+    ((and memo:tc-bandas (memo:tc-bandas)) (memo:tc-clases (strcat (xyzt:get "prefix" cfg) "_" lot)))
+    (T (xyzt:fail "Colores = Tabla de colores, pero no hay tabla elegida o no se puede leer. Elijala con TCOLOR."))))
+""", "Colores: Tabla de colores (TCOLOR), las bandas de la tabla .HCF elegida"),
+    "Topografia/MP_MallaPuntos.lsp": ([
+        ("(defun mp-generar-capas (min-z max-z num-capas batimetria prefijo",
+         "(defun mp-generar-capas-base (min-z max-z num-capas batimetria prefijo"),
+        ("""                      (if (> (- max-z min-z) 0.0)
+                        (setq capa-indice
+                          (1+ (fix (/ (- gz min-z) color-intervalo))))
+                        (setq capa-indice 1)
+                      )""",
+         """                      (cond
+                        ((and memo:tc-usar-p (memo:tc-usar-p)) (setq capa-indice (memo:tc-indice-z gz)))
+                        ((> (- max-z min-z) 0.0)
+                          (setq capa-indice
+                            (1+ (fix (/ (- gz min-z) color-intervalo)))))
+                        (T (setq capa-indice 1))
+                      )"""),
+    ], """
+;;; MemoPRO 3.2.19: con la tabla de colores activa (TCOLOR), los rangos de color
+;;; son las bandas de la tabla (las abiertas, recortadas al rango de los puntos
+;;; para la leyenda).
+(defun mp-generar-capas (min-z max-z num-capas batimetria prefijo)
+  (if (and memo:tc-usar-p (memo:tc-usar-p))
+    (progn
+      (princ (strcat "\\n  Colores: tabla " (memo:tc-resumen)))
+      (list
+        (mapcar '(lambda (c) (list (car c) (max (cadr c) (min min-z (caddr c))) (min (caddr c) (max max-z (cadr c))) (cadddr c) 0))
+                (memo:tc-clases prefijo))
+        0.0))
+    (mp-generar-capas-base min-z max-z num-capas batimetria prefijo)))
+""", "colores con la tabla de TCOLOR cuando está activa"),
+    "Topografia/CPEC_ColorearPorElevacion.lsp": ([
+        ('(setq modo (getint "\\nEscala [1=Topografica / 2=Batimetrica]: "))',
+         '(if (and memo:tc-usar-p (memo:tc-usar-p))\n'
+         '    (progn (setq modo 0) (princ (strcat "\\nColores: tabla " (memo:tc-resumen))))\n'
+         '    (setq modo (getint "\\nEscala [1=Topografica / 2=Batimetrica]: ")))'),
+        ("(CPEC-SETCOLOR e (CPEC-COLOR z zmin zmax modo))",
+         "(if (= modo 0) (memo:tc-colorear e (memo:tc-rgb z)) (CPEC-SETCOLOR e (CPEC-COLOR z zmin zmax modo)))"),
+    ], "", "colores con la tabla de TCOLOR cuando está activa"),
+    "Topografia/ECN_ElevacionCurvas.lsp": ([
+        ("(defun set-entity-color (ent color / edata new)", "(defun ecn:color-aci (ent color / edata new)"),
+        ("(defun elev-to-color (elev e-min e-max / ratio)", "(defun ecn:elev-aci (elev e-min e-max / ratio)"),
+        # las etiquetas nuevas toman el color de su curva, también el verdadero
+        (r"re:\(cons 62 color\)(\s+\(cons 7 \*label-text-style\*\))", r"(ecn:color-de ent color)\1", 3),
+    ], """
+(defun ecn:color-de (curva color / tc)
+  (if (and curva (setq tc (cdr (assoc 420 (entget curva))))) (cons 420 tc) (cons 62 color)))
+;;; MemoPRO 3.2.19: con la tabla de colores activa (TCOLOR), curvas y etiquetas
+;;; toman el color de la banda de su elevación (color verdadero).
+(defun elev-to-color (elev e-min e-max)
+  (if (and memo:tc-usar-p (memo:tc-usar-p)) (memo:tc-rgb elev) (ecn:elev-aci elev e-min e-max)))
+(defun set-entity-color (ent color / edata)
+  (if (and color (listp color))
+    (progn
+      (setq edata (entget ent))
+      (if (not (assoc ent *colored-ents*))
+        (setq *colored-ents* (cons (cons ent (assoc 62 edata)) *colored-ents*)))
+      (memo:tc-colorear ent color))
+    (progn
+      (if memo:tc-quitar-420 (memo:tc-quitar-420 ent color))
+      (ecn:color-aci ent color))))
+""", "curvas y etiquetas con la tabla de TCOLOR cuando está activa"),
+}
+
 XYZ_DIBUJO = [
     # versión de XYZ-Tools
     (";;; XYZ-Tools 2.6.2 | 2026-11-05 | MEJORA DE COMANDOS",
@@ -480,6 +566,8 @@ XYZ_DIBUJO = [
 # CCN 3.2 (COLZ): tablas de color de HYPACK (.HCF) y Z como profundidad.
 # Cada texto viejo debe aparecer exactamente una vez.
 CCN_HCF = [
+    ('(setq *ccn:ui* *ccn:lastcfg*)\n', '(setq *ccn:ui* (ccnh:con-tabla *ccn:lastcfg*))\n'),
+    ('(setq *ccn:lastcfg* *ccn:ui*)', '(setq *ccn:lastcfg* *ccn:ui*) (ccnh:sincronizar *ccn:ui*)'),
     ('(setq *ccn:version* "3.1.1")', '(setq *ccn:version* "3.3.0")'),
     ('("prefix" . "CCN")))', '("prefix" . "CCN") ("zmode" . "0")))'),
     ('"textmode" "tol" "csv" "zoom"))', '"textmode" "tol" "csv" "zoom" "zmode"))'),
@@ -647,6 +735,22 @@ def aplicar_parches(texto, parches, nombre, bitacora):
             bitacora.append("  - comando COLZ (CCN y CCNT siguen funcionando): paleta Tabla HYPACK (.HCF), botones Tabla .HCF y Guardar .HCF, y Z de los objetos como cota o profundidad (Z negativa = hondo)")
             bitacora.append("  - sondajes: opción Sondajes (puntos, textos y bloques con atributo), base Mismos (el rango de los objetos a colorear), textos con el número tal cual o con el signo cambiado, y el rango de Z en el cuadro")
             bitacora.append("  - CCN 3.3.0")
+        elif p == "tabla-color":
+            # 3.2.19: la tabla de colores de MemoPRO (TCOLOR, funciones memo:tc- de MEMO_Lib)
+            pares, anexo, nota = TABLA_COLOR[nombre]
+            for par in pares:
+                viejo, nuevo_, veces = par if len(par) == 3 else par + (1,)
+                if viejo.startswith("re:"):
+                    texto, n = re.subn(viejo[3:], nuevo_, texto)
+                    if n != veces:
+                        raise SystemExit("Parche tabla-color fallido en %s (%d veces): %r" % (nombre, n, viejo[:70]))
+                    continue
+                v, w = ansi_crlf(viejo), ansi_crlf(nuevo_)
+                if texto.count(v) != veces:
+                    raise SystemExit("Parche tabla-color fallido en %s (%d veces): %r" % (nombre, texto.count(v), viejo[:70]))
+                texto = texto.replace(v, w)
+            texto = texto + "\r\n" + ansi_crlf(anexo)
+            bitacora.append("  - " + nota)
         elif p == "xyz-dibujo":
             # Procesar (PZ): Fuente de datos Archivo o Puntos del dibujo
             anexo, _ = leer_fuente("@fuente/XYZ_PuntosDibujo.lsp")
@@ -2273,7 +2377,18 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.18: Reducir sondajes (RSON) en Batimetría (probar primero)
+## 1. Lo nuevo en 3.2.19: una tabla de colores para todos (TCOLOR) (probar primero)
+
+| # | Qué hacer | Qué debe pasar | ¿Bien? |
+|---|---|---|---|
+| T1 | Grupo *Batimetría*, flecha de abajo: *Tabla de colores*. `TCOLOR` → *Tabla* → tu `Default.hcf` → *Lista* | Dice *Default (37 bandas de -1.00 a 6.00, profundidad)*, que los comandos la usan, y lista las bandas | |
+| T2 | `TCOLOR` → *Leyenda* → un punto → Enter | Leyenda con 37 cuadros de los colores de HYPACK | |
+| T3 | `IXYZ` con un archivo de sondajes | *Colores* ya dice *Tabla de colores (TCOLOR)*; los puntos salen con los mismos colores que en HYPACK | |
+| T4 | `COLZ` → Sondajes | Abre con *Tabla HYPACK (.HCF)* y *Profundidad*; mismos colores que T3 | |
+| T5 | `CPEC` con puntos; `MALLA-PUNTOS` con color; `ECN` | Todos con los colores de la tabla; `ECN-LIMPIA` regresa los de antes | |
+| T6 | `TCOLOR` → *Usar* (queda No) → `CPEC` | Vuelve a preguntar la escala Topográfica/Batimétrica, como antes | |
+
+## 1a. Lo nuevo en 3.2.18: Reducir sondajes (RSON) en Batimetría
 
 | # | Qué hacer | Qué debe pasar | ¿Bien? |
 |---|---|---|---|
@@ -2283,7 +2398,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | R4 | `RSON` → *Metodo* *Celda* → *Celda* 10 → Enter → *Si* | Queda un sondaje por celda de 10 m, el más somero | |
 | R5 | ZWCAD: menú *MemoPRO* → *Batimetría* → *Más comandos* → *Reducir sondajes* | Funciona igual que en AutoCAD | |
 
-## 1a. Lo nuevo en 3.2.17: COLZ colorea sondajes (puntos, etiquetas y bloques) con tablas de HYPACK
+## 1b. Lo nuevo en 3.2.17: COLZ colorea sondajes (puntos, etiquetas y bloques) con tablas de HYPACK
 
 | # | Qué hacer | Qué debe pasar | ¿Bien? |
 |---|---|---|---|
@@ -2293,7 +2408,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | S4 | Bloques de sondaje con atributo de profundidad: `COLZ` → *Sondajes* | El bloque y sus atributos toman el color de su profundidad; un bloque sin número (norte, cuadro) no cambia | |
 | S5 | Etiquetas escritas como cota (`-2.40`): *Textos* = *Numero del texto con signo cambiado* | Se colorean como 2.40 m de profundidad | |
 
-## 1b. Lo nuevo en 3.2.16: líneas planeadas y bordes de HYPACK
+## 1c. Lo nuevo en 3.2.16: líneas planeadas y bordes de HYPACK
 
 En la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *Batimetría* → *Más comandos*) están `LNWP`, `LNWT`, `RLNW`, `ILNW`, `ELNW`, `IBRD` y `EBRD`. Es el mismo `HYP_LineasBordes.lsp` v1.2 que se probó aparte.
 
@@ -2305,7 +2420,7 @@ En la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *
 | L4 | `IBRD` con un borde Outside (isla) y luego `EBRD` | Queda en la capa *HYP_BORDE_OUTSIDE*; al exportarlo propone *Fuera* y HYPACK lo abre como Outside | |
 | L5 | ZWCAD: menú *MemoPRO* → *Batimetría* → *Más comandos* → *Transversales* | Funciona igual que en AutoCAD | |
 
-## 1c. Lo nuevo en 3.2.15: COLZ, colores por Z con tablas de HYPACK
+## 1d. Lo nuevo en 3.2.15: COLZ, colores por Z con tablas de HYPACK
 
 El comando para colorear curvas, puntos y textos por elevación ahora se llama `COLZ` (el botón de *Topografía* y de *Batimetría*). `CCN` y `CCNT` siguen funcionando igual. En el cuadro hay tres cosas nuevas:
 

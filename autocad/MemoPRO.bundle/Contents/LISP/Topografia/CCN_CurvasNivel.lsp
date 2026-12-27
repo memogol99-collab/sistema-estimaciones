@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.18 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.19 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Curvas_Nivel ( CCN ).lsp
 ;;; Parches aplicados: ccn-hcf
 
@@ -243,7 +243,7 @@
   (if ss
     (progn
       (if (not *ccn:lastcfg*) (setq *ccn:lastcfg* (ccn:defaults)))
-      (setq *ccn:ui* *ccn:lastcfg*)
+      (setq *ccn:ui* (ccnh:con-tabla *ccn:lastcfg*))
       (if (and *ccn:shared* *ccn:sharedpalette*) (setq *ccn:ui* (ccn:put "palette" *ccn:sharedpalette* *ccn:ui*)))
       (setq cfg (ccn:validate *ccn:ui*) stats (ccn:reference-stats cfg))
       (ccn:make-dcl) (setq *ccn:dclid* (load_dialog *ccn:dclfile*))
@@ -267,7 +267,7 @@
                     (setq result (if *ccn:shared* *ccn:shared* (ccn:try 'ccn:classes (list cfg stats lot))))
                     (if (vl-catch-all-error-p result) (progn (alert (ccn:errmsg result)) (setq code -1))
                       (progn (setq classes result) (cond ((= code 2) (ccn:preview classes)) ((= code 5) (ccnh:guardar classes))))))))))))
-      (setq *ccn:lastcfg* *ccn:ui*)
+      (setq *ccn:lastcfg* *ccn:ui*) (ccnh:sincronizar *ccn:ui*)
       (if (= code 1)
         (progn
           (if (= 0 (logand 1 (getvar "UNDOCTL"))) (ccn:fail "Active DESHACER antes de colorear."))
@@ -929,8 +929,25 @@
       (alert (strcat (vl-filename-base ruta) ".HCF no es una tabla de color de HYPACK: " r "."))
       (progn
         (setenv "MEMO_CCN_HCF" ruta)
+        (setenv "MEMO_TABLA_USAR" "Si")
+        (if memo:tc-olvidar (memo:tc-olvidar))
         (setq *ccn:ui* (ccn:put "palette" "2" *ccn:ui*))
         (princ (strcat "\n" (ccnh:resumen)))))))
+
+;; La tabla de colores de MemoPRO (TCOLOR) es la misma de la paleta "2": si se
+;; eligió o cambió desde la última vez, COLZ abre con ella y con su Z
+(defun ccnh:con-tabla (ui)
+  (if (and memo:tc-nuevo-p (memo:tc-nuevo-p "COLZ"))
+    (ccn:put "zmode" (if (memo:tc-profundidad-p) "1" "0") (ccn:put "palette" "2" ui))
+    ui))
+
+;; Al colorear con la tabla, los demás comandos la usan también, con la misma Z
+(defun ccnh:sincronizar (ui)
+  (if (= (ccn:get "palette" ui) "2")
+    (progn
+      (setenv "MEMO_TABLA_USAR" "Si")
+      (setenv "MEMO_TABLA_Z" (if (= (ccn:get "zmode" ui) "1") "Profundidad" "Cota"))
+      (if memo:tc-nuevo-p (memo:tc-nuevo-p "COLZ")))))
 
 ;; Botón Guardar .HCF: las clases de ahora como tabla de HYPACK
 (defun ccnh:guardar (clases / ruta f)

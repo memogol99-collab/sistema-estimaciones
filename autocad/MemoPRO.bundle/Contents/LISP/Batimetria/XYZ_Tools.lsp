@@ -1,6 +1,6 @@
-;;; MemoPRO 3.2.18 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.19 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp
-;;; Parches aplicados: xyz-dibujo
+;;; Parches aplicados: xyz-dibujo, tabla-color
 
 ;;; ============================================================================
 ;;; XYZ-Tools 2.7.0 | 2026-12-23 | MEJORA DE COMANDOS - Guillermo Michel
@@ -333,7 +333,7 @@
       (foreach candidate '(0.5 1.0 2.0 2.5 5.0)
         (if (and (null choice) (<= raw (* candidate scale))) (setq choice (* candidate scale))))
       choice)))
-(defun xyzt:classes (cfg stats lot / s lo hi step count mode i out upper)
+(defun xyzt:classes-base (cfg stats lot / s lo hi step count mode i out upper)
   (setq s (xyzt:get 'eligible stats) lo (cadr s) hi (caddr s) mode (atoi (xyzt:get "classmode" cfg)))
   (setq step
     (if (= mode 0)
@@ -378,6 +378,7 @@
       (xyzt:rgb-ccn count count (= (xyzt:get "palette" cfg) "1")) 'OVER))))
 (defun xyzt:class-index (z classes outside / i found info kind next)
   (setq i 0 found nil)
+  (if *xyzt:tabla* (setq outside "1"))
   (foreach info classes
     (setq kind (xyzt:tail-kind info) next (nth (1+ i) classes))
     (if (null found)
@@ -727,11 +728,12 @@
   (xyzt:fill-popup "decimal" '("Punto decimal" "Coma decimal"))
   (xyzt:fill-popup "units" '("Entrada en metros" "Entrada en pies internacionales" "Entrada en milimetros"))
   (xyzt:fill-popup "zmode" '("Conservar signo Z" "Profundidad positiva -> elevacion (-Z)"))
-  (xyzt:fill-popup "palette" '("CCN topografica" "CCN batimetrica"))
+  (xyzt:fill-popup "palette" '("CCN topografica" "CCN batimetrica" "Tabla de colores (TCOLOR)"))
   (xyzt:fill-popup "classmode" '("Automatico redondeado (clases aprox.)" "Intervalo fijo @ (m)" "Limites comunes redondeados"))
   (xyzt:fill-popup "outside" '("Excluir fuera de limites comunes" "Incluir en clases << y >>"))
   (xyzt:fill-popup "reduce" '("Sin reduccion" "Uno de cada N" "Celda: primer punto" "Celda: mas somero (Z mayor)" "Celda: mas profundo (Z menor)" "Distancia minima XY"))
   (xyzt:fill-popup "duplicates" '("Conservar duplicados" "Eliminar XYZ exactamente iguales" "Eliminar cercanos por distancia 3D"))
+  (if (and memo:tc-nuevo-p (memo:tc-nuevo-p "XYZ")) (setq *xyzt:ui* (xyzt:put "palette" "2" *xyzt:ui*)))
   (foreach key xyzt:keys (set_tile key (xyzt:get key *xyzt:ui*)))
   (set_tile "polygon_status" (if *xyzt:polygon* (strcat "Poligono: " (itoa (length *xyzt:polygon*)) " vertices") "Poligono: ninguno"))
   (set_tile "replace_status" (if *xyzt:replace* (strcat "Reemplazar solo lote " *xyzt:replace*) "Modo: agregar lote nuevo"))
@@ -1949,3 +1951,14 @@
     " fallidas. No verifica DCL, ActiveX, archivos ni entidades CAD.")) (princ))
 (princ (strcat "\nXYZ-Tools " *xyzt:version* " cargado. Comandos XYZ / IXYZ / PZ / P-Z / IZ / OZ / ZM / XYZU | Ayuda XYZAYUDA | Pruebas XYZTEST"))
 (princ)
+
+
+;;; MemoPRO 3.2.19: Colores = Tabla de colores (TCOLOR): las bandas de la tabla
+;;; .HCF elegida (memo:tc-clases), con sus bandas abiertas de abajo y de arriba.
+(setq *xyzt:tabla* nil)
+(defun xyzt:classes (cfg stats lot)
+  (setq *xyzt:tabla* (= (xyzt:get "palette" cfg) "2"))
+  (cond
+    ((not *xyzt:tabla*) (xyzt:classes-base cfg stats lot))
+    ((and memo:tc-bandas (memo:tc-bandas)) (memo:tc-clases (strcat (xyzt:get "prefix" cfg) "_" lot)))
+    (T (xyzt:fail "Colores = Tabla de colores, pero no hay tabla elegida o no se puede leer. Elijala con TCOLOR."))))

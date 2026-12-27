@@ -1,0 +1,33 @@
+# Tabla de colores (TCOLOR)
+
+Desde MemoPRO 3.2.19. Una sola tabla de colores para todos los comandos que
+colorean por elevación o profundidad. La tabla es un archivo `.HCF` de HYPACK
+(se hace y se edita en el *Editor Tabla Color* de HYPACK, o se guarda desde
+COLZ con *Guardar .HCF*).
+
+`TCOLOR` (en la parte que se despliega de *Batimetría* y de *Topografía*):
+
+* **Tabla**: elige el `.HCF`. Queda en uso.
+* **Z**: *Profundidad* (Z negativa = hondo; la tabla dice metros de
+  profundidad, como en HYPACK) o *Cota* (Z tal cual).
+* **Usar**: *Si* / *No*. Con *Si*, los comandos colorean con la tabla.
+* **Lista**: las bandas con su rango y su color.
+* **Leyenda**: dibuja la leyenda (cuadro de color y rango por banda) en la
+  capa `LEYENDA_TABLA`.
+
+Bandas como en HYPACK: la primera es todo lo que está debajo del mínimo, cada
+una va desde el valor de la anterior hasta el suyo, y la última es el máximo y
+todo lo de arriba. Los colores se ponen como color verdadero (RGB).
+
+| Comando | Con la tabla en uso |
+|---|---|
+| COLZ | Abre con la paleta *Tabla HYPACK (.HCF)* y la Z de TCOLOR (si la tabla se eligió o cambió desde la última vez; si escoges otra paleta en COLZ, se respeta). Al colorear con la tabla, los demás comandos usan la misma Z. |
+| XYZ-Tools (IXYZ) | *Colores* = *Tabla de colores (TCOLOR)*: una capa por banda (`<prefijo>_<lote>_BAJO`, `_01`... `_ALTO`, de la Z menor a la mayor). Las bandas abiertas siempre se colorean. |
+| MALLA-PUNTOS | Los rangos de color son las bandas de la tabla. |
+| CPEC | Colorea los puntos con la tabla, sin preguntar la escala. |
+| ECN | Curvas y etiquetas con el color de la banda de su elevación; las etiquetas nuevas toman el color de su curva. ECN-LIMPIA regresa los colores de antes. |
+
+Las funciones están en MEMO_Lib (`memo:tc-...`). Ajustes guardados:
+`MEMO_CCN_HCF` (la tabla), `MEMO_TABLA_USAR`, `MEMO_TABLA_Z`.
+
+Prueba sin AutoCAD: `python herramientas/probar_tcolor.py`.

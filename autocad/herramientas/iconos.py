@@ -320,6 +320,18 @@ def g_borde(d):
     d.line(isla + [isla[0]], fill=B, width=10, joint="curve")
 
 
+def g_tabla_color(d):
+    # bandas de una tabla de colores, cada una con su relleno
+    for k in range(5):
+        y = 28 + k * 42
+        if k % 2 == 0:
+            d.rectangle([40, y, 216, y + 32], fill=B)
+        else:
+            d.rectangle([40, y, 216, y + 32], outline=B, width=8)
+            for x in range(64, 216, 36):
+                d.line([x, y + 4, x - 20, y + 28], fill=B, width=7)
+
+
 def g_reducir(d):
     # sondajes: unos se quedan (llenos) y otros se quitan (huecos)
     for k, (x, y) in enumerate([(52, 60), (128, 52), (204, 64), (88, 128), (168, 124), (52, 196), (128, 200), (204, 192)]):

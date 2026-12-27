@@ -1,6 +1,6 @@
-;;; MemoPRO 3.2.18 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.19 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp
-;;; Parches aplicados: quitar-mp, malla-entrecurvas, malla-puntos-tin
+;;; Parches aplicados: quitar-mp, malla-entrecurvas, malla-puntos-tin, tabla-color
 
 ;;; =====================================================================
 ;;;  MEMO_MallaTIN.lsp - Malla desde PUNTOS con elevación (red de triángulos)
@@ -2270,7 +2270,7 @@
 )
 
 ;; Generar lista de capas por cota
-(defun mp-generar-capas (min-z max-z num-capas batimetria prefijo
+(defun mp-generar-capas-base (min-z max-z num-capas batimetria prefijo
                                        / intervalo i z-inicio z-fin nombre color lista-capas)
   (setq intervalo (if (> (- max-z min-z) 0.0) (/ (- max-z min-z) num-capas) 1.0))
   (setq i 1 lista-capas '())
@@ -2704,7 +2704,7 @@
 
   (princ "\n")
   (princ "============================================================\n")
-  (princ "      MALLA DE PUNTOS v4.7 + MemoPRO 3.2.18 (puntos o curvas)\n")
+  (princ "      MALLA DE PUNTOS v4.7 + MemoPRO 3.2.19 (puntos o curvas)\n")
   (princ "============================================================\n")
   (princ (strcat "\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))
   (princ (strcat "\n  Interpolar desde: "
@@ -3141,10 +3141,12 @@
                     (/ (fix (+ (* gz (expt 10.0 decimals)) (if (< gz 0.0) -0.5 0.5))) (expt 10.0 decimals)))
                   (if color-on
                     (progn
-                      (if (> (- max-z min-z) 0.0)
-                        (setq capa-indice
-                          (1+ (fix (/ (- gz min-z) color-intervalo))))
-                        (setq capa-indice 1)
+                      (cond
+                        ((and memo:tc-usar-p (memo:tc-usar-p)) (setq capa-indice (memo:tc-indice-z gz)))
+                        ((> (- max-z min-z) 0.0)
+                          (setq capa-indice
+                            (1+ (fix (/ (- gz min-z) color-intervalo)))))
+                        (T (setq capa-indice 1))
                       )
                       (setq capa-indice
                         (max 1 (min (length capas-info) capa-indice)))
@@ -3336,3 +3338,16 @@
 (princ "\n   Compatible con AutoCAD en espanol e ingles.\n")
 (princ "\n")
 (princ)
+
+;;; MemoPRO 3.2.19: con la tabla de colores activa (TCOLOR), los rangos de color
+;;; son las bandas de la tabla (las abiertas, recortadas al rango de los puntos
+;;; para la leyenda).
+(defun mp-generar-capas (min-z max-z num-capas batimetria prefijo)
+  (if (and memo:tc-usar-p (memo:tc-usar-p))
+    (progn
+      (princ (strcat "\n  Colores: tabla " (memo:tc-resumen)))
+      (list
+        (mapcar '(lambda (c) (list (car c) (max (cadr c) (min min-z (caddr c))) (min (caddr c) (max max-z (cadr c))) (cadddr c) 0))
+                (memo:tc-clases prefijo))
+        0.0))
+    (mp-generar-capas-base min-z max-z num-capas batimetria prefijo)))

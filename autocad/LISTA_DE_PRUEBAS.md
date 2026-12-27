@@ -1,4 +1,4 @@
-# Lista de pruebas - MemoPRO 3.2.18
+# Lista de pruebas - MemoPRO 3.2.19
 
 > Archivo generado por `herramientas/construir_bundle.py`, a partir de `catalogo.py`.
 > Imprime esta lista o cópiala a Excel y marca cada prueba.
@@ -6,11 +6,22 @@
 ## 0. Prueba automática (2 minutos, en cada programa)
 
 1. Abre un **dibujo nuevo** (con plantilla vacía) en AutoCAD o en ZWCAD.
-2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.18 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
+2. Escribe `MEMO_INFO`: debe decir *MemoPRO 3.2.19 en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.18: Reducir sondajes (RSON) en Batimetría (probar primero)
+## 1. Lo nuevo en 3.2.19: una tabla de colores para todos (TCOLOR) (probar primero)
+
+| # | Qué hacer | Qué debe pasar | ¿Bien? |
+|---|---|---|---|
+| T1 | Grupo *Batimetría*, flecha de abajo: *Tabla de colores*. `TCOLOR` → *Tabla* → tu `Default.hcf` → *Lista* | Dice *Default (37 bandas de -1.00 a 6.00, profundidad)*, que los comandos la usan, y lista las bandas | |
+| T2 | `TCOLOR` → *Leyenda* → un punto → Enter | Leyenda con 37 cuadros de los colores de HYPACK | |
+| T3 | `IXYZ` con un archivo de sondajes | *Colores* ya dice *Tabla de colores (TCOLOR)*; los puntos salen con los mismos colores que en HYPACK | |
+| T4 | `COLZ` → Sondajes | Abre con *Tabla HYPACK (.HCF)* y *Profundidad*; mismos colores que T3 | |
+| T5 | `CPEC` con puntos; `MALLA-PUNTOS` con color; `ECN` | Todos con los colores de la tabla; `ECN-LIMPIA` regresa los de antes | |
+| T6 | `TCOLOR` → *Usar* (queda No) → `CPEC` | Vuelve a preguntar la escala Topográfica/Batimétrica, como antes | |
+
+## 1a. Lo nuevo en 3.2.18: Reducir sondajes (RSON) en Batimetría
 
 | # | Qué hacer | Qué debe pasar | ¿Bien? |
 |---|---|---|---|
@@ -20,7 +31,7 @@
 | R4 | `RSON` → *Metodo* *Celda* → *Celda* 10 → Enter → *Si* | Queda un sondaje por celda de 10 m, el más somero | |
 | R5 | ZWCAD: menú *MemoPRO* → *Batimetría* → *Más comandos* → *Reducir sondajes* | Funciona igual que en AutoCAD | |
 
-## 1a. Lo nuevo en 3.2.17: COLZ colorea sondajes (puntos, etiquetas y bloques) con tablas de HYPACK
+## 1b. Lo nuevo en 3.2.17: COLZ colorea sondajes (puntos, etiquetas y bloques) con tablas de HYPACK
 
 | # | Qué hacer | Qué debe pasar | ¿Bien? |
 |---|---|---|---|
@@ -30,7 +41,7 @@
 | S4 | Bloques de sondaje con atributo de profundidad: `COLZ` → *Sondajes* | El bloque y sus atributos toman el color de su profundidad; un bloque sin número (norte, cuadro) no cambia | |
 | S5 | Etiquetas escritas como cota (`-2.40`): *Textos* = *Numero del texto con signo cambiado* | Se colorean como 2.40 m de profundidad | |
 
-## 1b. Lo nuevo en 3.2.16: líneas planeadas y bordes de HYPACK
+## 1c. Lo nuevo en 3.2.16: líneas planeadas y bordes de HYPACK
 
 En la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *Batimetría* → *Más comandos*) están `LNWP`, `LNWT`, `RLNW`, `ILNW`, `ELNW`, `IBRD` y `EBRD`. Es el mismo `HYP_LineasBordes.lsp` v1.2 que se probó aparte.
 
@@ -42,7 +53,7 @@ En la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *
 | L4 | `IBRD` con un borde Outside (isla) y luego `EBRD` | Queda en la capa *HYP_BORDE_OUTSIDE*; al exportarlo propone *Fuera* y HYPACK lo abre como Outside | |
 | L5 | ZWCAD: menú *MemoPRO* → *Batimetría* → *Más comandos* → *Transversales* | Funciona igual que en AutoCAD | |
 
-## 1c. Lo nuevo en 3.2.15: COLZ, colores por Z con tablas de HYPACK
+## 1d. Lo nuevo en 3.2.15: COLZ, colores por Z con tablas de HYPACK
 
 El comando para colorear curvas, puntos y textos por elevación ahora se llama `COLZ` (el botón de *Topografía* y de *Batimetría*). `CCN` y `CCNT` siguen funcionando igual. En el cuadro hay tres cosas nuevas:
 
@@ -149,7 +160,7 @@ Una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orilla
 | A7b | Puntos sólo junto a una orilla | Dice *Sólo una orilla tiene puntos: la otra toma su Z* | |
 | A7c | El polígono del arroyo es una polilínea 3D (`3DPOLY`) | Lo acepta y sale igual que con una polilínea normal | |
 | A8 | Enter en lugar de seleccionar el polígono del arroyo | Dice *Sin arroyo (no se seleccionó una polilínea)* y hace la malla normal | |
-| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.18* | |
+| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO 3.2.19* | |
 
 ## 1d. Versión 3.2.5 y 3.2.6: malla de puntos desde PUNTOS
 
@@ -181,7 +192,7 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
 | Z1c | Con una copia vieja en `%APPDATA%\Autodesk\ApplicationPlugins\MEMO_SISTEMA.bundle` (o `MemoPRO.bundle`): `INSTALAR.bat` | La borra antes de pedir permiso de administrador. Al abrir AutoCAD ya no sale *MEMO SISTEMA 2.5.2 listo* ni *se reemplazó la versión...* | |
 | Z1d | Con una carpeta vieja que tenga `MEMO_Cargador.lsp` dentro de `C:\Program Files\Autodesk\AutoCAD 20xx\Support`: `INSTALAR.bat` | Al final dice *ATENCION: hay copias viejas ... dentro de AutoCAD* con esa carpeta (o el `.bundle` completo) y **no** la borra | |
-| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.18 listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
+| Z2 | AutoCAD: abre un dibujo | *MemoPRO 3.2.19 listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
 | Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de MemoPRO instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\MemoPRO` (misma versión) no sale ese aviso | |
 | Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú MemoPRO queda en la barra de menús | |
 | Z2c | AutoCAD: ficha *MemoPRO* | Paneles en el orden del menú Memo original (Textos, Secciones, Hatch, Estimaciones, Bacheo, Vistas / Layout, Nube de Puntos, Topografía, Batimetría, Bloques, MEMO), cada uno con los comandos que tenía ese grupo | |
@@ -471,7 +482,8 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | `RORTO` | Recorta una ortofoto del dibujo con un polígono y guarda un archivo nuevo sólo con lo recortado, sin perder calidad (TIF, JP2, PNG o JPG); la original no se modifica. Usa GDAL (QGIS u OSGeo4W). | |
 | `UPPA` | UPP con referencia a objetos automática (nodo, punto medio, intersección). | |
 | `EXPORTAR-PUNTOS` | Exporta puntos a CSV. | |
-| `CPEC` | Colorea puntos AutoCAD según su elevación. | |
+| `TCOLOR` | Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. También lista las bandas y dibuja la leyenda. | |
+| `CPEC` | Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa). | |
 | `ECN-P` | ECN: propagación de elevación por clic. | |
 | `ECN-M` | ECN: método manual. | |
 | `ECN-ETIQ` | ECN: etiquetas automáticas con intervalo. | |

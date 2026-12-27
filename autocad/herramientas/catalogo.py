@@ -65,21 +65,22 @@ ARCHIVOS = [
     ("LISP_Topografia/Importar PUNTOS ( ICE ).lsp",            "Topografia/ICE_ImportarPuntos.lsp",          []),
     ("LISP_Topografia/Ptos Civil a Capas ( PCC ).lsp",         "Topografia/PCC_PuntosCivilACapas.lsp",       []),
     ("LISP_Topografia/UnirPuntosPol ( UPP ).lsp",              "Topografia/UPP_UnirPuntosPol.lsp",           ["compat-upp"]),
-    ("LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp",            "Topografia/MP_MallaPuntos.lsp",              ["quitar-mp", "malla-entrecurvas", "malla-puntos-tin"]),
+    ("LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp",            "Topografia/MP_MallaPuntos.lsp",              ["quitar-mp", "malla-entrecurvas", "malla-puntos-tin", "tabla-color"]),
     ("LISP_Topografia/Exportar_Coord_POL ( X-Y ).lsp",         "Topografia/XY_ExportarCoordPol.lsp",         ["getfiled-c"]),
-    ("LISP_Topografia/ColorearPorElevacion.lsp",               "Topografia/CPEC_ColorearPorElevacion.lsp",   []),
+    ("LISP_Topografia/ColorearPorElevacion.lsp",               "Topografia/CPEC_ColorearPorElevacion.lsp",   ["tabla-color"]),
     ("LISP_Topografia/Curvas_Nivel ( CCN ).lsp",               "Topografia/CCN_CurvasNivel.lsp",             ["ccn-hcf"]),   # 3.2.15: COLZ, tablas .HCF de HYPACK
-    ("LISP_Topografia/Elevación_Curvas_Nivel  ( ECN ).lsp",    "Topografia/ECN_ElevacionCurvas.lsp",         []),
+    ("LISP_Topografia/Elevación_Curvas_Nivel  ( ECN ).lsp",    "Topografia/ECN_ElevacionCurvas.lsp",         ["tabla-color"]),
     ("LISP_Topografia/Borra_pol ( BPOL ).lsp",                 "Topografia/BPOL_BorraPol.lsp",               ["bpol-error"]),
     ("@fuente/TOPO_CLIPIT.lsp",                               "Topografia/CLIPIT.lsp",                      []),   # corregido (original en originales/)
     ("@fuente/ORTO_Ortofotos.lsp",                            "Topografia/ORTO_Ortofotos.lsp",              []),   # 3.2.13: IORTO, RORTO (GDAL de QGIS u OSGeo4W)
     # --- Batimetría / Nube de puntos --------------------------------------
-    ("LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp",                "Batimetria/XYZ_Tools.lsp",                   ["xyz-dibujo"]),
+    ("LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp",                "Batimetria/XYZ_Tools.lsp",                   ["xyz-dibujo", "tabla-color"]),
     ("LISP_NubePuntos/PTO-INS-TEXTO  ( PIT ).lsp",             "Batimetria/PIT_PuntoInsTexto.lsp",           []),
     ("LISP_NubePuntos/perfil_transversal.lsp",                 "Batimetria/PERFIL_Transversal.lsp",          ["getfiled-c"]),
-    ("@fuente/BNP_BordesNube.lsp",                            "Batimetria/BNP_BordesNube.lsp",              []),
-    ("@fuente/HYP_LineasBordes.lsp",                          "Batimetria/HYP_LineasBordes.lsp",            []),
-    ("@fuente/RSON_ReducirSondajes.lsp",                      "Batimetria/RSON_ReducirSondajes.lsp",        []),   # 3.2.18: reducir sondajes dibujados   # 3.2.16: líneas .LNW y bordes .BRD de HYPACK   # 3.2.12 (lleva su copia de la red de MEMO_MallaTIN)
+    ("@fuente/BNP_BordesNube.lsp",                            "Batimetria/BNP_BordesNube.lsp",              []),   # 3.2.12 (lleva su copia de la red de MEMO_MallaTIN)
+    ("@fuente/HYP_LineasBordes.lsp",                          "Batimetria/HYP_LineasBordes.lsp",            []),   # 3.2.16: líneas .LNW y bordes .BRD de HYPACK
+    ("@fuente/RSON_ReducirSondajes.lsp",                      "Batimetria/RSON_ReducirSondajes.lsp",        []),   # 3.2.18: reducir sondajes dibujados
+    ("@fuente/TCOLOR_TablaColores.lsp",                       "Batimetria/TCOLOR_TablaColores.lsp",         []),   # 3.2.19: tabla de colores para todos
     # --- Bloques -----------------------------------------------------------
     ("LISP_Bloques/Insertar Bloques en Capa ( IBC ).lsp",      "Bloques/IBC_BloquesEnCapa.lsp",              ["compat-ibc"]),
     ("LISP_Bloques/Insertar Bloques en Capa ( IBCZ ).lsp",     "Bloques/IBCZ_BloquesEnCapaEscala.lsp",       ["renombrar:PV=IBPV", "renombrar:TM=IBTM", "compat-ibcz"]),
@@ -387,7 +388,8 @@ COMANDOS = {
     "EXPORTAR-PUNTOS": ("Exportar puntos", "Exporta puntos a CSV.", "export", "puntos"),
     "EXP":          ("Exportar (EXP)",   "Alias de EXPORTAR-PUNTOS.", "export", "puntos"),
     "X-Y":          ("Coord. polígono",  "Exporta las coordenadas X Y de una polilínea a TXT.", "export", "puntos"),
-    "CPEC":         ("Color por Z",      "Colorea puntos AutoCAD según su elevación.", "color", "puntos"),
+    "CPEC":         ("Color por Z",      "Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa).", "color", "puntos"),
+    "TCOLOR":       ("Tabla de colores", "Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. También lista las bandas y dibuja la leyenda.", "tabla_color", "curvas"),
     # Curvas
     "COLZ":         ("Color por Z",      "Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).", "curvas", "curvas"),
     "CCN":          ("Color curvas",     "Nombre anterior de COLZ.", "curvas", "curvas"),
@@ -499,10 +501,10 @@ FICHAS = [
         ("Vistas / Layout", ["CV", ["GV", "AV", "BV"], ["CLO", "SL", "CFTL"]], []),
         ("Nube de Puntos", ["PIT", "PERFIL"], []),
         ("Topografía", ["BPOL", "ICE", ["UPP", "PCC", "COLZ"], ["ECN", "MALLA-PUNTOS", "CLIPIT"]],
-                       ["IORTO", "RORTO", "UPPA", "EXPORTAR-PUNTOS", "CPEC", "ECN-P", "ECN-M", "ECN-ETIQ", "ECN-ETIQM",
+                       ["IORTO", "RORTO", "UPPA", "EXPORTAR-PUNTOS", "TCOLOR", "CPEC", "ECN-P", "ECN-M", "ECN-ETIQ", "ECN-ETIQM",
                         "ECN-RECOLOR", "ECN-DUPLICADOS", "ECN-CONFIG", "ECN-DESHACER", "ECN-LISTA"]),
         ("Batimetría", ["X-Y", "COLZ"],
-                       ["BNP", "RSON", "LNWP", "LNWT", "RLNW", "ILNW", "ELNW", "IBRD", "EBRD", "XYZ", "IXYZ", "PZ", "P-Z", "XYZU", "EXYZ", "IZ", "OZ", "ZM",
+                       ["TCOLOR", "BNP", "RSON", "LNWP", "LNWT", "RLNW", "ILNW", "ELNW", "IBRD", "EBRD", "XYZ", "IXYZ", "PZ", "P-Z", "XYZU", "EXYZ", "IZ", "OZ", "ZM",
                         "XYZLOTES", "XYZBORRAR", "XYZAYUDA"]),
         ("Bloques", ["IBM", "IBC"],
                     ["IBCZ", "ARBOLES", "RAP", "DES", "IBPV", "IBTM", "CFE", "VERBLOQUES", "VERCAPAS", "CONFIGESCALAS"]),

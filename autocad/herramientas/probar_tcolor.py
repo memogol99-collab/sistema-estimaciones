@@ -1,0 +1,275 @@
+# -*- coding: utf-8 -*-
+"""
+Prueba automática de la tabla de colores de MemoPRO (TCOLOR, 3.2.19), sin
+AutoCAD: los LISP del bundle en minilisp y un AutoCAD simulado.
+
+1. MEMO_Lib: leer la tabla .HCF, banda de cada Z (profundidad o cota) contra
+   una referencia en Python, también en los límites.
+2. TCOLOR: elegir la tabla, Z, Usar, Lista y Leyenda.
+3. Cada comando colorea con la tabla: XYZ-Tools (clases), MALLA-PUNTOS
+   (rangos), CPEC (puntos), ECN (curvas) y COLZ (abre con la tabla).
+
+    python herramientas/probar_tcolor.py
+"""
+import ntpath
+import os
+import random
+import shutil
+import sys
+import tempfile
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+import lispestricto as E  # noqa: E402
+import probar_hyp as PH  # noqa: E402
+from minilisp import Sym  # noqa: E402
+from probar_ccn import tabla_sintetica  # noqa: E402
+from probar_xyz import Ename, campo, dot  # noqa: E402
+
+RAIZ = os.path.dirname(AQUI)
+LISP = os.path.join(RAIZ, "MemoPRO.bundle", "Contents", "LISP")
+LIB = os.path.join(LISP, "Sistema", "MEMO_Lib.lsp")
+ARCH = {
+    "TCOLOR": os.path.join(LISP, "Batimetria", "TCOLOR_TablaColores.lsp"),
+    "XYZ": os.path.join(LISP, "Batimetria", "XYZ_Tools.lsp"),
+    "MALLA": os.path.join(LISP, "Topografia", "MP_MallaPuntos.lsp"),
+    "CPEC": os.path.join(LISP, "Topografia", "CPEC_ColorearPorElevacion.lsp"),
+    "ECN": os.path.join(LISP, "Topografia", "ECN_ElevacionCurvas.lsp"),
+    "COLZ": os.path.join(LISP, "Topografia", "CCN_CurvasNivel.lsp"),
+}
+FALLAS = []
+ZONAS = [(255, 0, 255), (0, 0, 255), (0, 255, 0), (255, 255, 0), (255, 0, 0)]
+
+
+def chk(cond, msg):
+    print("   %s %s" % ("ok   " if cond else "FALLA", msg))
+    if not cond:
+        FALLAS.append(msg)
+
+
+def py(x):
+    if isinstance(x, tuple) and x and x[0] == "DOT":
+        return (py(x[1]), py(x[2]))
+    if isinstance(x, list):
+        return [py(v) for v in x]
+    return x
+
+
+def escribir_tabla(carpeta, nombre, vmin, vmax, paso):
+    ruta = os.path.join(carpeta, nombre + ".hcf")
+    renglones = tabla_sintetica(vmin, vmax, paso, ZONAS)
+    open(ruta, "w", newline="\r\n").write("\n".join(renglones) + "\n")
+    n = int(renglones[0])
+    bandas = []
+    for s in renglones[4:4 + n]:
+        v, c = s.split()
+        c = int(c)
+        bandas.append((float(v), (c % 256, c // 256 % 256, c // 65536)))
+    return ruta, bandas
+
+
+def banda_py(bandas, z, profundidad):
+    """Número de banda (1 = la de abajo) como en HYPACK."""
+    d = -z if profundidad else z
+    if d < bandas[0][0]:
+        return 1
+    for i in range(1, len(bandas) - 1):
+        if d < bandas[i][0]:
+            return i + 1
+    return len(bandas)
+
+
+def sim(carpeta, *otros):
+    cad = PH.CAD(carpeta, LIB)
+    B = cad.L.builtins
+    B[Sym("VL-FILENAME-BASE")] = lambda r: ntpath.splitext(ntpath.basename(r))[0]
+    B[Sym("ENTUPD")] = lambda e: e
+    B[Sym("REDRAW")] = lambda *a: None
+    B[Sym("VL-SYMBOL-NAME")] = lambda x: str(x).upper()
+    B[Sym("GETPOINT")] = lambda *a: cad.pedir(a[-1] if a else "", (list,))
+    B[Sym("VLAX-ENAME->VLA-OBJECT")] = lambda e: e
+    B[Sym("GETDIST")] = lambda *a: cad.pedir(a[-1] if a and isinstance(a[-1], str) else "", (int, float))
+    B[Sym("VLA-PUT-COLOR")] = lambda o, c: cad.quitar_tc(o, c)
+    for o in otros:
+        cad.L.cargar(ARCH[o])
+    return cad
+
+
+def f(cad, nombre, *a):
+    return cad.L.aplicar(cad.L.get(Sym(nombre.upper())), list(a))
+
+
+def quitar_tc(self, e, c):
+    d = [x for x in self.ents[e.i][1] if not (isinstance(x, tuple) and x[0] == "DOT" and x[1] in (62, 420))]
+    self.ents[e.i][1] = d + [dot(62, c)]
+
+
+PH.CAD.quitar_tc = quitar_tc
+
+
+def tc(cad, e):
+    v = campo(cad.ents[e.i][1], 420)
+    return None if v is None else (v // 65536, v // 256 % 256, v % 256)
+
+
+def zs_prueba(bandas, rnd):
+    """Z al azar y justo en los límites, como cota y como profundidad."""
+    out = [rnd.uniform(-bandas[-1][0] - 3, bandas[-1][0] + 3) for _ in range(150)]
+    for v, _ in bandas:
+        out += [v, -v, v + 1e-4, -v - 1e-4, v - 1e-4, -v + 1e-4]
+    return out
+
+
+# ----------------------------------------------------------------------- 1
+def lib(carpeta):
+    print("1. MEMO_Lib: la tabla")
+    t = open(os.path.join(RAIZ, "fuente", "TCOLOR_TablaColores.lsp"), encoding="utf-8").read()
+    chk(E.estructura(t) == [] and E.estructura(open(os.path.join(RAIZ, "fuente", "MEMO_Lib.lsp"), encoding="utf-8").read()) == [],
+        "paréntesis de MEMO_Lib y TCOLOR")
+    cad = sim(carpeta)
+    ruta, bandas = escribir_tabla(carpeta, "Default", -1.0, 6.0, 0.2)
+    chk(f(cad, "memo:tc-bandas") is None and not f(cad, "memo:tc-usar-p"), "sin tabla elegida: no hay bandas y no se usa")
+    cad.env["MEMO_CCN_HCF"] = ruta
+    b = py(f(cad, "memo:tc-bandas"))
+    chk(len(b) == 37 and all(abs(x[0] - y[0]) < 1e-9 and tuple(x[1]) == y[1] for x, y in zip(b, bandas)),
+        "lee las 37 bandas de -1 a 6 con sus colores (r g b)")
+    chk(not f(cad, "memo:tc-usar-p"), "elegida pero sin Usar = Si: los comandos no la usan")
+    cad.env["MEMO_TABLA_USAR"] = "Si"
+    chk(f(cad, "memo:tc-usar-p"), "con Usar = Si: la usan")
+    rnd = random.Random(3)
+    for modo, prof in (("Profundidad", True), ("Cota", False)):
+        cad.env["MEMO_TABLA_Z"] = modo
+        malos = [z for z in zs_prueba(bandas, rnd)
+                 if f(cad, "memo:tc-banda", z) != banda_py(bandas, z, prof)
+                 or tuple(py(f(cad, "memo:tc-rgb", z))) != bandas[banda_py(bandas, z, prof) - 1][1]]
+        chk(not malos, "%s: banda y color de %d valores de Z, también en los límites, igual que HYPACK%s"
+            % (modo, len(zs_prueba(bandas, rnd)), "" if not malos else " (mal: %r)" % malos[:3]))
+        clases = py(f(cad, "memo:tc-clases", "P"))
+        orden = all(clases[i][1] <= clases[i + 1][1] for i in range(len(clases) - 1))
+        indice = all(tuple(clases[f(cad, "memo:tc-indice-z", z) - 1][3]) == tuple(py(f(cad, "memo:tc-rgb", z)))
+                     for z in zs_prueba(bandas, rnd))
+        chk(orden and indice and clases[0][4] == Sym("UNDER") and clases[-1][4] == Sym("OVER"),
+            "%s: clases de la Z menor a la mayor, abiertas abajo y arriba; el lugar de cada Z da su color" % modo)
+    chk(f(cad, "memo:tc-420", [1, 2, 3]) == 65536 + 512 + 3, "color verdadero = rojo*65536 + verde*256 + azul")
+    # cambios
+    chk(f(cad, "memo:tc-nuevo-p", "XYZ") and not f(cad, "memo:tc-nuevo-p", "XYZ"), "un comando ve la tabla nueva una sola vez")
+    cad.env["MEMO_TABLA_Z"] = "Profundidad"
+    chk(f(cad, "memo:tc-nuevo-p", "XYZ"), "y otra vez si cambia la Z")
+    malo = os.path.join(carpeta, "malo.hcf")
+    open(malo, "w").write("hola\n")
+    cad.env["MEMO_CCN_HCF"] = malo
+    chk(f(cad, "memo:tc-bandas") is None and not f(cad, "memo:tc-usar-p") and "número de bandas" in f(cad, "memo:tc-leer-archivo", malo),
+        "un archivo que no es tabla: no se usa y dice por qué")
+    s = f(cad, "memo:tc-resumen")
+    cad.env["MEMO_CCN_HCF"] = ruta
+    chk(s == "ninguna" and f(cad, "memo:tc-resumen") == "Default (37 bandas de -1.00 a 6.00, profundidad)", "resumen: " + f(cad, "memo:tc-resumen"))
+
+
+# ----------------------------------------------------------------------- 2
+def tcolor(carpeta):
+    print("\n2. TCOLOR")
+    ruta, bandas = escribir_tabla(carpeta, "PUERTO", 1.0, 25.0, 1.0)
+    cad = sim(carpeta, "TCOLOR")
+    cad.responder("Usar", ruta, "Z", "Cota", "Lista", "Leyenda", [0.0, 0.0, 0.0], 2.0, None)
+    cad.comando("TCOLOR")
+    chk(cad.env.get("MEMO_CCN_HCF") == ruta and cad.env.get("MEMO_TABLA_USAR") == "Si" and cad.env.get("MEMO_TABLA_Z") == "Cota",
+        "Usar sin tabla pide el .HCF; queda elegida, en uso y con Z = Cota")
+    salida = "".join(s for s in cad.salida if isinstance(s, str))
+    chk("26 bandas" in salida and "24.00 a 25.00" in salida and "25.00 o más" in salida and "menos de 1.00" in salida, "Lista: las 26 bandas con su rango")
+    ley = [e for e in cad.ents if campo(e[1], 8) == "LEYENDA_TABLA"]
+    cuadros = [e for e in ley if campo(e[1], 0) == "LWPOLYLINE"]
+    chk(len(cuadros) == 26 and [campo(e[1], 420) for e in cuadros] == [c[0] * 65536 + c[1] * 256 + c[2] for _, c in bandas],
+        "Leyenda: 26 cuadros con el color de cada banda")
+    chk(any(campo(e[1], 1) == "TABLA PUERTO (COTA)" for e in ley) and any(campo(e[1], 1) == ">= 25.00" for e in ley), "con título y rangos")
+    cad.responder("Usar", None)
+    cad.comando("TCOLOR")
+    chk(cad.env.get("MEMO_TABLA_USAR") == "No", "Usar otra vez: los comandos dejan de usarla")
+
+
+# ----------------------------------------------------------------------- 3
+def preparar(carpeta, *archivos, z="Profundidad"):
+    ruta, bandas = escribir_tabla(carpeta, "Default", -1.0, 6.0, 0.2)
+    cad = sim(carpeta, *archivos)
+    cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si", "MEMO_TABLA_Z": z})
+    return cad, bandas
+
+
+def comandos(carpeta):
+    print("\n3. Los comandos usan la tabla")
+    rnd = random.Random(11)
+    # XYZ-Tools
+    for modo, prof in (("Profundidad", True), ("Cota", False)):
+        cad, bandas = preparar(carpeta, "XYZ", z=modo)
+        cfg = f(cad, "xyzt:put", "palette", "2", f(cad, "xyzt:put", "prefix", "XYZ", f(cad, "xyzt:defaults")))
+        clases = f(cad, "xyzt:classes", cfg, None, "L01")
+        malos = []
+        for z in zs_prueba(bandas, rnd):
+            i = f(cad, "xyzt:class-index", z, clases, "0")
+            if i is None or tuple(py(clases)[i][3]) != bandas[banda_py(bandas, z, prof) - 1][1]:
+                malos.append(z)
+        chk(not malos, "XYZ-Tools, %s: cada Z en la clase con el color de su banda, también fuera de los límites comunes" % modo)
+        nombres = [c[0] for c in py(clases)]
+        chk(nombres[0] == "XYZ_L01_BAJO" and nombres[1] == "XYZ_L01_01" and nombres[-1] == "XYZ_L01_ALTO" and len(nombres) == 37,
+            "XYZ-Tools: 37 clases, capas XYZ_L01_BAJO, _01... _ALTO de la Z menor a la mayor")
+    cad, bandas = preparar(carpeta, "XYZ")
+    cad.env["MEMO_TABLA_USAR"] = "No"
+    cfg = f(cad, "xyzt:put", "palette", "0", f(cad, "xyzt:defaults"))
+    # MALLA-PUNTOS
+    cad, bandas = preparar(carpeta, "MALLA")
+    res = py(f(cad, "mp-generar-capas", -4.0, -0.5, 10, None, "MALLA"))
+    capas = res[0]
+    ok = all(tuple(capas[f(cad, "memo:tc-indice-z", z) - 1][3]) == bandas[banda_py(bandas, z, True) - 1][1]
+             for z in [rnd.uniform(-7, 2) for _ in range(200)])
+    chk(len(capas) == 37 and ok and -1e9 < capas[0][1] <= -4.0 and -0.5 <= capas[-1][2] < 1e9,
+        "MALLA-PUNTOS: 37 rangos de la tabla; cada Z con el color de su banda; la leyenda dentro del rango de los puntos")
+    cad.env["MEMO_TABLA_USAR"] = "No"
+    chk(len(py(f(cad, "mp-generar-capas", -4.0, -0.5, 10, None, "MALLA"))[0]) == 10, "sin tabla: los 10 rangos de siempre")
+    # CPEC
+    cad, bandas = preparar(carpeta, "CPEC")
+    pts = [(cad.punto("P", float(i), 0.0, -rnd.uniform(-1.5, 7)), None) for i in range(40)]
+    cad.selecciones.append(lambda e: True)
+    cad.comando("CPEC")
+    malos = [p for p, _ in pts if tc(cad, p) != bandas[banda_py(bandas, campo(cad.ents[p.i][1], 10)[2], True) - 1][1]
+             or campo(cad.ents[p.i][1], 62) != 256]
+    chk(not malos and not cad.kw, "CPEC: 40 puntos con el color verdadero de su banda, sin preguntar la escala")
+    # ECN
+    cad, bandas = preparar(carpeta, "ECN", z="Cota")
+    curva = cad.ent([dot(0, "LWPOLYLINE"), dot(8, "CURVAS"), dot(62, 3), dot(38, 2.3)]) if hasattr(cad, "ent") else None
+    if curva is None:
+        cad.ents.append([Ename(len(cad.ents)), [dot(0, "LWPOLYLINE"), dot(8, "CURVAS"), dot(62, 3), dot(38, 2.3)], None, True])
+        curva = cad.ents[-1][0]
+    color = py(f(cad, "elev-to-color", 2.3, 0.0, 5.0))
+    f(cad, "set-entity-color", curva, f(cad, "elev-to-color", 2.3, 0.0, 5.0))
+    chk(tuple(color) == bandas[banda_py(bandas, 2.3, False) - 1][1] and tc(cad, curva) == tuple(color),
+        "ECN: la curva de cota 2.3 toma el color de su banda")
+    chk(py(f(cad, "ecn:color-de", curva, 1)) == (420, cad.ents[curva.i][1] and campo(cad.ents[curva.i][1], 420)),
+        "ECN: una etiqueta nueva toma el color verdadero de su curva")
+    f(cad, "c:ECN-LIMPIA")
+    chk(campo(cad.ents[curva.i][1], 62) == 3 and campo(cad.ents[curva.i][1], 420) is None, "ECN-LIMPIA le regresa su color 3, sin color verdadero")
+    cad.env["MEMO_TABLA_USAR"] = "No"
+    chk(f(cad, "elev-to-color", 2.3, 0.0, 5.0) == 4, "sin tabla: los colores de siempre de ECN")
+    # COLZ
+    cad, bandas = preparar(carpeta, "COLZ")
+    ui = f(cad, "ccnh:con-tabla", f(cad, "ccn:defaults"))
+    chk(f(cad, "ccn:get", "palette", ui) == "2" and f(cad, "ccn:get", "zmode", ui) == "1", "COLZ abre con la tabla y Z = profundidad")
+    ui2 = f(cad, "ccn:put", "palette", "0", ui)
+    chk(f(cad, "ccnh:con-tabla", ui2) == ui2, "si el usuario escoge otra paleta en COLZ, no se le cambia mientras la tabla siga igual")
+    f(cad, "ccnh:sincronizar", f(cad, "ccn:put", "zmode", "0", ui))
+    chk(cad.env.get("MEMO_TABLA_Z") == "Cota" and cad.env.get("MEMO_TABLA_USAR") == "Si",
+        "colorear en COLZ con la tabla y Z = cota: los demás comandos usan la misma Z")
+
+
+def main():
+    carpeta = tempfile.mkdtemp(prefix="tcolor_")
+    try:
+        lib(carpeta)
+        tcolor(carpeta)
+        comandos(carpeta)
+    finally:
+        shutil.rmtree(carpeta, ignore_errors=True)
+    print("\n" + ("TODO BIEN" if not FALLAS else "%d FALLAS:\n  - " % len(FALLAS) + "\n  - ".join(FALLAS)))
+    return 1 if FALLAS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

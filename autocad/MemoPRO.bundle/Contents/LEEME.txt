@@ -1,4 +1,4 @@
-﻿MemoPRO 3.2.18
+﻿MemoPRO 3.2.19
 ========================================
 
 AutoCAD 2018 o posterior y ZWCAD 2018 o posterior, en inglés o en español.
@@ -61,6 +61,7 @@ Archivos LISP incluidos y sus comandos:
   Batimetria/BNP_BordesNube.lsp                 BNP BORDESNUBE
   Batimetria/HYP_LineasBordes.lsp               LNWP LNWT RLNW ILNW ELNW IBRD EBRD
   Batimetria/RSON_ReducirSondajes.lsp           RSON
+  Batimetria/TCOLOR_TablaColores.lsp            TCOLOR
   Bloques/IBC_BloquesEnCapa.lsp                 IBC
   Bloques/IBCZ_BloquesEnCapaEscala.lsp          IBCZ ARBOLES RAP DES IBPV IBTM CFE VERBLOQUES VERCAPAS CONFIGESCALAS
   Bloques/IBM_BloquesMultiples.lsp              IBM

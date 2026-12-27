@@ -1,5 +1,6 @@
-;;; MemoPRO 3.2.18 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.19 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Elevaci?n_Curvas_Nivel  ( ECN ).lsp
+;;; Parches aplicados: tabla-color
 
 ;;; ===========================================================
 ;;; ECN v9.0 - Elevacion Curvas de Nivel
@@ -129,7 +130,7 @@
   md
 )
 
-(defun set-entity-color (ent color / edata new)
+(defun ecn:color-aci (ent color / edata new)
   (setq edata (entget ent))
   (if (not (assoc ent *colored-ents*))
     (setq *colored-ents*
@@ -151,7 +152,7 @@
   (entupd ent)
 )
 
-(defun elev-to-color (elev e-min e-max / ratio)
+(defun ecn:elev-aci (elev e-min e-max / ratio)
   (if (<= (- e-max e-min) 0.0)
     3
     (progn
@@ -631,7 +632,7 @@
               (cons 1 text)
               (cons 40 height)
               (cons 50 ang)
-              (cons 62 color)
+              (ecn:color-de ent color)
               (cons 7 *label-text-style*)
               (cons 72 1)
               (cons 73 2)
@@ -686,7 +687,7 @@
                 (cons 1 text)
                 (cons 40 height)
                 (cons 50 ang)
-                (cons 62 color)
+                (ecn:color-de ent color)
                 (cons 7 *label-text-style*)
                 (cons 72 1)
                 (cons 73 2)
@@ -1048,7 +1049,7 @@
                               (cons 1 text)
                               (cons 40 height)
                               (cons 50 ang)
-                              (cons 62 color)
+                              (ecn:color-de ent color)
                               (cons 7 *label-text-style*)
                               (cons 72 1)
                               (cons 73 2)
@@ -1548,3 +1549,20 @@
 (princ "\n     ECN-CONFIG        - Configurar parametros")
 (princ "\n     ETM               - Atajo para ECN-ETIQM")
 (princ)
+
+(defun ecn:color-de (curva color / tc)
+  (if (and curva (setq tc (cdr (assoc 420 (entget curva))))) (cons 420 tc) (cons 62 color)))
+;;; MemoPRO 3.2.19: con la tabla de colores activa (TCOLOR), curvas y etiquetas
+;;; toman el color de la banda de su elevación (color verdadero).
+(defun elev-to-color (elev e-min e-max)
+  (if (and memo:tc-usar-p (memo:tc-usar-p)) (memo:tc-rgb elev) (ecn:elev-aci elev e-min e-max)))
+(defun set-entity-color (ent color / edata)
+  (if (and color (listp color))
+    (progn
+      (setq edata (entget ent))
+      (if (not (assoc ent *colored-ents*))
+        (setq *colored-ents* (cons (cons ent (assoc 62 edata)) *colored-ents*)))
+      (memo:tc-colorear ent color))
+    (progn
+      (if memo:tc-quitar-420 (memo:tc-quitar-420 ent color))
+      (ecn:color-aci ent color))))

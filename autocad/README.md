@@ -31,6 +31,10 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.19
+
+* **Tabla de colores para todos: `TCOLOR`**, *Tabla de colores* en la parte que se despliega de *Batimetría* y de *Topografía*. Eliges una tabla `.HCF` de HYPACK y si la Z es profundidad o cota, y con ella colorean **COLZ, XYZ-Tools (IXYZ), MALLA-PUNTOS, CPEC y ECN**. También lista las bandas y dibuja la leyenda. Detalles en [docs/TCOLOR_TablaColores.md](docs/TCOLOR_TablaColores.md).
+
 ## Novedades 3.2.18
 
 * **Reducir sondajes: `RSON`**, *Reducir sondajes* en la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *Más comandos*). Reduce sondajes ya dibujados (puntos con su etiqueta, etiquetas solas y bloques con atributo): **sin encimar etiquetas** para el plano, del más somero al más profundo, o **uno por celda** (somero, profundo, centro o primero). Los quitados pasan a una capa `_ELIMINADOS` apagada o se borran; un `U` deshace. Detalles en [docs/RSON_ReducirSondajes.md](docs/RSON_ReducirSondajes.md).
@@ -287,7 +291,7 @@ En el cuadro de `MALLA-PUNTOS` (`MLL`), con *Puntos con elevación*, hay dos cas
 | Carpeta | Contenido |
 |---|---|
 | `originales/` | Los LISP tal como estaban (no se editan) |
-| `fuente/` | Código nuevo o corregido: `MEMO_Lib.lsp` (biblioteca), `MEMO_Unificados.lsp`, áreas, la red de triángulos de la malla (`MEMO_MallaTIN.lsp`), `BNP_BordesNube.lsp`, `ORTO_Ortofotos.lsp`, `HYP_LineasBordes.lsp`, `RSON_ReducirSondajes.lsp`, `CCN_HCF.lsp`... |
+| `fuente/` | Código nuevo o corregido: `MEMO_Lib.lsp` (biblioteca), `MEMO_Unificados.lsp`, áreas, la red de triángulos de la malla (`MEMO_MallaTIN.lsp`), `BNP_BordesNube.lsp`, `ORTO_Ortofotos.lsp`, `HYP_LineasBordes.lsp`, `RSON_ReducirSondajes.lsp`, `TCOLOR_TablaColores.lsp`, `CCN_HCF.lsp`... |
 | `en_prueba/` | Comandos sueltos en prueba (se cargan con APPLOAD); pasan a `fuente/` y al catálogo cuando funcionan |
 | `herramientas/catalogo.py` | **Fuente de verdad**: archivos, parches, comandos, iconos, fichas y configuración |
 | `herramientas/construir_bundle.py` | Genera el bundle, el CUIX, el menú de ZWCAD, el cargador, el instalador de ZWCAD, los iconos, la lista de pruebas y el ZIP |
