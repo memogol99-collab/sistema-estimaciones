@@ -32,7 +32,7 @@ import iconos
 import compat  # noqa: E402
 import copiar_tin  # noqa: E402
 
-VERSION = "3.2.15"
+VERSION = "3.2.16"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -2262,7 +2262,19 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.15: COLZ, colores por Z con tablas de HYPACK (probar primero)
+## 1. Lo nuevo en 3.2.16: líneas planeadas y bordes de HYPACK (probar primero)
+
+En la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *Batimetría* → *Más comandos*) están `LNWP`, `LNWT`, `RLNW`, `ILNW`, `ELNW`, `IBRD` y `EBRD`. Es el mismo `HYP_LineasBordes.lsp` v1.2 que se probó aparte.
+
+| # | Qué hacer | Qué debe pasar | ¿Bien? |
+|---|---|---|---|
+| L1 | Si cargabas `HYP_LineasBordes.lsp` con `APPLOAD` o en el *Conjunto de inicio*, quítalo de ahí. Ficha *MemoPRO*, grupo *Batimetría*: flecha de abajo del panel | Aparecen *Líneas paralelas*, *Transversales*, *Recortar líneas*, *Importar .LNW*, *Exportar .LNW*, *Importar borde* y *Exportar borde*, después de *Bordes de nube* | |
+| L2 | *Transversales* (`LNWT`) sobre un eje → `Recortar` → elegir un polígono → *Dentro* → *Si* (alargar) → Enter | Las transversales quedan de borde a borde del polígono, con el cadenamiento en su nuevo inicio; ofrece exportar el .LNW | |
+| L3 | `ILNW` con un .LNW de HYPACK, luego `ELNW` | Se dibujan con su nombre; el archivo exportado abre igual en HYPACK | |
+| L4 | `IBRD` con un borde Outside (isla) y luego `EBRD` | Queda en la capa *HYP_BORDE_OUTSIDE*; al exportarlo propone *Fuera* y HYPACK lo abre como Outside | |
+| L5 | ZWCAD: menú *MemoPRO* → *Batimetría* → *Más comandos* → *Transversales* | Funciona igual que en AutoCAD | |
+
+## 1c. Lo nuevo en 3.2.15: COLZ, colores por Z con tablas de HYPACK
 
 El comando para colorear curvas, puntos y textos por elevación ahora se llama `COLZ` (el botón de *Topografía* y de *Batimetría*). `CCN` y `CCNT` siguen funcionando igual. En el cuadro hay tres cosas nuevas:
 

@@ -31,6 +31,17 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.16
+
+* **HYPACK: líneas planeadas (.LNW) y bordes (.BRD)**, en la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *Más comandos*). Es el `HYP_LineasBordes.lsp` v1.2 que se probó aparte: si lo cargabas con `APPLOAD` o en el *Conjunto de inicio*, ya no hace falta. Detalles en [docs/HYP_LineasBordes.md](docs/HYP_LineasBordes.md).
+  * `LNWP` líneas paralelas a un eje y `LNWT` transversales con su cadenamiento (0+020); se pueden recortar a un polígono o ajustar a su borde (alargar las que no llegan y cortar las que se pasan) y exportar a .LNW.
+  * `RLNW` recorta o ajusta al borde líneas ya dibujadas; el rótulo del nombre se mueve con la línea.
+  * `ILNW` / `ELNW` importan y exportan .LNW; `IBRD` / `EBRD` importan y exportan bordes .BRD, Inside u Outside (islas), con 2 decimales como HYPACK.
+
+## Novedades 3.2.15
+
+* **`COLZ`** (*Color por Z*, el botón que antes era `CCN`; `CCN` y `CCNT` siguen funcionando): colorea con una **tabla de color de HYPACK (.HCF)**, con las mismas bandas y colores que en HYPACK; guarda las bandas de cualquier paleta como .HCF; y toma la Z como cota o como profundidad (Z negativa = hondo).
+
 ## Novedades 3.2.14
 
 * *Bordes de nube* (`BNP`) pasa al grupo *Batimetría* (en la parte que se despliega y en *Más comandos*); antes estaba en *Nube de Puntos*.
@@ -263,7 +274,7 @@ En el cuadro de `MALLA-PUNTOS` (`MLL`), con *Puntos con elevación*, hay dos cas
 | Carpeta | Contenido |
 |---|---|
 | `originales/` | Los LISP tal como estaban (no se editan) |
-| `fuente/` | Código nuevo o corregido: `MEMO_Lib.lsp` (biblioteca), `MEMO_Unificados.lsp`, áreas, la red de triángulos de la malla (`MEMO_MallaTIN.lsp`), `BNP_BordesNube.lsp`, `ORTO_Ortofotos.lsp`... |
+| `fuente/` | Código nuevo o corregido: `MEMO_Lib.lsp` (biblioteca), `MEMO_Unificados.lsp`, áreas, la red de triángulos de la malla (`MEMO_MallaTIN.lsp`), `BNP_BordesNube.lsp`, `ORTO_Ortofotos.lsp`, `HYP_LineasBordes.lsp`, `CCN_HCF.lsp`... |
 | `en_prueba/` | Comandos sueltos en prueba (se cargan con APPLOAD); pasan a `fuente/` y al catálogo cuando funcionan |
 | `herramientas/catalogo.py` | **Fuente de verdad**: archivos, parches, comandos, iconos, fichas y configuración |
 | `herramientas/construir_bundle.py` | Genera el bundle, el CUIX, el menú de ZWCAD, el cargador, el instalador de ZWCAD, los iconos, la lista de pruebas y el ZIP |

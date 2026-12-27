@@ -320,6 +320,27 @@ def g_borde(d):
     d.line(isla + [isla[0]], fill=B, width=10, joint="curve")
 
 
+def g_lineas_par(d):
+    # eje grueso y líneas planeadas paralelas
+    for k, y in enumerate((52, 100, 148, 196)):
+        d.line([40, y, 216, y], fill=B, width=22 if k == 1 else 10)
+
+
+def g_lineas_trans(d):
+    # eje y transversales con sus marcas de cadenamiento
+    d.line([28, 128, 228, 128], fill=B, width=20)
+    for x in (56, 102, 148, 194):
+        d.line([x, 44, x, 212], fill=B, width=10)
+
+
+def g_lineas_recorte(d):
+    # polígono y las líneas sólo dentro de él
+    poli = [(64, 40), (208, 72), (188, 212), (48, 180)]
+    d.line(poli + [poli[0]], fill=B, width=10, joint="curve")
+    for y, (x1, x2) in zip((80, 124, 168), ((60, 198), (55, 193), (51, 188))):
+        d.line([x1, y, x2, y], fill=B, width=14)
+
+
 GLIFOS = {k[2:]: v for k, v in globals().items() if k.startswith("g_")}
 
 

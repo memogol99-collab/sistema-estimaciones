@@ -31,7 +31,8 @@ import probar_xyz as PX  # noqa: E402
 from minilisp import Sym  # noqa: E402
 from probar_xyz import Abortar, Ename, campo, dot  # noqa: E402
 
-FUENTE = os.path.join(os.path.dirname(AQUI), "en_prueba", "HYP_LineasBordes.lsp")
+FUENTE = os.path.join(os.path.dirname(AQUI), "fuente", "HYP_LineasBordes.lsp")
+LSP = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Batimetria", "HYP_LineasBordes.lsp")
 FALLAS = []
 T = Sym("T")
 
@@ -219,8 +220,20 @@ def copia_cp1252(carpeta):
 
 
 def nuevo(carpeta):
-    cad = CAD(carpeta, copia_cp1252(carpeta))
-    return cad
+    """Se prueba el archivo del bundle (el que carga MemoPRO)."""
+    return CAD(carpeta, LSP)
+
+
+def bundle():
+    """El archivo del bundle: el de fuente/ en ANSI (Windows-1252) con CRLF y el encabezado de la versión."""
+    version = re.search(r'^VERSION = "([^"]+)"', open(os.path.join(AQUI, "construir_bundle.py"), encoding="utf-8").read(),
+                        re.M).group(1)
+    datos = open(LSP, "rb").read()
+    fuente = open(FUENTE, encoding="utf-8").read().replace("\r\n", "\n").replace("\n", "\r\n").encode("cp1252")
+    cab = ("Origen: @fuente/HYP_LineasBordes.lsp" in datos.decode("latin-1")
+           and datos.startswith((";;; MemoPRO %s - archivo generado" % version).encode()))
+    chk(cab and datos.endswith(fuente) and datos.count(b"\n") == datos.count(b"\r\n"),
+        "el archivo del bundle (MemoPRO %s) está al día con fuente/HYP_LineasBordes.lsp, en ANSI y con CRLF" % version)
 
 
 def py(x):
@@ -925,6 +938,7 @@ def main():
     carpeta = tempfile.mkdtemp(prefix="hyp_")
     try:
         estructura(carpeta)
+        bundle()
         funciones(carpeta)
         comandos(carpeta)
         costo(carpeta)

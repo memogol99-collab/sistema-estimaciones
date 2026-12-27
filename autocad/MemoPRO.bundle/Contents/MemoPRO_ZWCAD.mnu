@@ -1,4 +1,4 @@
-//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.15 para ZWCAD (menú clásico)
+//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.16 para ZWCAD (menú clásico)
 //  Archivo generado por construir_bundle.py: no editar a mano.
 //  Se carga con MEMO_MENU (o con MemoPRO_Instalar.lsp).
 ***MENUGROUP=MemoPRO_ZW
@@ -115,6 +115,13 @@ ID_ZP_X_Y [Coord. polígono (X-Y)]^C^CX-Y;
 ID_ZP_COLZ_2 [Color por Z (COLZ)]^C^CCOLZ;
 ID_ZW_M105 [->Más comandos]
 ID_ZP_BNP [Bordes de nube (BNP)]^C^CBNP;
+ID_ZP_LNWP [Líneas paralelas (LNWP)]^C^CLNWP;
+ID_ZP_LNWT [Transversales (LNWT)]^C^CLNWT;
+ID_ZP_RLNW [Recortar líneas (RLNW)]^C^CRLNW;
+ID_ZP_ILNW [Importar .LNW (ILNW)]^C^CILNW;
+ID_ZP_ELNW [Exportar .LNW (ELNW)]^C^CELNW;
+ID_ZP_IBRD [Importar borde (IBRD)]^C^CIBRD;
+ID_ZP_EBRD [Exportar borde (EBRD)]^C^CEBRD;
 ID_ZP_XYZ [XYZ-Tools (XYZ)]^C^CXYZ;
 ID_ZP_IXYZ [Importar XYZ (IXYZ)]^C^CIXYZ;
 ID_ZP_PZ [Procesar XYZ (PZ)]^C^CPZ;
@@ -127,10 +134,10 @@ ID_ZP_ZM [Z mín/máx (ZM)]^C^CZM;
 ID_ZP_XYZLOTES [Lotes (XYZLOTES)]^C^CXYZLOTES;
 ID_ZP_XYZBORRAR [Borrar lote (XYZBORRAR)]^C^CXYZBORRAR;
 ID_ZP_XYZAYUDA [<-<-Ayuda XYZ (XYZAYUDA)]^C^CXYZAYUDA;
-ID_ZW_M119 [->Bloques]
+ID_ZW_M126 [->Bloques]
 ID_ZP_IBM [Bloques múltiples (IBM)]^C^CIBM;
 ID_ZP_IBC [Bloques en capa (IBC)]^C^CIBC;
-ID_ZW_M122 [->Más comandos]
+ID_ZW_M129 [->Más comandos]
 ID_ZP_IBCZ [Bloques escala (IBCZ)]^C^CIBCZ;
 ID_ZP_ARBOLES [Árboles (ARBOLES)]^C^CARBOLES;
 ID_ZP_RAP [RAP (RAP)]^C^CRAP;
@@ -141,12 +148,12 @@ ID_ZP_CFE [Poste CFE (CFE)]^C^CCFE;
 ID_ZP_VERBLOQUES [Ver bloques (VERBLOQUES)]^C^CVERBLOQUES;
 ID_ZP_VERCAPAS [Ver capas (VERCAPAS)]^C^CVERCAPAS;
 ID_ZP_CONFIGESCALAS [<-<-Ver escalas (CONFIGESCALAS)]^C^CCONFIGESCALAS;
-ID_ZW_M133 [->MEMO]
+ID_ZW_M140 [->MEMO]
 ID_ZP_MEMOPRO_2 [Todos los comandos (MEMOPRO)]^C^CMEMOPRO;
 ID_ZP_MEMO_AYUDA [Ayuda (MEMO_AYUDA)]^C^CMEMO_AYUDA;
 ID_ZP_MEMO_CONFIG [Configurar (MEMO_CONFIG)]^C^CMEMO_CONFIG;
 ID_ZP_MEMO_INFO [Info (MEMO_INFO)]^C^CMEMO_INFO;
-ID_ZW_M138 [->Más comandos]
+ID_ZW_M145 [->Más comandos]
 ID_ZP_MEMO_VERIFICAR [Verificar (MEMO_VERIFICAR)]^C^CMEMO_VERIFICAR;
 ID_ZP_MEMO_COMPILAR [Compilar (MEMO_COMPILAR)]^C^CMEMO_COMPILAR;
 ID_ZP_MEMO_QUITAR_ANTERIOR [Quitar menú viejo (MEMO_QUITAR_ANTERIOR)]^C^CMEMO_QUITAR_ANTERIOR;
@@ -330,6 +337,13 @@ ID_ZP_ECN_LISTA [ECN: lista curvas por capa/elevación.]
 ID_ZP_X_Y [Exporta las coordenadas X Y de una polilínea a TXT.]
 ID_ZP_COLZ_2 [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
 ID_ZP_BNP [Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.]
+ID_ZP_LNWP [Líneas planeadas de HYPACK paralelas a un eje (línea o polilínea): separación, lado, cantidad, nombres; se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.]
+ID_ZP_LNWT [Líneas planeadas de HYPACK transversales a un eje, nombradas con su cadenamiento (0+020); se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.]
+ID_ZP_RLNW [Recorta líneas planeadas ya dibujadas a un polígono (lo de adentro, o lo de afuera con un borde Outside) o las ajusta a su borde; el rótulo del nombre se mueve al nuevo inicio.]
+ID_ZP_ILNW [Importa las líneas planeadas de un archivo .LNW de HYPACK, con su nombre.]
+ID_ZP_ELNW [Exporta líneas y polilíneas a un archivo .LNW de HYPACK (2 decimales, como HYPACK).]
+ID_ZP_IBRD [Importa un borde .BRD de HYPACK; Inside en la capa HYP_BORDE y Outside (islas) en HYP_BORDE_OUTSIDE.]
+ID_ZP_EBRD [Exporta una polilínea cerrada o círculo como borde .BRD de HYPACK, Inside (se quedan los puntos de adentro) u Outside (islas).]
 ID_ZP_XYZ [Menú principal de XYZ-Tools (importar, procesar, unir, exportar).]
 ID_ZP_IXYZ [Importa archivos XYZ con simbología por profundidad.]
 ID_ZP_PZ [Procesa puntos XYZ de un archivo o del dibujo: invertir, offset, rangos de Z, eliminar rango, Z mín/máx.]

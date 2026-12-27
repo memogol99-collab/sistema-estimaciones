@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.15 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.16 - archivo generado por construir_bundle.py
 ;;; Origen: @combinar
 ;;; Parches aplicados: combinado de 7 archivos
 

@@ -77,7 +77,8 @@ ARCHIVOS = [
     ("LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp",                "Batimetria/XYZ_Tools.lsp",                   ["xyz-dibujo"]),
     ("LISP_NubePuntos/PTO-INS-TEXTO  ( PIT ).lsp",             "Batimetria/PIT_PuntoInsTexto.lsp",           []),
     ("LISP_NubePuntos/perfil_transversal.lsp",                 "Batimetria/PERFIL_Transversal.lsp",          ["getfiled-c"]),
-    ("@fuente/BNP_BordesNube.lsp",                            "Batimetria/BNP_BordesNube.lsp",              []),   # 3.2.12 (lleva su copia de la red de MEMO_MallaTIN)
+    ("@fuente/BNP_BordesNube.lsp",                            "Batimetria/BNP_BordesNube.lsp",              []),
+    ("@fuente/HYP_LineasBordes.lsp",                          "Batimetria/HYP_LineasBordes.lsp",            []),   # 3.2.16: líneas .LNW y bordes .BRD de HYPACK   # 3.2.12 (lleva su copia de la red de MEMO_MallaTIN)
     # --- Bloques -----------------------------------------------------------
     ("LISP_Bloques/Insertar Bloques en Capa ( IBC ).lsp",      "Bloques/IBC_BloquesEnCapa.lsp",              ["compat-ibc"]),
     ("LISP_Bloques/Insertar Bloques en Capa ( IBCZ ).lsp",     "Bloques/IBCZ_BloquesEnCapaEscala.lsp",       ["renombrar:PV=IBPV", "renombrar:TM=IBTM", "compat-ibcz"]),
@@ -284,6 +285,7 @@ CATEGORIAS = {
     "puntos":     ("Puntos",      "#138D75"),
     "curvas":     ("Curvas",      "#117864"),
     "xyz":        ("Batimetría",  "#1F618D"),
+    "hypack":     ("HYPACK",      "#1A5276"),
     "perfil":     ("Perfiles",    "#2874A6"),
     "edicion":    ("Edición",     "#5D6D7E"),
     "bloques":    ("Bloques",     "#7D3C98"),
@@ -424,6 +426,13 @@ COMANDOS = {
     "RORTO":        ("Recortar ortofoto", "Recorta una ortofoto del dibujo con un polígono y guarda un archivo nuevo sólo con lo recortado, sin perder calidad (TIF, JP2, PNG o JPG); la original no se modifica. Usa GDAL (QGIS u OSGeo4W).", "orto_recorte", "imagen"),
     "BNP":          ("Bordes de nube",   "Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.", "borde", "puntos"),
     "BORDESNUBE":   ("Bordes de nube",   "Igual que BNP.", "borde", "puntos"),
+    "LNWP":         ("Líneas paralelas", "Líneas planeadas de HYPACK paralelas a un eje (línea o polilínea): separación, lado, cantidad, nombres; se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.", "lineas_par", "hypack"),
+    "LNWT":         ("Transversales",    "Líneas planeadas de HYPACK transversales a un eje, nombradas con su cadenamiento (0+020); se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.", "lineas_trans", "hypack"),
+    "RLNW":         ("Recortar líneas",  "Recorta líneas planeadas ya dibujadas a un polígono (lo de adentro, o lo de afuera con un borde Outside) o las ajusta a su borde; el rótulo del nombre se mueve al nuevo inicio.", "lineas_recorte", "hypack"),
+    "ILNW":         ("Importar .LNW",    "Importa las líneas planeadas de un archivo .LNW de HYPACK, con su nombre.", "import", "hypack"),
+    "ELNW":         ("Exportar .LNW",    "Exporta líneas y polilíneas a un archivo .LNW de HYPACK (2 decimales, como HYPACK).", "export", "hypack"),
+    "IBRD":         ("Importar borde",   "Importa un borde .BRD de HYPACK; Inside en la capa HYP_BORDE y Outside (islas) en HYP_BORDE_OUTSIDE.", "import", "hypack"),
+    "EBRD":         ("Exportar borde",   "Exporta una polilínea cerrada o círculo como borde .BRD de HYPACK, Inside (se quedan los puntos de adentro) u Outside (islas).", "export", "hypack"),
     # Perfil
     "PERFIL":       ("Perfil transv.",   "Genera secciones transversales batimétricas con retícula y área.", "perfil", "perfil"),
     # Edición
@@ -491,7 +500,7 @@ FICHAS = [
                        ["IORTO", "RORTO", "UPPA", "EXPORTAR-PUNTOS", "CPEC", "ECN-P", "ECN-M", "ECN-ETIQ", "ECN-ETIQM",
                         "ECN-RECOLOR", "ECN-DUPLICADOS", "ECN-CONFIG", "ECN-DESHACER", "ECN-LISTA"]),
         ("Batimetría", ["X-Y", "COLZ"],
-                       ["BNP", "XYZ", "IXYZ", "PZ", "P-Z", "XYZU", "EXYZ", "IZ", "OZ", "ZM",
+                       ["BNP", "LNWP", "LNWT", "RLNW", "ILNW", "ELNW", "IBRD", "EBRD", "XYZ", "IXYZ", "PZ", "P-Z", "XYZU", "EXYZ", "IZ", "OZ", "ZM",
                         "XYZLOTES", "XYZBORRAR", "XYZAYUDA"]),
         ("Bloques", ["IBM", "IBC"],
                     ["IBCZ", "ARBOLES", "RAP", "DES", "IBPV", "IBTM", "CFE", "VERBLOQUES", "VERCAPAS", "CONFIGESCALAS"]),
