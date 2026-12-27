@@ -1,5 +1,5 @@
 ;;; =====================================================================
-;;;  HYP_LineasBordes.lsp - Líneas planeadas y bordes de HYPACK (MemoPRO)  v1.1
+;;;  HYP_LineasBordes.lsp - Líneas planeadas y bordes de HYPACK (MemoPRO)  v1.2
 ;;;
 ;;;  Preparar en AutoCAD (o ZWCAD) lo que HYPACK necesita antes de salir a
 ;;;  levantar, y leer lo que ya está hecho en HYPACK:
@@ -14,6 +14,8 @@
 ;;;  ELNW  Exportar líneas y polilíneas a un .LNW (los arcos van en tramos).
 ;;;  RLNW  Recortar líneas planeadas ya dibujadas a un polígono (borde): se
 ;;;        queda la parte de adentro (o la de afuera, si el borde es Outside).
+;;;        Con Dentro también puede alargar hasta el borde las que no llegan
+;;;        (ajustar al borde: alarga y recorta).
 ;;;        LNWP y LNWT también recortan al dibujar (opción Recortar).
 ;;;  IBRD  Importar un borde .BRD de HYPACK (polilínea cerrada).
 ;;;  EBRD  Exportar una polilínea cerrada (o círculo) a un borde .BRD.
@@ -54,7 +56,7 @@
                       ("MEMO_HYP_PREF" . "L") ("MEMO_HYP_INICIO" . "1") ("MEMO_HYP_TEXTO" . "2.5")
                       ("MEMO_HYP_INTERVALO" . "20") ("MEMO_HYP_IZQ" . "50") ("MEMO_HYP_DER" . "50")
                       ("MEMO_HYP_CAD0" . "0") ("MEMO_HYP_EXTREMOS" . "Si") ("MEMO_HYP_TALT" . "No")
-                      ("MEMO_HYP_TPREF" . "") ("MEMO_HYP_TTEXTO" . "2.5") ("MEMO_HYP_CARPETA" . "")))
+                      ("MEMO_HYP_TPREF" . "") ("MEMO_HYP_TTEXTO" . "2.5") ("MEMO_HYP_CARPETA" . "") ("MEMO_HYP_AJUSTAR" . "Si")))
 
 (defun hyp:ajuste (k / v)
   (setq v (vl-catch-all-apply 'getenv (list k)))
@@ -422,9 +424,10 @@
 
 ;; Recorta la línea pts al polígono poli: las partes de adentro (o las de
 ;; afuera si fuera es T); lo que va justo sobre el borde se queda. Devuelve
-;; la lista de partes (cada una, sus puntos).
-(defun hyp:recortar (pts poli fuera / cerr l a b u cur piezas q p1 p2 len)
-  (setq cerr (append poli (list (car poli))) l pts)
+;; ((puntos s0 s1) ...): cada parte y dónde empieza y termina, medido a lo
+;; largo de la línea.
+(defun hyp:recortar-s (pts poli fuera / cerr l a b u cur s0 acum piezas p1 p2 len r)
+  (setq cerr (append poli (list (car poli))) l pts acum 0.0)
   (while (cdr l)
     (setq a (car l) b (cadr l) l (cdr l) len (distance a b))
     (if (> len 1e-9)
@@ -434,13 +437,33 @@
           (setq p1 (list (+ (car a) (* (car i) (car u))) (+ (cadr a) (* (car i) (cadr u))))
                 p2 (list (+ (car a) (* (cadr i) (car u))) (+ (cadr a) (* (cadr i) (cadr u)))))
           (if (caddr i)
-            (setq cur (if cur (cons p2 cur) (list p2 p1)))
-            (if cur (setq piezas (cons (reverse cur) piezas) cur nil)))))))
-  (if cur (setq piezas (cons (reverse cur) piezas)))
-  (setq l nil)
+            (if cur (setq cur (cons p2 cur)) (setq cur (list p2 p1) s0 (+ acum (car i))))
+            (if cur (setq piezas (cons (list (reverse cur) s0 (+ acum (car i))) piezas) cur nil))))))
+    (setq acum (+ acum len)))
+  (if cur (setq piezas (cons (list (reverse cur) s0 acum) piezas)))
   (foreach q (reverse piezas)
-    (if (> (hyp:largo q) 1e-6) (setq l (cons (hyp:limpiar q) l))))
-  (reverse l))
+    (if (> (hyp:largo (car q)) 1e-6) (setq r (cons (cons (hyp:limpiar (car q)) (cdr q)) r))))
+  (reverse r))
+
+(defun hyp:recortar (pts poli fuera) (mapcar 'car (hyp:recortar-s pts poli fuera)))
+
+;; Ajustar al borde: alarga la línea por sus dos extremos hasta más allá del
+;; polígono, la recorta, y se queda con las partes que tocan la línea
+;; original. Así las que no llegan se alargan hasta el borde y las que se
+;; pasan se cortan en él. (Sólo para Dentro.)
+(defun hyp:ajustar (pts poli / xs ys d total r)
+  (setq xs (append (mapcar 'car poli) (mapcar 'car pts)) ys (append (mapcar 'cadr poli) (mapcar 'cadr pts))
+        d (+ 1.0 (distance (list (apply 'min xs) (apply 'min ys)) (list (apply 'max xs) (apply 'max ys))))
+        total (+ (hyp:largo pts) d d))
+  (foreach q (hyp:recortar-s (hyp:extender pts d) poli nil)
+    (if (and (> (caddr q) (+ d 1e-6)) (< (cadr q) (- total d 1e-6))) (setq r (cons (car q) r))))
+  (reverse r))
+
+;; Recorte de una línea según rec = (polígono fuera-p ajustar-p)
+(defun hyp:recortar-con (pts rec)
+  (if (and (caddr rec) (not (cadr rec)))
+    (hyp:ajustar pts (car rec))
+    (hyp:recortar pts (car rec) (cadr rec))))
 
 ;; Aplica el recorte (poli fuera) a ((nombre pts) ...). Devuelve
 ;; (líneas quitadas partidas); las partes de más se llaman nombre-2, -3...
@@ -449,7 +472,7 @@
   (princ (strcat "\n  Recortando " (itoa (length lineas)) " líneas a un polígono de "
                  (itoa (length (car recorte))) " vértices..."))
   (foreach l lineas
-    (setq piezas (hyp:recortar (cadr l) (car recorte) (cadr recorte)) k 0)
+    (setq piezas (hyp:recortar-con (cadr l) recorte) k 0)
     (cond ((null piezas) (setq quitadas (1+ quitadas)))
           ((cdr piezas) (setq partidas (1+ partidas))))
     (foreach q piezas
@@ -997,7 +1020,7 @@
        (if (and r (>= (length (car r)) 2) (not (equal (hyp:limpiar (car r)) (car rec) 1e-9)))
          (progn
            (setq pts (if (cadr r) (append (car r) (list (car (car r)))) (car r))
-                 piezas (hyp:recortar pts (car rec) (cadr rec)))
+                 piezas (hyp:recortar-con pts rec))
            (if (not (and piezas (null (cdr piezas)) (equal (car piezas) (hyp:limpiar pts) 1e-6)))
              (setq cambios (cons (list e d pts piezas) cambios))))))
      (foreach c (reverse cambios)
@@ -1162,11 +1185,18 @@
       (setq lado (cond ((getkword (strcat "\n¿Qué parte de las líneas se queda? Fuera = borde Outside (islas) [Dentro/Fuera] <"
                                          lado ">: ")))
                        (lado)))
-      (list (cadr b) (= lado "Fuera")))))
+      (list (cadr b) (= lado "Fuera")
+            (if (= lado "Dentro")
+              (= "Si" (hyp:recordar-si "MEMO_HYP_AJUSTAR"
+                                       (hyp:si-no "\n¿Alargar hasta el borde las líneas que no llegan? (las que se pasan se cortan)"
+                                                  (hyp:ajuste "MEMO_HYP_AJUSTAR")))))))))
+
+(defun hyp:recordar-si (k v) (hyp:recordar k v) v)
 
 (defun hyp:txt-recorte (r)
   (if r
-    (strcat (if (cadr r) "fuera" "dentro") " de un polígono de " (itoa (length (car r))) " vértices")
+    (strcat (cond ((cadr r) "fuera") ((caddr r) "ajustar al borde") (T "dentro"))
+            " de un polígono de " (itoa (length (car r))) " vértices")
     "no"))
 
 (defun c:EBRD (/ *error* b pts p f lado)
@@ -1194,5 +1224,5 @@
          (princ (strcat "\nNo se pudo escribir " f " (¿abierto en otro programa?)."))))))
   (hyp:fin))
 
-(princ "\nMemoPRO HYPACK v1.1: LNWP (paralelas), LNWT (transversales), RLNW (recortar), ILNW/ELNW (líneas .LNW), IBRD/EBRD (bordes .BRD).")
+(princ "\nMemoPRO HYPACK v1.2: LNWP (paralelas), LNWT (transversales), RLNW (recortar), ILNW/ELNW (líneas .LNW), IBRD/EBRD (bordes .BRD).")
 (princ)

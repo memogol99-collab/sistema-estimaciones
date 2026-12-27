@@ -586,7 +586,7 @@ def recorte(carpeta):
     eje = cad.lwpoly([(0, 50), (100, 50)])
     pol = cad.lwpoly([(0, 0), (100, 0), (100, 100), (60, 100), (60, 30), (40, 30), (40, 100), (0, 100)], cerrada=True)
     cad.responder([eje, [0.0, 50.0, 0.0]], "Intervalo", 10.0, "Largo", 80.0, 80.0, "Extremos", "No",
-                  "Recortar", [pol, [0.0, 0.0, 0.0]], None, None, "Si", "No")
+                  "Recortar", [pol, [0.0, 0.0, 0.0]], None, "No", None, "Si", "No")
     cad.comando("LNWT")
     t = cad.vivas("LWPOLYLINE", "HYP_TRANSVERSALES")
     nombres = [CAD.nombre(x) for x in t]
@@ -605,7 +605,7 @@ def recorte(carpeta):
     isla = cad2.lwpoly([(40, 0), (60, 0), (60, 40), (40, 40)], cerrada=True, capa="BORDE_ISLAS")
     marco = cad2.lwpoly([(0, 0), (100, 0), (100, 100), (0, 100)], cerrada=True)
     cad2.selecciones.append(lambda e: True)
-    cad2.responder([marco, [0.0, 0.0, 0.0]], None)
+    cad2.responder([marco, [0.0, 0.0, 0.0]], None, "No")
     cad2.comando("RLNW")
     l = cad2.vivas("LWPOLYLINE", "HYP_LINEAS")
     chk(sorted(CAD.nombre(x) for x in l) == ["A", "C"] and mismos_puntos(CAD.pts([x for x in l if CAD.nombre(x) == "A"][0]),
@@ -631,6 +631,92 @@ def recorte(carpeta):
     cad2.comando("ELNW")
     chk([x[4:] for x in renglones(salida) if x.startswith("LNN")] == ["A", "A-2", "C"], "ELNW después de recortar: A, A-2, C")
     chk(cad2.marcas.count("inicio") == cad2.marcas.count("fin"), "deshacer: cada inicio con su fin")
+
+    # Ajustar al borde: alargar las que no llegan y cortar las que se pasan
+    print("\n5. Ajustar al borde (alargar y recortar)")
+    rec = [cuadro, None, T]
+    chk(py(f("hyp:recortar-con", [[20.0, 50.0], [80.0, 50.0]], rec)) == [[[0.0, 50.0], [100.0, 50.0]]],
+        "una línea corta adentro se alarga hasta los dos lados")
+    chk(py(f("hyp:recortar-con", [[-50.0, 50.0], [80.0, 50.0]], rec)) == [[[0.0, 50.0], [100.0, 50.0]]],
+        "una que se pasa por un lado y no llega al otro: se corta y se alarga")
+    chk(py(f("hyp:recortar-con", [[-50.0, 50.0], [150.0, 50.0]], rec)) == [[[0.0, 50.0], [100.0, 50.0]]],
+        "una que se pasa por los dos: sólo se corta")
+    chk(f("hyp:recortar-con", [[120.0, 50.0], [130.0, 50.0]], rec) is None, "una que queda toda afuera: se quita (aunque su prolongación cruce)")
+    r = py(f("hyp:recortar-con", [[22.0, 20.0], [28.0, 20.0]], [u, None, T]))
+    chk(r == [[[20.0, 20.0], [30.0, 20.0]]], "en la U: se alarga sólo hasta el brazo donde está, no al otro")
+    r = py(f("hyp:recortar-con", [[5.0, 20.0], [25.0, 20.0]], [u, None, T]))
+    chk(r == [[[0.0, 20.0], [10.0, 20.0]], [[20.0, 20.0], [30.0, 20.0]]], "en la U, una que cruza el hueco: dos partes alargadas")
+    r = py(f("hyp:recortar-con", [[10.0, 50.0], [50.0, 50.0], [50.0, 90.0]], rec))
+    chk(r == [[[0.0, 50.0], [50.0, 50.0], [50.0, 100.0]]], "una polilínea se alarga en la dirección de su primer y último tramo")
+    chk(py(f("hyp:recortar-con", [[20.0, 50.0], [80.0, 50.0]], [cuadro, None, None])) == [[[20.0, 50.0], [80.0, 50.0]]],
+        "sin ajustar no se alarga")
+    chk(py(f("hyp:recortar-con", [[20.0, 50.0], [80.0, 50.0]], [cuadro, T, T])) is None,
+        "Fuera no alarga (quedaría infinita): sólo recorta")
+    # al azar: lo que queda está dentro, toca el borde en sus extremos, y contiene lo de adentro de la original
+    malas = 0
+    for k in range(60):
+        n = rnd.randint(5, 14)
+        cx, cy = rnd.uniform(-1e4, 1e4), rnd.uniform(-1e4, 1e4)
+        poli = [[cx + rr * math.cos(2 * math.pi * i / n), cy + rr * math.sin(2 * math.pi * i / n)]
+                for i in range(n) for rr in [rnd.uniform(30, 120)]]
+        a = [cx + rnd.uniform(-60, 60), cy + rnd.uniform(-60, 60)]
+        ang = rnd.uniform(0, 2 * math.pi)
+        b = [a[0] + 40 * math.cos(ang), a[1] + 40 * math.sin(ang)]
+        piezas = py(f("hyp:recortar-con", [a, b], [poli, None, T])) or []
+        borde = lambda q: min(dist_seg(q, poli[i], poli[(i + 1) % n]) for i in range(n)) < 1e-6  # noqa: E731
+        bien = all(borde(q[0]) and borde(q[-1]) for q in piezas)
+        bien = bien and sum(largo(q) for q in piezas) >= largo_dentro_py([a, b], poli) - 1e-6
+        for q in piezas:
+            for x, y in zip(q, q[1:]):
+                bien = bien and (dentro(((x[0] + y[0]) / 2, (x[1] + y[1]) / 2), poli) or borde(((x[0] + y[0]) / 2, (x[1] + y[1]) / 2)))
+        malas += 0 if bien else 1
+    chk(malas == 0, "60 al azar: cada parte va de borde a borde, adentro, y cubre lo que había adentro (%d malas)" % malas)
+
+    # LNWT con ajustar: transversales cortas llegan al borde de un polígono irregular
+    cad3 = nuevo(carpeta)
+    eje = cad3.lwpoly([(0, 50), (100, 50)])
+    pol = cad3.lwpoly([(-10, 0), (110, 10), (110, 90), (-10, 120)], cerrada=True)
+    cad3.responder([eje, [0.0, 50.0, 0.0]], "Intervalo", 50.0, "Largo", 5.0, 5.0, "Extremos", "No",
+                   "Recortar", [pol, [0.0, 0.0, 0.0]], None, "Si", None, "Si", "No")
+    cad3.comando("LNWT")
+    t = cad3.vivas("LWPOLYLINE", "HYP_TRANSVERSALES")
+    chk(len(t) == 3 and all(any(cerca(min(dist_seg(q, a, b) for a, b in zip(PP, PP[1:] + PP[:1])), 0.0) for q in [CAD.pts(x)[0]])
+                            and cerca(min(dist_seg(CAD.pts(x)[1], a, b) for a, b in zip(PP, PP[1:] + PP[:1])), 0.0) for x in t
+                            for PP in [[(-10, 0), (110, 10), (110, 90), (-10, 120)]]),
+        "LNWT ajustar: transversales de 5 m se alargan hasta el borde (los dos extremos en el borde)")
+    chk(any("ajustar al borde" in x for x in cad3.salida) and cad3.env.get("MEMO_HYP_AJUSTAR") == "Si",
+        "el menú dice ajustar al borde y se recuerda")
+
+    def rotulo_en_inicio(c, capa):
+        """Cada línea con su rótulo junto a su inicio (medio texto antes), y ningún rótulo suelto."""
+        lineas = c.vivas("LWPOLYLINE", capa)
+        textos = c.vivas("TEXT", "HYP_NOMBRES")
+        if len(textos) != len(lineas):
+            return False
+        for x in lineas:
+            q = CAD.pts(x)[0]
+            t = [y for y in textos if campo(y[1], 1) == CAD.nombre(x)]
+            if len(t) != 1 or math.dist((campo(t[0][1], 11)[0], campo(t[0][1], 11)[1]), q) > campo(t[0][1], 40):
+                return False
+        return True
+    chk(rotulo_en_inicio(cad3, "HYP_TRANSVERSALES"), "LNWT ajustar: cada rótulo de cadenamiento en el nuevo inicio de su línea")
+
+    # RLNW con ajustar: líneas importadas con rótulo; unas se alargan, otras se cortan
+    cad4 = nuevo(carpeta)
+    lnw = os.path.join(carpeta, "aj.lnw")
+    open(lnw, "w").write("LNS 3\nLIN 2\nPTS 30 20\nPTS 70 20\nLNN 0+020\nEOL\n"
+                         "LIN 2\nPTS -40 50\nPTS 60 50\nLNN 0+050\nEOL\nLIN 2\nPTS 50 60\nPTS 50 300\nLNN 0+080\nEOL\n")
+    cad4.responder(lnw, "Si", 2.0)
+    cad4.comando("ILNW")
+    marco = cad4.lwpoly([(0, 0), (100, 0), (100, 100), (0, 100)], cerrada=True)
+    cad4.selecciones.append(lambda e: str(campo(e[1], 8)) == "HYP_LINEAS")
+    cad4.responder([marco, [0.0, 0.0, 0.0]], None, "Si")
+    cad4.comando("RLNW")
+    l = {CAD.nombre(x): CAD.pts(x) for x in cad4.vivas("LWPOLYLINE", "HYP_LINEAS")}
+    chk(mismos_puntos(l.get("0+020"), [(0, 20), (100, 20)]) and mismos_puntos(l.get("0+050"), [(0, 50), (100, 50)])
+        and mismos_puntos(l.get("0+080"), [(50, 0), (50, 100)]),
+        "RLNW ajustar: 0+020 se alarga a los dos lados, 0+050 se corta y se alarga, 0+080 se alarga hacia atrás y se corta")
+    chk(rotulo_en_inicio(cad4, "HYP_LINEAS"), "RLNW ajustar: los rótulos se mueven al nuevo inicio de cada línea")
 
 
 def costo(carpeta):

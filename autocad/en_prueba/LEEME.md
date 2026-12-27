@@ -6,7 +6,7 @@ bien se pasan a `fuente/` y al catálogo (`herramientas/catalogo.py`).
 
 ## En prueba
 
-### `HYP_LineasBordes.lsp`: líneas planeadas y bordes de HYPACK (v1.1)
+### `HYP_LineasBordes.lsp`: líneas planeadas y bordes de HYPACK (v1.2)
 
 | Comando | Qué hace |
 |---|---|
@@ -32,11 +32,17 @@ al `.LNW`. Los ajustes se recuerdan.
   polígono (polilínea cerrada o círculo) y qué parte se queda:
   * *Dentro* (lo normal) o *Fuera*. Propone *Fuera* si el borde es Outside
     (de `IBRD`) o está en una capa `*ISLA*`.
+  * Con *Dentro* pregunta si se **ajustan al borde**: las líneas que no
+    llegan se alargan hasta el borde (en la dirección de su primer y último
+    tramo) y las que se pasan se cortan en él. Una línea que queda toda
+    afuera se quita aunque su prolongación cruce el polígono. Con *Fuera* no
+    se alarga (quedaría sin fin).
   * Lo que va justo sobre el borde se queda.
   * Las líneas que quedan fuera no se dibujan (en `RLNW`, se borran).
   * Si una línea cruza el polígono más de una vez, cada parte de más se llama
     como la línea con `-2`, `-3`...
-  * `RLNW` mueve el rótulo del nombre al nuevo inicio de cada parte.
+  * El rótulo del nombre (cadenamiento) queda en el nuevo inicio de cada
+    línea, se haya alargado o recortado; `RLNW` mueve los que ya estaban.
   * Recorre los lados del polígono una vez por tramo de línea: con un borde
     de 8000 vértices tarda unos segundos.
 * **Nombres**: se guardan en la polilínea (datos `MEMO_HYP`). `ELNW` los usa
