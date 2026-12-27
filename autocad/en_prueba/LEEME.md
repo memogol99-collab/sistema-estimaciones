@@ -38,9 +38,14 @@ al `.LNW`. Los ajustes se recuerdan.
     Outside a `HYP_BORDE_OUTSIDE` (magenta), y lo guarda en la polilínea.
   * `EBRD` pregunta `[Dentro/Fuera]` y propone lo guardado por `IBRD`, o
     *Fuera* si la capa se llama `*ISLA*` (como `BORDE_ISLAS` de `BNP`).
-* **Archivos**: se escriben con 3 decimales. Al leer se aceptan espacios,
-  tabuladores, comas o punto y coma, decimales con coma y renglones de
-  encabezado.
+* **Archivos**: se escriben con 2 decimales, como HYPACK. Al leer se aceptan
+  espacios, tabuladores, comas o punto y coma, decimales con coma y renglones
+  de encabezado.
+* **Probado con archivos reales de HYPACK** (bordes exterior, interior e isla
+  de más de 8000 vértices y una LNW de 54 transversales): importar y volver a
+  exportar da el mismo archivo, renglón por renglón, y el mismo lado
+  Inside/Outside. Las funciones recorren las listas una sola vez (sin `nth`
+  en ciclos), para que un borde de miles de vértices no tarde en AutoCAD.
 
 Prueba sin AutoCAD: `python herramientas/probar_hyp.py`.
 

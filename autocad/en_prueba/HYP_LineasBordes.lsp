@@ -87,8 +87,8 @@
       (if (= (substr s (strlen s)) ".") (setq s (substr s 1 (1- (strlen s)))))))
   (if (= s "-0") "0" s))
 
-;; Coordenada para los archivos: siempre 3 decimales
-(defun hyp:coord (v) (rtos v 2 3))
+;; Coordenada para los archivos: 2 decimales, como los escribe HYPACK
+(defun hyp:coord (v) (rtos v 2 2))
 
 ;; Entero con ceros a la izquierda (7 3 -> "007")
 (defun hyp:ceros (n dig / s)
@@ -206,20 +206,18 @@
      (hyp:con-arcos (reverse vs) cerr))))
 
 ;; vs: ((punto abombado) ...) -> (puntos cerrada-p), sin repetidos seguidos
-(defun hyp:con-arcos (vs cerr / pts i a b)
+(defun hyp:con-arcos (vs cerr / pts l)
   (if vs
     (progn
-      (setq pts (list (list (car (car (car vs))) (cadr (car (car vs))))) i 0)
-      (while (< i (if cerr (length vs) (1- (length vs))))
-        (setq a (nth i vs) b (nth (rem (1+ i) (length vs)) vs))
-        (foreach p (hyp:arco (car a) (car b) (cadr a))
+      (setq pts (list (list (car (car (car vs))) (cadr (car (car vs)))))
+            l (if cerr (append vs (list (car vs))) vs))
+      (while (cdr l)
+        (foreach p (hyp:arco (car (car l)) (car (cadr l)) (cadr (car l)))
           (if (not (hyp:mismo-p p (car pts))) (setq pts (cons p pts))))
-        (setq i (1+ i)))
-      (setq pts (reverse pts))
-      (if (and cerr (> (length pts) 1) (hyp:mismo-p (car pts) (last pts)))
-        (setq pts (reverse (cdr (reverse pts)))))
-      (list pts cerr))))
-
+        (setq l (cdr l)))
+      (if (and cerr (cdr pts) (hyp:mismo-p (car pts) (last pts)))
+        (setq pts (cdr pts)))
+      (list (reverse pts) cerr))))
 ;; Largo total de una lista de puntos
 (defun hyp:largo (pts / s)
   (setq s 0.0)
@@ -255,40 +253,42 @@
 
 ;; Paralela a pts a la distancia d (positiva a la izquierda), con las
 ;; esquinas en punta. Como hace OFFSET, se quitan los tramos que al
-;; recorrerse quedarían al revés (vueltas cerradas por dentro) y los de los
-;; extremos que quedarían más cerca del eje que la distancia.
-(defun hyp:paralela (pts d / tramos n i res vuelta a b p u j cambia)
-  (setq i 0)
-  (while (< i (1- (length pts)))
-    (setq a (nth i pts) b (nth (1+ i) pts) u (hyp:dir a b)
+;; recorrerse quedarían al revés (vueltas cerradas por dentro; todos los de
+;; una pasada, y se repite) y los de los extremos que quedarían más cerca
+;; del eje que la distancia.
+(defun hyp:paralela (pts d / tramos n l res vuelta a b p u r tt cambia)
+  (setq l pts)
+  (while (cdr l)
+    (setq a (car l) b (cadr l) u (hyp:dir a b) l (cdr l)
           tramos (cons (list (list (- (car a) (* d (cadr u))) (+ (cadr a) (* d (car u)))) u
                              (list (- (car b) (* d (cadr u))) (+ (cadr b) (* d (car u)))))
-                       tramos)
-          i (1+ i)))
+                       tramos)))
   (setq tramos (reverse tramos) cambia T)
   (while cambia
     (setq cambia nil n (length tramos)
-          res (list (car (car tramos))) j 1)
-    (while (< j n)
-      (setq a (nth (1- j) tramos) b (nth j tramos)
+          res (list (car (car tramos))) l tramos)
+    (while (cdr l)
+      (setq a (car l) b (cadr l) l (cdr l)
             p (hyp:cruce (car a) (cadr a) (car b) (cadr b)))
-      (setq res (cons (if p p (car b)) res) j (1+ j)))
-    (setq res (reverse (cons (caddr (last tramos)) res)) j 0 vuelta nil)
+      (setq res (cons (if p p (car b)) res)))
+    (setq res (reverse (cons (caddr (last tramos)) res)) vuelta nil)
     (if (> n 1)
       (progn
-        (while (and (< j n) (not vuelta))
-          (setq a (nth j res) b (nth (1+ j) res) u (cadr (nth j tramos)))
+        ;; se quedan los tramos que no quedan al revés (todos de una pasada)
+        (setq r res tt tramos l nil)
+        (while tt
+          (setq a (car r) b (cadr r) u (cadr (car tt)) r (cdr r))
           (if (<= (+ (* (- (car b) (car a)) (car u)) (* (- (cadr b) (cadr a)) (cadr u))) 1e-9)
-            (setq vuelta j))
-          (setq j (1+ j)))
+            (setq vuelta T)
+            (setq l (cons (car tt) l)))
+          (setq tt (cdr tt)))
         (cond
-          (vuelta)
-          ((< (hyp:dist-eje (car res) pts) (- (abs d) 1e-6)) (setq vuelta 0))
-          ((< (hyp:dist-eje (last res) pts) (- (abs d) 1e-6)) (setq vuelta (1- n))))))
-    (if vuelta
-      (setq tramos (hyp:sin-n tramos vuelta) cambia (> (length tramos) 0))))
+          (vuelta (setq tramos (reverse l)))
+          ((< (hyp:dist-eje (car res) pts) (- (abs d) 1e-6)) (setq vuelta T tramos (cdr tramos)))
+          ((< (hyp:dist-eje (last res) pts) (- (abs d) 1e-6))
+           (setq vuelta T tramos (reverse (cdr (reverse tramos))))))))
+    (if vuelta (setq cambia (> (length tramos) 0))))
   (hyp:limpiar res))
-
 ;; Distancia de p a la polilínea pts
 (defun hyp:dist-eje (p pts / m a b ax ay l2 tt q)
   (while (cdr pts)
@@ -298,11 +298,6 @@
           q (distance (list (car p) (cadr p)) (list (+ (car a) (* tt ax)) (+ (cadr a) (* tt ay))))
           m (if m (min m q) q)))
   m)
-
-(defun hyp:sin-n (l n / i r)
-  (setq i 0)
-  (foreach x l (if (/= i n) (setq r (cons x r))) (setq i (1+ i)))
-  (reverse r))
 
 ;; Alarga los extremos de pts la distancia ext
 (defun hyp:extender (pts ext / u v)
@@ -317,36 +312,34 @@
     pts))
 
 ;; Punto y dirección en el cadenamiento s (0 a largo) de pts
-(defun hyp:en (pts s / acum i a b l u u0 r)
-  (setq acum 0.0 i 0)
-  (while (and (null r) (< i (1- (length pts))))
-    (setq a (nth i pts) b (nth (1+ i) pts) l (distance a b) u (hyp:dir a b))
+(defun hyp:en (pts s / acum primero l a b len u u0 r)
+  (setq acum 0.0 primero T l pts)
+  (while (and (null r) (cdr l))
+    (setq a (car l) b (cadr l) l (cdr l) len (distance a b) u (hyp:dir a b))
     (cond
-      ((and (> i 0) (< (abs (- s acum)) 1e-6))
+      ((and (not primero) (< (abs (- s acum)) 1e-6))
        ;; en un vértice: la bisectriz de los dos tramos
        (setq r (list a (hyp:unit (list (+ (car u0) (car u)) (+ (cadr u0) (cadr u))) u))))
-      ((or (< s (- (+ acum l) 1e-6)) (= i (- (length pts) 2)))
+      ((or (< s (- (+ acum len) 1e-6)) (null (cdr l)))
        (setq r (list (list (+ (car a) (* (- s acum) (car u))) (+ (cadr a) (* (- s acum) (cadr u)))) u))))
-    (setq acum (+ acum l) u0 u i (1+ i)))
+    (setq acum (+ acum len) u0 u primero nil))
   r)
-
 (defun hyp:unit (v otro / l)
   (setq l (sqrt (+ (* (car v) (car v)) (* (cadr v) (cadr v)))))
   (if (> l 1e-9) (list (/ (car v) l) (/ (cadr v) l)) otro))
 
 ;; Un punto dentro del polígono (para el renglón final del .BRD)
-(defun hyp:adentro (pts / ymin ymax y xs n i a b k mejor ancho c)
+(defun hyp:adentro (pts / ymin ymax y xs l a b k mejor ancho c)
   (setq ymin (apply 'min (mapcar 'cadr pts)) ymax (apply 'max (mapcar 'cadr pts)) k 1)
   (while (and (null mejor) (< k 40))
     ;; renglones a media altura y luego a otras alturas, sin tocar vértices
-    (setq y (+ ymin (* (- ymax ymin) (/ (+ 0.5 (* (if (= (rem k 2) 0) 1 -1) 0.0123 (/ k 2))) 1.0)))
+    (setq y (+ ymin (* (- ymax ymin) (+ 0.5 (* (if (= (rem k 2) 0) 1 -1) 0.0123 (/ k 2)))))
           y (if (or (<= y ymin) (>= y ymax)) (+ ymin (* (- ymax ymin) (/ k 41.0))) y)
-          xs nil n (length pts) i 0)
-    (while (< i n)
-      (setq a (nth i pts) b (nth (rem (1+ i) n) pts))
+          xs nil l (append pts (list (car pts))))
+    (while (cdr l)
+      (setq a (car l) b (cadr l) l (cdr l))
       (if (or (and (< (cadr a) y) (>= (cadr b) y)) (and (< (cadr b) y) (>= (cadr a) y)))
-        (setq xs (cons (+ (car a) (/ (* (- y (cadr a)) (- (car b) (car a))) (- (cadr b) (cadr a)))) xs)))
-      (setq i (1+ i)))
+        (setq xs (cons (+ (car a) (/ (* (- y (cadr a)) (- (car b) (car a))) (- (cadr b) (cadr a)))) xs))))
     (setq xs (vl-sort xs '<) ancho 0.0)
     (while (cdr xs)
       (if (> (setq c (- (cadr xs) (car xs))) ancho)
@@ -354,7 +347,6 @@
       (setq xs (cddr xs)))
     (setq k (1+ k)))
   mejor)
-
 ;; Un punto fuera del polígono (para un borde Outside): a la izquierda de
 ;; todo, a media altura
 (defun hyp:afuera (pts / xmin xmax ymin ymax m)
@@ -364,25 +356,21 @@
   (list (- xmin m) (/ (+ ymin ymax) 2.0)))
 
 ;; ¿El punto p está dentro del polígono?
-(defun hyp:dentro-p (p pts / n i j a b c)
-  (setq n (length pts) i 0 c nil)
-  (while (< i n)
-    (setq a (nth i pts) b (nth (rem (1+ i) n) pts))
+(defun hyp:dentro-p (p pts / l a b c)
+  (setq l (append pts (list (car pts))))
+  (while (cdr l)
+    (setq a (car l) b (cadr l) l (cdr l))
     (if (and (/= (> (cadr a) (cadr p)) (> (cadr b) (cadr p)))
              (< (car p) (+ (car a) (/ (* (- (cadr p) (cadr a)) (- (car b) (car a))) (- (cadr b) (cadr a))))))
-      (setq c (not c)))
-    (setq i (1+ i)))
+      (setq c (not c))))
   c)
-
 ;; Área (positiva) de un polígono
-(defun hyp:area (pts / s n i a b)
-  (setq s 0.0 n (length pts) i 0)
-  (while (< i n)
-    (setq a (nth i pts) b (nth (rem (1+ i) n) pts)
-          s (+ s (- (* (car a) (cadr b)) (* (car b) (cadr a))))
-          i (1+ i)))
+(defun hyp:area (pts / s l a b)
+  (setq s 0.0 l (append pts (list (car pts))))
+  (while (cdr l)
+    (setq a (car l) b (cadr l) l (cdr l)
+          s (+ s (- (* (car a) (cadr b)) (* (car b) (cadr a))))))
   (abs (/ s 2.0)))
-
 ;;; ---------------------------------------------------------------------
 ;;; Dibujo
 ;;; ---------------------------------------------------------------------
@@ -513,24 +501,22 @@
 
 ;; Lee un .BRD: (polígonos punto-de-referencia avisos). Cada polígono, sin
 ;; repetir el primer punto al final.
-(defun hyp:leer-brd (renglones / pts p otros polis i ini j adentro avisos resto)
+(defun hyp:leer-brd (renglones / pts p otros polis cur n ini adentro avisos resto)
   (setq otros 0)
   (foreach s renglones
     (if (setq p (hyp:xy (hyp:partes s)))
       (setq pts (cons p pts))
       (if (/= (vl-string-trim " \t" s) "") (setq otros (1+ otros)))))
-  (setq pts (reverse pts) i 0)
+  (setq pts (reverse pts) n 0)
   (if (> otros 0)
     (setq avisos (list (strcat (itoa otros) (if (= otros 1) " renglón" " renglones")
                                " sin coordenadas: no se usan."))))
-  ;; cada polígono termina cuando se repite su primer punto
-  (while (< i (length pts))
-    (setq ini i j (+ i 1))
-    (while (and (< j (length pts)) (not (and (>= (- j ini) 3) (hyp:mismo-p (nth j pts) (nth ini pts)))))
-      (setq j (1+ j)))
-    (if (< j (length pts))
-      (setq polis (cons (hyp:tramo pts ini j) polis) i (1+ j))
-      (setq resto (hyp:tramo pts ini (length pts)) i (length pts))))
+  ;; cada polígono termina cuando se repite su primer punto (cur va al revés)
+  (foreach p pts
+    (cond
+      ((and (>= n 3) (hyp:mismo-p p ini)) (setq polis (cons (reverse cur) polis) cur nil n 0))
+      (T (if (= n 0) (setq ini p)) (setq cur (cons p cur) n (1+ n)))))
+  (setq resto (reverse cur))
   (cond
     ((null resto))
     ((= (length resto) 1) (setq adentro (car resto)))
@@ -545,11 +531,6 @@
   (if (and polis (null adentro))
     (setq avisos (cons "No trae el punto de referencia (último renglón): se toma como Inside." avisos)))
   (list polis adentro (reverse avisos)))
-
-(defun hyp:tramo (l a b / r i)
-  (setq i a)
-  (while (< i b) (setq r (cons (nth i l) r) i (1+ i)))
-  (reverse r))
 
 ;;; ---------------------------------------------------------------------
 ;;; Opciones en la línea de comandos

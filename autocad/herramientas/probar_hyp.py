@@ -260,20 +260,18 @@ def paralela_py(pts, d):
             else:
                 res.append(q)
         res.append(tramos[-1][2])
-        malo = None
-        if len(tramos) > 1:
-            for j, (_, u, _) in enumerate(tramos):
-                a, b = res[j], res[j + 1]
-                if (b[0] - a[0]) * u[0] + (b[1] - a[1]) * u[1] <= 1e-9:
-                    malo = j
-                    break
-            if malo is None and eje(res[0]) < abs(d) - 1e-6:
-                malo = 0
-            elif malo is None and eje(res[-1]) < abs(d) - 1e-6:
-                malo = len(tramos) - 1
-        if malo is None:
+        if len(tramos) < 2:
             return res
-        del tramos[malo]
+        vueltos = [j for j, (_, u, _) in enumerate(tramos)
+                   if (res[j + 1][0] - res[j][0]) * u[0] + (res[j + 1][1] - res[j][1]) * u[1] <= 1e-9]
+        if vueltos:
+            tramos = [t for j, t in enumerate(tramos) if j not in vueltos]
+        elif eje(res[0]) < abs(d) - 1e-6:
+            del tramos[0]
+        elif eje(res[-1]) < abs(d) - 1e-6:
+            del tramos[-1]
+        else:
+            return res
 
 
 def dist_seg(p, a, b):
@@ -461,7 +459,7 @@ def funciones(carpeta):
     r = py(f("hyp:leer-lnw", ["LNS 5", "LIN 2", "PTS 0 0", "PTS 1 1", "LNN a", "EOL"]))
     chk(r[1] and "LNS 5" in r[1][0], "LNW: aviso si LNS no coincide")
     chk(py(f("hyp:texto-lnw", [["A 1", [[1.0, 2.0], [3.5, 4.25]]]])) ==
-        ["LNS 1", "LIN 2", "PTS 1.000 2.000", "PTS 3.500 4.250", "LNN A 1", "EOL"], "LNW escrito")
+        ["LNS 1", "LIN 2", "PTS 1.00 2.00", "PTS 3.50 4.25", "LNN A 1", "EOL"], "LNW escrito con 2 decimales, como HYPACK")
 
     # .BRD
     brd = ["0 0", "100 0", "100 100", "0 100", "0 0", "50 50"]
@@ -484,6 +482,50 @@ def funciones(carpeta):
             chk(False, "punto de afuera fuera de %s" % k)
     r = py(f("hyp:leer-brd", ["hola", "1 2"]))
     chk(r[0] is None, "BRD: sin polígono")
+
+
+def costo(carpeta):
+    """En AutoLISP (nth l i), (last l) y (length l) recorren la lista: con un
+    borde de 8000 vértices, usarlos dentro de un ciclo tardaría minutos en
+    AutoCAD aunque aquí (listas de Python) sea instantáneo. Se cuenta cuántos
+    elementos recorrerían."""
+    print("\n3. Bordes grandes (como los de HYPACK, de miles de vértices)")
+    cad = nuevo(carpeta)
+    B = cad.L.builtins
+    cuenta = [0]
+
+    def medir(nombre, costo_de):
+        f = B[Sym(nombre)]
+
+        def g(*a):
+            cuenta[0] += costo_de(*a)
+            return f(*a)
+        B[Sym(nombre)] = g
+    largo = lambda l: len(l) if isinstance(l, list) else 0  # noqa: E731
+    medir("NTH", lambda i, l: int(i) + 1)
+    medir("LAST", lambda l: largo(l))
+    medir("LENGTH", lambda l: largo(l))
+    medir("APPEND", lambda *ls: sum(largo(l) for l in ls[:-1]) + 1)
+    medir("REVERSE", lambda l: largo(l))
+    n = 8000
+    poli = [(572500.0 + 300 * math.cos(2 * math.pi * k / n) * (1 + 0.2 * math.sin(7 * 2 * math.pi * k / n)),
+             2111500.0 + 200 * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    renglones = ["%.2f %.2f" % p for p in poli] + ["%.2f %.2f" % poli[0], "%.2f %.2f" % (poli[0][0] + 1.0, poli[0][1])]
+    poli = [tuple(float(v) for v in r.split()) for r in renglones[:n]]
+    for nombre, hacer in [
+            ("leer el .BRD", lambda: cad.llamar("hyp:leer-brd", renglones)),
+            ("área", lambda: cad.llamar("hyp:area", [list(p) for p in poli])),
+            ("punto dentro", lambda: cad.llamar("hyp:dentro-p", [poli[0][0] - 1.0, poli[0][1]], [list(p) for p in poli])),
+            ("punto de adentro", lambda: cad.llamar("hyp:adentro", [list(p) for p in poli])),
+            ("vértices de la polilínea", lambda: cad.llamar("hyp:vertices", cad.lwpoly(poli, cerrada=True))),
+            ("paralela", lambda: cad.llamar("hyp:paralela", [list(p) for p in poli[:2000]], 5.0))]:
+        cuenta[0] = 0
+        r = hacer()
+        chk(cuenta[0] < 60 * n, "%s: recorre %d elementos (menos de %d)" % (nombre, cuenta[0], 60 * n))
+        if nombre == "leer el .BRD":
+            r = py(r)
+            chk(len(r[0]) == 1 and len(r[0][0]) == n and r[2] is None and not dentro(r[1], poli),
+                "8000 vértices: un polígono y el punto de referencia 1 m afuera = Outside (como BORDE_ISLA)")
 
 
 def comandos(carpeta):
@@ -525,8 +567,8 @@ def comandos(carpeta):
     cad.responder(lnw, "No")
     cad.comando("ILNW")
     nuevas = cad.vivas("LWPOLYLINE", "HYP_LINEAS")[antes:]
-    chk(len(nuevas) == 5 and all(mismos_puntos(CAD.pts(a), CAD.pts(b), 1e-3) for a, b in zip(nuevas, lineas)),
-        "ILNW: lee el archivo y quedan iguales (al milímetro)")
+    chk(len(nuevas) == 5 and all(mismos_puntos(CAD.pts(a), CAD.pts(b), 0.0051) for a, b in zip(nuevas, lineas)),
+        "ILNW: lee el archivo y quedan iguales (al centímetro, 2 decimales)")
     chk(len(cad.vivas("TEXT")) == 5, "ILNW sin rótulos")
 
     # ELNW: selección revuelta, conserva el orden; una línea sin nombre al final
@@ -570,7 +612,7 @@ def comandos(carpeta):
     chk(len(t) == 12 and CAD.nombre(t[0]) == "1+010" and CAD.nombre(t[-1]) == "1+210", "LNWT: 12 transversales de 1+010 a 1+210")
     chk(mismos_puntos(CAD.pts(t[1]), [(10, -20), (10, 30)]), "LNWT: la 2a al revés (alternado), 30 izq y 20 der")
     r = renglones(trans)
-    chk(r[0] == "LNS 12" and r[1] == "LIN 2" and r[2] == "PTS 0.000 30.000" and r[4] == "LNN 1+010",
+    chk(r[0] == "LNS 12" and r[1] == "LIN 2" and r[2] == "PTS 0.00 30.00" and r[4] == "LNN 1+010",
         "LNWT: archivo .LNW")
     chk(cad2.env.get("MEMO_HYP_CAD0") == "1010", "LNWT: recuerda el cadenamiento")
 
@@ -588,7 +630,7 @@ def comandos(carpeta):
     cad3.comando("EBRD")
     chk(any("<Dentro>" in q for q in cad3.preguntas_todas), "EBRD: propone Dentro para un borde Inside")
     r = renglones(salida)
-    chk(r[:5] == ["100.500 200.000", "300.000 200.000", "300.000 400.000", "100.500 400.000", "100.500 200.000"]
+    chk(r[:5] == ["100.50 200.00", "300.00 200.00", "300.00 400.00", "100.50 400.00", "100.50 200.00"]
         and len(r) == 6, "EBRD: vértices y el primero repetido")
     p = tuple(float(v) for v in r[5].split())
     chk(dentro(p, [(100.5, 200), (300, 200), (300, 400), (100.5, 400)]), "EBRD: el último renglón está dentro")
@@ -650,6 +692,7 @@ def main():
         estructura(carpeta)
         funciones(carpeta)
         comandos(carpeta)
+        costo(carpeta)
     finally:
         shutil.rmtree(carpeta, ignore_errors=True)
     print("\n" + ("TODO BIEN" if not FALLAS else "%d FALLAS:\n  - " % len(FALLAS) + "\n  - ".join(FALLAS)))
