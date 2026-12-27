@@ -122,10 +122,96 @@
     (ccnh:clases (ccnh:tabla) lot (ccn:get "prefix" cfg))
     (ccn:classes-base cfg stats lot)))
 
-;; Profundidad: Z negativa = hondo (las tablas de HYPACK van en profundidad)
-(defun ccn:elevation (en cfg / z)
-  (setq z (ccn:elevation-z en cfg))
+;; ---------------------------------------------------------------------------
+;; Elevación de cada objeto
+;;   Z de los objetos (zmode): 0 cota (Z tal cual), 1 profundidad (Z negativa
+;;     = hondo). Sólo cambia la Z geométrica: puntos, curvas y la Z de textos
+;;     y bloques.
+;;   Textos (textmode): 0 el número del texto tal cual, 1 la Z geométrica del
+;;     texto, 2 el número del texto con el signo cambiado. Las etiquetas de
+;;     sondajes ya suelen ir en profundidad (XYZ-Tools: valor absoluto).
+;; ---------------------------------------------------------------------------
+(defun ccnh:geo (z cfg)
   (if (and z (= (ccn:get "zmode" cfg) "1") (not *ccn:shared*)) (- z) z))
+
+(defun ccnh:num-texto (z cfg)
+  (if (and z (= (ccn:get "textmode" cfg) "2")) (- z) z))
+
+;; Bloque (sondaje con atributo): el primer atributo visible con número; con
+;; Z geométrica, la Z del punto de inserción. Sin número: no se colorea.
+(defun ccnh:insert-z (en cfg / sub d z)
+  (if (= (ccn:get "textmode" cfg) "1")
+    (ccnh:geo (caddr (trans (cdr (assoc 10 (entget en))) en 0)) cfg)
+    (progn
+      (setq sub (entnext en))
+      (while (and sub (null z) (setq d (entget sub)) (= (cdr (assoc 0 d)) "ATTRIB"))
+        (if (= 0 (logand 1 (cond ((cdr (assoc 70 d))) (T 0))))
+          (setq z (ccn:text-number (ccn:full-text d))))
+        (setq sub (entnext sub)))
+      (ccnh:num-texto z cfg))))
+
+(defun ccn:elevation (en cfg / kind)
+  (setq kind (cdr (assoc 0 (entget en))))
+  (cond
+    ((= kind "INSERT") (ccnh:insert-z en cfg))
+    ((and (member kind '("TEXT" "MTEXT")) (/= (ccn:get "textmode" cfg) "1"))
+     (ccnh:num-texto (ccn:elevation-z en (ccn:put "textmode" "0" cfg)) cfg))
+    (T (ccnh:geo (ccn:elevation-z en cfg) cfg))))
+
+;; Colorea el objeto y, si es un bloque, sus atributos (cada uno al registro
+;; para deshacer si algo falla). El contenido del bloque toma el color sólo
+;; si está dibujado PorBloque.
+(defun ccnh:colorear (en data rgb / sub d ok)
+  (setq ok (entmod (ccn:color-data data rgb)))
+  (if (and ok (= (cdr (assoc 0 data)) "INSERT"))
+    (progn
+      (setq sub (entnext en))
+      (while (and sub (setq d (entget sub)) (= (cdr (assoc 0 d)) "ATTRIB"))
+        (if (entmod (ccn:color-data d rgb)) (setq *ccn:journal* (cons d *ccn:journal*)))
+        (setq sub (entnext sub)))
+      (entupd en)))
+  ok)
+
+;; El rango de Z de la referencia, para ver en el cuadro si el signo es el
+;; correcto (por ejemplo, profundidades positivas para una tabla de HYPACK)
+(defun ccnh:rango (stats / s)
+  (setq s (cdr (assoc 'eligible stats)))
+  (if (and s (cadr s))
+    (strcat " Z de " (rtos (cadr s) 2 2) " a " (rtos (caddr s) 2 2) ".")
+    ""))
+
+;; ---------------------------------------------------------------------------
+;; Base de la escala y objetos a colorear
+;; ---------------------------------------------------------------------------
+(defun ccnh:base-def () (cond ((getenv "MEMO_CCN_BASE")) ("Mismos")))
+(defun ccnh:objetos-def () (cond ((getenv "MEMO_CCN_OBJETOS")) ("Todo")))
+(setq *ccnh:base* "Puntos")
+
+(defun ccn:choose-reference (cfg / op)
+  (initget "Puntos Curvas XYZ Mismos")
+  (setq op (cond ((getkword (strcat "\nBase para la escala de colores (Mismos = los objetos a colorear;"
+                                     " con tabla HYPACK da igual) [Puntos/Curvas/XYZ/Mismos] <" (ccnh:base-def) ">: ")))
+                 ((ccnh:base-def))))
+  (setenv "MEMO_CCN_BASE" op)
+  (if (= op "Mismos")
+    (progn
+      (setq *ccn:refss* nil *ccn:shared* nil *ccn:sharedpalette* nil *ccn:refkind* "Mismos"
+            *ccn:refname* "Rango de los objetos a colorear")
+      T)
+    (progn (setq *ccnh:base* op) (ccn:choose-reference-base cfg))))
+
+(defun ccn:choose-target (/ op)
+  (initget "Todo Curvas CurvasEtiquetas Etiquetas Sondajes")
+  (setq op (cond ((getkword (strcat "\nObjetos a colorear (Sondajes = puntos, textos y bloques con atributo)"
+                                     " [Todo/Curvas/CurvasEtiquetas/Etiquetas/Sondajes] <" (ccnh:objetos-def) ">: ")))
+                 ((ccnh:objetos-def))))
+  (setenv "MEMO_CCN_OBJETOS" op)
+  (princ "\nSeleccione AHORA los objetos a colorear: ")
+  (ssget (list (cons 0 (cond ((= op "Curvas") "LWPOLYLINE,POLYLINE")
+                             ((= op "Etiquetas") "TEXT,MTEXT,INSERT")
+                             ((= op "CurvasEtiquetas") "LWPOLYLINE,POLYLINE,TEXT,MTEXT,INSERT")
+                             ((= op "Sondajes") "POINT,TEXT,MTEXT,INSERT")
+                             (T "LWPOLYLINE,POLYLINE,POINT,TEXT,MTEXT,INSERT"))))))
 
 (defun ccnh:resumen (/ r)
   (if (= (ccnh:ruta) "")

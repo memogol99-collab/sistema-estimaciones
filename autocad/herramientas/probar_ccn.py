@@ -22,6 +22,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import lispestricto as E  # noqa: E402
 import probar_bnp as PB  # noqa: E402
+import probar_hyp as PH  # noqa: E402
+from probar_xyz import Ename, campo  # noqa: E402
 from minilisp import Sym  # noqa: E402
 from probar_xyz import dot  # noqa: E402
 
@@ -77,6 +79,110 @@ def f(cad, nombre, *a):
     return cad.L.aplicar(cad.L.get(Sym(nombre.upper())), list(a))
 
 
+def sim(carpeta):
+    """AutoCAD simulado completo (cuadro, preguntas, entnext) con el CCN del bundle."""
+    cad = PH.CAD(carpeta, LSP)
+    B = cad.L.builtins
+    B[Sym("VL-FILENAME-BASE")] = lambda r: ntpath.splitext(ntpath.basename(r))[0]
+    B[Sym("ENTUPD")] = lambda e: e
+    B[Sym("GETPOINT")] = lambda *a: None
+    B[Sym("REDRAW")] = lambda *a: None
+    B[Sym("VL-SYMBOL-NAME")] = lambda x: str(x).upper()
+    return cad
+
+
+def ent(cad, datos):
+    cad.ents.append([Ename(len(cad.ents)), datos, None, True])
+    return cad.ents[-1][0]
+
+
+def texto_ent(cad, x, y, z, s, capa="SONDAJES"):
+    return ent(cad, [dot(0, "TEXT"), dot(100, "AcDbEntity"), dot(8, capa), dot(100, "AcDbText"),
+                     [10, x, y, z], dot(40, 1.0), dot(1, s), [210, 0.0, 0.0, 1.0]])
+
+
+def bloque(cad, x, y, z, valor, capa="SONDAJES"):
+    e = ent(cad, [dot(0, "INSERT"), dot(100, "AcDbEntity"), dot(8, capa), dot(2, "SONDA"), dot(66, 1),
+                  [10, x, y, z], [210, 0.0, 0.0, 1.0]])
+    ent(cad, [dot(0, "ATTRIB"), dot(8, capa), [10, x, y, z], dot(1, "N-%d" % int(x)), dot(2, "NUM"), dot(70, 1)])
+    ent(cad, [dot(0, "ATTRIB"), dot(8, capa), [10, x, y, z], dot(1, valor), dot(2, "PROF"), dot(70, 0)])
+    ent(cad, [dot(0, "SEQEND"), dot(8, capa)])
+    return e
+
+
+def color(cad, e):
+    c = campo(cad.ents[e.i][1], 420)
+    return None if c is None else [(c >> 16) & 255, (c >> 8) & 255, c & 255]
+
+
+def sondajes(carpeta, tab):
+    print("\n6. Sondajes: puntos, etiquetas y bloques con la tabla de HYPACK (COLZ completo)")
+    cad = sim(carpeta)
+    ruta = os.path.join(carpeta, "Default.hcf")
+    cad.env["MEMO_CCN_HCF"] = ruta
+    tabla = py(f(cad, "ccnh:leer", tab))[0]
+
+    def rgb_de(prof):          # el color que HYPACK da a esa profundidad
+        k = 0
+        while k < len(tabla) - 1 and prof >= tabla[k][0]:
+            k += 1
+        return tabla[k][1]
+    # sondajes de XYZ-Tools: punto con Z negativa y etiqueta en valor absoluto
+    pts, etq, blq = [], [], []
+    for i, prof in enumerate([-1.5, -0.5, 0.0, 0.85, 2.0, 3.33, 5.99, 6.0, 9.0]):
+        pts.append((cad.punto("SONDAJES", 10.0 * i, 0.0, -prof), prof))
+        etq.append((texto_ent(cad, 10.0 * i, -2.0, 0.0, "%.2f" % prof), prof))
+        blq.append((bloque(cad, 10.0 * i, -5.0, 0.0, "%.2f m" % prof if prof != 3.33 else "3.33"), prof))
+    curva = ent(cad, [dot(0, "LWPOLYLINE"), dot(8, "CURVAS"), dot(90, 2), dot(70, 0), dot(38, -4.0),
+                      [10, 0.0, 9.0], [10, 50.0, 9.0], [210, 0.0, 0.0, 1.0]])
+    ajeno = ent(cad, [dot(0, "INSERT"), dot(8, "0"), dot(2, "NORTE"), [10, 5.0, 5.0, 0.0], [210, 0.0, 0.0, 1.0]])
+    cad.responder("Mismos", "Sondajes")
+    cad.selecciones.append(lambda e: True)
+    cad.guion.append({"cuadro": "CCN_MAIN", "tiles": {"palette": "2", "zmode": "1", "textmode": "0", "zoom": "0",
+                                                       "legend": "0", "csv": "0"}, "boton": "preview"})
+    cad.guion.append({"cuadro": "CCN_MAIN", "boton": "accept"})
+    r = cad.correr("c:COLZ")
+    chk(r == "fin" and not cad.kw, "COLZ de punta a punta: base Mismos, objetos Sondajes, tabla HYPACK, profundidad")
+    chk(any("[Puntos/Curvas/XYZ/Mismos]" in q for q in cad.preguntas_todas)
+        and any("Sondajes]" in q for q in cad.preguntas_todas), "pregunta la base (Mismos) y los objetos (Sondajes)")
+    foto = cad.vistos[0]
+    chk(foto["listas"].get("textmode", [""])[-1] == "Numero del texto con signo cambiado" and "zmode" in foto["listas"],
+        "el cuadro trae Z de los objetos y textos tal cual / Z / con signo cambiado")
+    chk("Z de -9.00 a 9.00" in foto["tiles"].get("stats", ""),
+        "el cuadro dice el rango de Z; como cota, puntos y etiquetas no cuadran: de -9.00 a 9.00 (%s)" % foto["tiles"].get("stats"))
+    chk("Z de -1.50 a 9.00" in cad.vistos[1]["tiles"].get("stats", ""),
+        "con Profundidad y Ver intervalos: de -1.50 a 9.00, puntos y etiquetas iguales (%s)" % cad.vistos[1]["tiles"].get("stats"))
+    chk(all(color(cad, e) == rgb_de(p) for e, p in pts), "cada punto (Z negativa) con el color de HYPACK para su profundidad")
+    chk(all(color(cad, e) == rgb_de(p) for e, p in etq), "cada etiqueta (profundidad escrita) con el mismo color que su punto")
+    chk(all(color(cad, e) == rgb_de(p) for e, p in blq), "cada bloque con el color de su atributo de profundidad (5.99 m, 3.33)")
+    attrs_ok = all(color(cad, Ename(e.i + 1)) == rgb_de(p) and color(cad, Ename(e.i + 2)) == rgb_de(p) for e, p in blq)
+    chk(attrs_ok, "y sus atributos también")
+    chk(color(cad, curva) is None and color(cad, ajeno) is None,
+        "con Sondajes no toca curvas; un bloque sin atributo de número no se colorea")
+    chk(cad.env.get("MEMO_CCN_BASE") == "Mismos" and cad.env.get("MEMO_CCN_OBJETOS") == "Sondajes", "recuerda Mismos y Sondajes")
+    chk(cad.marcas.count("inicio") == cad.marcas.count("fin") == 1, "un solo deshacer")
+
+    # etiquetas escritas con signo (cota) y signo cambiado
+    cad2 = sim(carpeta)
+    cad2.env["MEMO_CCN_HCF"] = ruta
+    e1 = texto_ent(cad2, 0.0, 0.0, 0.0, "-2.40")
+    p1 = cad2.punto("S", 0.0, 0.0, -2.4)
+    cad2.responder(None, None)          # Enter: lo recordado (aquí, lo de fábrica: Mismos y Todo)
+    cad2.selecciones.append(lambda e: True)
+    cad2.guion.append({"cuadro": "CCN_MAIN", "tiles": {"palette": "2", "zmode": "1", "textmode": "2", "zoom": "0",
+                                                        "legend": "0", "csv": "0"}, "boton": "accept"})
+    chk(cad2.correr("c:COLZ") == "fin" and color(cad2, e1) == rgb_de(2.4) == color(cad2, p1),
+        "etiqueta \"-2.40\" con Número con signo cambiado: 2.40 m, el color de su punto")
+    # el comando viejo sigue igual
+    cad3 = sim(carpeta)
+    cad3.env["MEMO_CCN_HCF"] = ruta
+    t3 = texto_ent(cad3, 0.0, 0.0, 0.0, "4.1")
+    cad3.responder("Mismos", "Etiquetas")
+    cad3.selecciones.append(lambda e: True)
+    cad3.guion.append({"cuadro": "CCN_MAIN", "tiles": {"palette": "2", "zoom": "0", "legend": "0", "csv": "0"}, "boton": "accept"})
+    chk(cad3.correr("c:CCN") == "fin" and color(cad3, t3) == rgb_de(4.1), "CCN también: etiqueta 4.1 con la tabla")
+
+
 def main():
     texto = open(LSP, encoding="cp1252").read()
     carpeta = tempfile.mkdtemp()
@@ -90,7 +196,7 @@ def main():
         chk(cad.L.get(Sym(c)) is not None, c + " definida")
     chk('key=\\"zmode\\"' in texto and 'key=\\"hcf\\"' in texto and 'key=\\"savehcf\\"' in texto,
         "el cuadro trae Z de los objetos, Tabla .HCF y Guardar .HCF")
-    chk('"Tabla HYPACK (.HCF)"' in texto and '*ccn:version* "3.2.0"' in texto, "paleta Tabla HYPACK, CCN 3.2.0")
+    chk('"Tabla HYPACK (.HCF)"' in texto and '*ccn:version* "3.3.0"' in texto, "paleta Tabla HYPACK, CCN 3.3.0")
 
     print("\n2. Leer .HCF")
     zonas = [(255, 0, 255), (0, 0, 255), (0, 255, 0), (255, 255, 0), (255, 0, 0)]
@@ -183,6 +289,8 @@ def main():
     chk(f(cad, "ccn:elevation", None, []) == -7.5, "ajustes de antes (sin zmode): como cota")
     cad.L.glob[Sym("*CCN:SHARED*")] = [1]
     chk(f(cad, "ccn:elevation", None, [dot("zmode", "1")]) == -7.5, "con la escala de XYZ-Tools no se invierte (ya viene en Z)")
+
+    sondajes(carpeta, tab)
 
     print("\n" + ("TODO BIEN" if not FALLAS else "FALLAS: %d" % len(FALLAS)))
     for x in FALLAS:

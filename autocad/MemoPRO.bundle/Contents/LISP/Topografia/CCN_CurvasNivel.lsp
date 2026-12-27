@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.16 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.17 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Curvas_Nivel ( CCN ).lsp
 ;;; Parches aplicados: ccn-hcf
 
@@ -14,7 +14,7 @@
 ;;; Pruebas nativas en CAD pendientes; conservar registro de versiones interno.
 ;;; ============================================================================
 (vl-load-com)
-(setq *ccn:version* "3.2.0")
+(setq *ccn:version* "3.3.0")
 
 (defun ccn:defaults (/ cfg key value)
   (setq cfg '(("palette" . "0") ("classmode" . "0") ("classes" . "15") ("step" . "0.50")
@@ -133,7 +133,7 @@
   (if (not (new_dialog "CCN_MAIN" *ccn:dclid*)) (ccn:fail "No se pudo abrir la interfaz CCN."))
   (ccn:fill "palette" '("CCN topografica" "CCN batimetrica" "Tabla HYPACK (.HCF)"))
   (ccn:fill "classmode" '("Automatico redondeado" "Intervalo fijo @ (m)" "Limites comunes + intervalo"))
-  (ccn:fill "textmode" '("Contenido numerico de textos" "Z geometrica de textos"))
+  (ccn:fill "textmode" '("Numero del texto tal cual" "Z geometrica de textos" "Numero del texto con signo cambiado"))
   (ccn:fill "zmode" '("Cota: Z tal cual" "Profundidad: Z negativa = hondo"))
   (foreach key ccn:keys (set_tile key (cond ((ccn:get key *ccn:ui*)) ("0"))))
   (if *ccn:shared*
@@ -143,7 +143,7 @@
     (if *ccn:shared*
       (strcat "Escala registrada: " (itoa (length *ccn:shared*)) " clases; limites y RGB identicos a XYZ-Tools.")
       (strcat "Referencia: " (itoa (car (car (ccn:get 'eligible stats)))) " validos; "
-        (itoa (ccn:get 'invalid stats)) " ambiguos/variables.")))
+        (itoa (ccn:get 'invalid stats)) " ambiguos/variables." (ccnh:rango stats))))
   (if (and (not *ccn:shared*) (= (ccn:get "palette" *ccn:ui*) "2"))
     (set_tile "stats" (strcat (get_tile "stats") " " (ccnh:resumen))))
   (action_tile "hcf" "(ccn:save-ui)(done_dialog 4)")
@@ -239,6 +239,7 @@
   (if (not *ccn:lastcfg*) (setq *ccn:lastcfg* (ccn:defaults)))
   (setq *ccn:ui* *ccn:lastcfg* cfg (ccn:validate *ccn:ui*))
   (setq ss (if (ccn:choose-reference cfg) (ccn:choose-target) nil))
+  (if (and ss (= *ccn:refkind* "Mismos")) (setq *ccn:refss* ss))
   (if ss
     (progn
       (if (not *ccn:lastcfg*) (setq *ccn:lastcfg* (ccn:defaults)))
@@ -287,7 +288,7 @@
               ((not (setq z (ccn:elevation en cfg))) (setq invalid (1+ invalid)))
               (T
                 (setq index (ccn:class-index z classes "1") data (entget en))
-                (if (not (entmod (ccn:color-data data (nth 3 (nth index classes)))))
+                (if (not (ccnh:colorear en data (nth 3 (nth index classes))))
                   (ccn:fail "No se pudo colorear un objeto. Se restauran los cambios previos."))
                 (setq *ccn:journal* (cons data *ccn:journal*) total (1+ total)
                       counts (ccn:bump (car (nth index classes)) counts))))
@@ -409,11 +410,9 @@
       (setq stat (ccn:stat-add stat (list 0.0 0.0 (nth 1 info)))
             stat (ccn:stat-add stat (list 0.0 0.0 (nth 2 info))))))
   (list (cons 'eligible stat) '(invalid . 0) '(locked . 0)))
-(defun ccn:choose-reference (cfg / option chosen lot en result)
+(defun ccn:choose-reference-base (cfg / option chosen lot en result)
   (setq *ccn:refss* nil *ccn:shared* nil *ccn:sharedpalette* nil *ccn:refname* "" *ccn:refkind* nil)
-  (initget "Puntos Curvas XYZ")
-  (setq option (getkword "\nBase para la escala de colores [Puntos/Curvas/XYZ] <Puntos>: "))
-  (if (null option) (setq option "Puntos"))
+  (setq option *ccnh:base*)
   (setq *ccn:refkind* option)
   (if (= option "XYZ")
     (progn
@@ -435,7 +434,7 @@
           (setq *ccn:refname* (if *ccn:shared* (strcat "Escala XYZ exacta: " lot) (strcat "Rango definido por " option)))
           (setq result T)))))
   result)
-(defun ccn:choose-target (/ option)
+(defun ccn:choose-target-orig (/ option)
   (initget "Todo Curvas CurvasEtiquetas Etiquetas")
   (setq option (getkword "\nObjetos a colorear [Todo/Curvas/CurvasEtiquetas/Etiquetas] <Todo>: "))
   (if (null option) (setq option "Todo"))
@@ -646,7 +645,7 @@
   (setq *ccn:out* (open *ccn:dclfile* "w"))
   (if (not *ccn:out*) (ccn:fail "No se pudo escribir DCL temporal."))
   (setq f *ccn:out*)
-  (write-line "CCN_MAIN : dialog {label=\"COLZ (CCN 3.2) - Curvas, puntos y textos por elevacion o profundidad\";:row {:column {:boxed_column {label=\"Colores e intervalos\";:popup_list {key=\"palette\";label=\"Paleta\";width=35;}:popup_list {key=\"classmode\";label=\"Metodo\";width=35;}:row {:edit_box {key=\"classes\";label=\"Clases aprox.\";edit_width=5;}:edit_box {key=\"step\";label=\"Intervalo @ (m)\";edit_width=8;}}:row {:edit_box {key=\"base\";label=\"Desde\";edit_width=10;}:edit_box {key=\"top\";label=\"Hasta\";edit_width=10;}}}}:column {:boxed_column {label=\"Lectura y salida\";:popup_list {key=\"zmode\";label=\"Z de los objetos\";width=35;}:popup_list {key=\"textmode\";label=\"Textos\";width=35;}:edit_box {key=\"tol\";label=\"Tolerancia Z polilinea (m)\";edit_width=8;}:toggle {key=\"legend\";label=\"Crear simbologia despues de colorear\";}:edit_box {key=\"height\";label=\"Altura de texto de simbologia\";edit_width=8;}:toggle {key=\"zoom\";label=\"Zoom a extension antes de simbologia\";}:toggle {key=\"csv\";label=\"Exportar resumen CSV\";}}}}:text {key=\"reference\";width=85;}:text {key=\"stats\";width=85;}:row {:button {key=\"hcf\";label=\"Tabla .HCF...\";}:button {key=\"savehcf\";label=\"Guardar .HCF...\";}:button {key=\"preview\";label=\"Ver intervalos\";}:button {key=\"help\";label=\"Ayuda\";}:button {key=\"accept\";label=\"Colorear\";is_default=true;}:button {key=\"cancel\";label=\"Cancelar\";is_cancel=true;}}}" f)
+  (write-line "CCN_MAIN : dialog {label=\"COLZ (CCN 3.3) - Curvas, sondajes y etiquetas por elevacion o profundidad\";:row {:column {:boxed_column {label=\"Colores e intervalos\";:popup_list {key=\"palette\";label=\"Paleta\";width=35;}:popup_list {key=\"classmode\";label=\"Metodo\";width=35;}:row {:edit_box {key=\"classes\";label=\"Clases aprox.\";edit_width=5;}:edit_box {key=\"step\";label=\"Intervalo @ (m)\";edit_width=8;}}:row {:edit_box {key=\"base\";label=\"Desde\";edit_width=10;}:edit_box {key=\"top\";label=\"Hasta\";edit_width=10;}}}}:column {:boxed_column {label=\"Lectura y salida\";:popup_list {key=\"zmode\";label=\"Z de los objetos\";width=35;}:popup_list {key=\"textmode\";label=\"Textos\";width=35;}:edit_box {key=\"tol\";label=\"Tolerancia Z polilinea (m)\";edit_width=8;}:toggle {key=\"legend\";label=\"Crear simbologia despues de colorear\";}:edit_box {key=\"height\";label=\"Altura de texto de simbologia\";edit_width=8;}:toggle {key=\"zoom\";label=\"Zoom a extension antes de simbologia\";}:toggle {key=\"csv\";label=\"Exportar resumen CSV\";}}}}:text {key=\"reference\";width=85;}:text {key=\"stats\";width=85;}:row {:button {key=\"hcf\";label=\"Tabla .HCF...\";}:button {key=\"savehcf\";label=\"Guardar .HCF...\";}:button {key=\"preview\";label=\"Ver intervalos\";}:button {key=\"help\";label=\"Ayuda\";}:button {key=\"accept\";label=\"Colorear\";is_default=true;}:button {key=\"cancel\";label=\"Cancelar\";is_cancel=true;}}}" f)
   (close f) (setq *ccn:out* nil))
 (defun ccn:test (name actual expected fuzz)
   (if (if fuzz (equal actual expected fuzz) (equal actual expected))
@@ -815,10 +814,96 @@
     (ccnh:clases (ccnh:tabla) lot (ccn:get "prefix" cfg))
     (ccn:classes-base cfg stats lot)))
 
-;; Profundidad: Z negativa = hondo (las tablas de HYPACK van en profundidad)
-(defun ccn:elevation (en cfg / z)
-  (setq z (ccn:elevation-z en cfg))
+;; ---------------------------------------------------------------------------
+;; Elevación de cada objeto
+;;   Z de los objetos (zmode): 0 cota (Z tal cual), 1 profundidad (Z negativa
+;;     = hondo). Sólo cambia la Z geométrica: puntos, curvas y la Z de textos
+;;     y bloques.
+;;   Textos (textmode): 0 el número del texto tal cual, 1 la Z geométrica del
+;;     texto, 2 el número del texto con el signo cambiado. Las etiquetas de
+;;     sondajes ya suelen ir en profundidad (XYZ-Tools: valor absoluto).
+;; ---------------------------------------------------------------------------
+(defun ccnh:geo (z cfg)
   (if (and z (= (ccn:get "zmode" cfg) "1") (not *ccn:shared*)) (- z) z))
+
+(defun ccnh:num-texto (z cfg)
+  (if (and z (= (ccn:get "textmode" cfg) "2")) (- z) z))
+
+;; Bloque (sondaje con atributo): el primer atributo visible con número; con
+;; Z geométrica, la Z del punto de inserción. Sin número: no se colorea.
+(defun ccnh:insert-z (en cfg / sub d z)
+  (if (= (ccn:get "textmode" cfg) "1")
+    (ccnh:geo (caddr (trans (cdr (assoc 10 (entget en))) en 0)) cfg)
+    (progn
+      (setq sub (entnext en))
+      (while (and sub (null z) (setq d (entget sub)) (= (cdr (assoc 0 d)) "ATTRIB"))
+        (if (= 0 (logand 1 (cond ((cdr (assoc 70 d))) (T 0))))
+          (setq z (ccn:text-number (ccn:full-text d))))
+        (setq sub (entnext sub)))
+      (ccnh:num-texto z cfg))))
+
+(defun ccn:elevation (en cfg / kind)
+  (setq kind (cdr (assoc 0 (entget en))))
+  (cond
+    ((= kind "INSERT") (ccnh:insert-z en cfg))
+    ((and (member kind '("TEXT" "MTEXT")) (/= (ccn:get "textmode" cfg) "1"))
+     (ccnh:num-texto (ccn:elevation-z en (ccn:put "textmode" "0" cfg)) cfg))
+    (T (ccnh:geo (ccn:elevation-z en cfg) cfg))))
+
+;; Colorea el objeto y, si es un bloque, sus atributos (cada uno al registro
+;; para deshacer si algo falla). El contenido del bloque toma el color sólo
+;; si está dibujado PorBloque.
+(defun ccnh:colorear (en data rgb / sub d ok)
+  (setq ok (entmod (ccn:color-data data rgb)))
+  (if (and ok (= (cdr (assoc 0 data)) "INSERT"))
+    (progn
+      (setq sub (entnext en))
+      (while (and sub (setq d (entget sub)) (= (cdr (assoc 0 d)) "ATTRIB"))
+        (if (entmod (ccn:color-data d rgb)) (setq *ccn:journal* (cons d *ccn:journal*)))
+        (setq sub (entnext sub)))
+      (entupd en)))
+  ok)
+
+;; El rango de Z de la referencia, para ver en el cuadro si el signo es el
+;; correcto (por ejemplo, profundidades positivas para una tabla de HYPACK)
+(defun ccnh:rango (stats / s)
+  (setq s (cdr (assoc 'eligible stats)))
+  (if (and s (cadr s))
+    (strcat " Z de " (rtos (cadr s) 2 2) " a " (rtos (caddr s) 2 2) ".")
+    ""))
+
+;; ---------------------------------------------------------------------------
+;; Base de la escala y objetos a colorear
+;; ---------------------------------------------------------------------------
+(defun ccnh:base-def () (cond ((getenv "MEMO_CCN_BASE")) ("Mismos")))
+(defun ccnh:objetos-def () (cond ((getenv "MEMO_CCN_OBJETOS")) ("Todo")))
+(setq *ccnh:base* "Puntos")
+
+(defun ccn:choose-reference (cfg / op)
+  (initget "Puntos Curvas XYZ Mismos")
+  (setq op (cond ((getkword (strcat "\nBase para la escala de colores (Mismos = los objetos a colorear;"
+                                     " con tabla HYPACK da igual) [Puntos/Curvas/XYZ/Mismos] <" (ccnh:base-def) ">: ")))
+                 ((ccnh:base-def))))
+  (setenv "MEMO_CCN_BASE" op)
+  (if (= op "Mismos")
+    (progn
+      (setq *ccn:refss* nil *ccn:shared* nil *ccn:sharedpalette* nil *ccn:refkind* "Mismos"
+            *ccn:refname* "Rango de los objetos a colorear")
+      T)
+    (progn (setq *ccnh:base* op) (ccn:choose-reference-base cfg))))
+
+(defun ccn:choose-target (/ op)
+  (initget "Todo Curvas CurvasEtiquetas Etiquetas Sondajes")
+  (setq op (cond ((getkword (strcat "\nObjetos a colorear (Sondajes = puntos, textos y bloques con atributo)"
+                                     " [Todo/Curvas/CurvasEtiquetas/Etiquetas/Sondajes] <" (ccnh:objetos-def) ">: ")))
+                 ((ccnh:objetos-def))))
+  (setenv "MEMO_CCN_OBJETOS" op)
+  (princ "\nSeleccione AHORA los objetos a colorear: ")
+  (ssget (list (cons 0 (cond ((= op "Curvas") "LWPOLYLINE,POLYLINE")
+                             ((= op "Etiquetas") "TEXT,MTEXT,INSERT")
+                             ((= op "CurvasEtiquetas") "LWPOLYLINE,POLYLINE,TEXT,MTEXT,INSERT")
+                             ((= op "Sondajes") "POINT,TEXT,MTEXT,INSERT")
+                             (T "LWPOLYLINE,POLYLINE,POINT,TEXT,MTEXT,INSERT"))))))
 
 (defun ccnh:resumen (/ r)
   (if (= (ccnh:ruta) "")

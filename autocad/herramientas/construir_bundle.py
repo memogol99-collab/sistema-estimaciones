@@ -32,7 +32,7 @@ import iconos
 import compat  # noqa: E402
 import copiar_tin  # noqa: E402
 
-VERSION = "3.2.16"
+VERSION = "3.2.17"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -480,7 +480,7 @@ XYZ_DIBUJO = [
 # CCN 3.2 (COLZ): tablas de color de HYPACK (.HCF) y Z como profundidad.
 # Cada texto viejo debe aparecer exactamente una vez.
 CCN_HCF = [
-    ('(setq *ccn:version* "3.1.1")', '(setq *ccn:version* "3.2.0")'),
+    ('(setq *ccn:version* "3.1.1")', '(setq *ccn:version* "3.3.0")'),
     ('("prefix" . "CCN")))', '("prefix" . "CCN") ("zmode" . "0")))'),
     ('"textmode" "tol" "csv" "zoom"))', '"textmode" "tol" "csv" "zoom" "zmode"))'),
     ('(defun ccn:elevation (en cfg /', '(defun ccn:elevation-z (en cfg /'),
@@ -488,7 +488,7 @@ CCN_HCF = [
     ('(ccn:fill "palette" \'("CCN topografica" "CCN batimetrica"))',
      '(ccn:fill "palette" \'("CCN topografica" "CCN batimetrica" "Tabla HYPACK (.HCF)"))'),
     ('(ccn:fill "textmode" \'("Contenido numerico de textos" "Z geometrica de textos"))',
-     '(ccn:fill "textmode" \'("Contenido numerico de textos" "Z geometrica de textos"))\n'
+     '(ccn:fill "textmode" \'("Numero del texto tal cual" "Z geometrica de textos" "Numero del texto con signo cambiado"))\n'
      '  (ccn:fill "zmode" \'("Cota: Z tal cual" "Profundidad: Z negativa = hondo"))'),
     ('(foreach key ccn:keys (set_tile key (ccn:get key *ccn:ui*)))',
      '(foreach key ccn:keys (set_tile key (cond ((ccn:get key *ccn:ui*)) ("0"))))'),
@@ -509,7 +509,17 @@ CCN_HCF = [
     (':row {:button {key=\\"preview\\";',
      ':row {:button {key=\\"hcf\\";label=\\"Tabla .HCF...\\";}:button {key=\\"savehcf\\";label=\\"Guardar .HCF...\\";}:button {key=\\"preview\\";'),
     ('label=\\"CCN 3.1 - Curvas, puntos y textos por elevacion\\";',
-     'label=\\"COLZ (CCN 3.2) - Curvas, puntos y textos por elevacion o profundidad\\";'),
+     'label=\\"COLZ (CCN 3.3) - Curvas, sondajes y etiquetas por elevacion o profundidad\\";'),
+    # sondajes: base = los mismos objetos, puntos con sus etiquetas y bloques con atributo
+    ('(defun ccn:choose-reference (cfg /', '(defun ccn:choose-reference-base (cfg /'),
+    ('(initget "Puntos Curvas XYZ")\n  (setq option (getkword "\\nBase para la escala de colores [Puntos/Curvas/XYZ] <Puntos>: "))\n  (if (null option) (setq option "Puntos"))',
+     '(setq option *ccnh:base*)'),
+    ('(defun ccn:choose-target (/ option)', '(defun ccn:choose-target-orig (/ option)'),
+    ('(setq ss (if (ccn:choose-reference cfg) (ccn:choose-target) nil))',
+     '(setq ss (if (ccn:choose-reference cfg) (ccn:choose-target) nil))\n  (if (and ss (= *ccn:refkind* "Mismos")) (setq *ccn:refss* ss))'),
+    ('(if (not (entmod (ccn:color-data data (nth 3 (nth index classes)))))',
+     '(if (not (ccnh:colorear en data (nth 3 (nth index classes))))'),
+    ('" ambiguos/variables.")))', '" ambiguos/variables." (ccnh:rango stats))))'),
     ('(defun c:CCNT () (c:CCN))', '(defun c:CCNT () (c:CCN))\n(defun c:COLZ () (c:CCN))'),
 ]
 
@@ -635,7 +645,8 @@ def aplicar_parches(texto, parches, nombre, bitacora):
                 texto = texto.replace(v, w)
             texto = texto + "\r\n" + anexo
             bitacora.append("  - comando COLZ (CCN y CCNT siguen funcionando): paleta Tabla HYPACK (.HCF), botones Tabla .HCF y Guardar .HCF, y Z de los objetos como cota o profundidad (Z negativa = hondo)")
-            bitacora.append("  - CCN 3.2.0")
+            bitacora.append("  - sondajes: opción Sondajes (puntos, textos y bloques con atributo), base Mismos (el rango de los objetos a colorear), textos con el número tal cual o con el signo cambiado, y el rango de Z en el cuadro")
+            bitacora.append("  - CCN 3.3.0")
         elif p == "xyz-dibujo":
             # Procesar (PZ): Fuente de datos Archivo o Puntos del dibujo
             anexo, _ = leer_fuente("@fuente/XYZ_PuntosDibujo.lsp")
@@ -2262,7 +2273,17 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.16: líneas planeadas y bordes de HYPACK (probar primero)
+## 1. Lo nuevo en 3.2.17: COLZ colorea sondajes (puntos, etiquetas y bloques) con tablas de HYPACK (probar primero)
+
+| # | Qué hacer | Qué debe pasar | ¿Bien? |
+|---|---|---|---|
+| S1 | Sondajes de XYZ-Tools (puntos con Z negativa y etiquetas en profundidad): `COLZ` → *Base* Enter (*Mismos*) → *Objetos* `Sondajes` → seleccionar todo | Abre el cuadro; abajo dice el rango de Z de puntos y etiquetas | |
+| S2 | Paleta *Tabla HYPACK (.HCF)*, *Z de los objetos* = *Profundidad*, *Textos* = *Numero del texto tal cual* → *Ver intervalos* | El rango de Z queda todo en profundidad (por ejemplo de 0.50 a 12.30), sin negativos de los puntos | |
+| S3 | *Colorear* | Cada punto y su etiqueta salen del mismo color, el de HYPACK para esa profundidad | |
+| S4 | Bloques de sondaje con atributo de profundidad: `COLZ` → *Sondajes* | El bloque y sus atributos toman el color de su profundidad; un bloque sin número (norte, cuadro) no cambia | |
+| S5 | Etiquetas escritas como cota (`-2.40`): *Textos* = *Numero del texto con signo cambiado* | Se colorean como 2.40 m de profundidad | |
+
+## 1a. Lo nuevo en 3.2.16: líneas planeadas y bordes de HYPACK
 
 En la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *Batimetría* → *Más comandos*) están `LNWP`, `LNWT`, `RLNW`, `ILNW`, `ELNW`, `IBRD` y `EBRD`. Es el mismo `HYP_LineasBordes.lsp` v1.2 que se probó aparte.
 

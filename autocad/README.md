@@ -31,6 +31,15 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.17
+
+* **`COLZ` colorea sondajes con las tablas de HYPACK**: puntos, sus etiquetas (TEXT/MTEXT) y bloques de sondaje con atributo, con el mismo color para el punto y su etiqueta.
+  * *Objetos a colorear*: nueva opción **Sondajes** (puntos, textos y bloques con atributo); *Todo* y *Etiquetas* también toman los bloques. Un bloque sin atributo con número (una flecha de norte) no se toca.
+  * *Base para la escala*: nueva opción **Mismos** (el rango sale de los objetos a colorear, sin seleccionar otra vez); con una tabla de HYPACK la base no importa. Se recuerdan la base y los objetos.
+  * *Z de los objetos* (Cota / Profundidad) cambia sólo la Z de puntos y curvas; para los textos se elige el **número tal cual** (etiquetas ya en profundidad, como las de XYZ-Tools en valor absoluto), la **Z del texto** o el **número con el signo cambiado** (etiquetas escritas como cota negativa).
+  * El cuadro dice el **rango de Z** de la referencia, para ver si puntos y etiquetas están en el mismo signo antes de colorear.
+  * En los bloques se colorean el bloque y sus atributos; el dibujo dentro del bloque toma el color sólo si está hecho *PorBloque*.
+
 ## Novedades 3.2.16
 
 * **HYPACK: líneas planeadas (.LNW) y bordes (.BRD)**, en la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *Más comandos*). Es el `HYP_LineasBordes.lsp` v1.2 que se probó aparte: si lo cargabas con `APPLOAD` o en el *Conjunto de inicio*, ya no hace falta. Detalles en [docs/HYP_LineasBordes.md](docs/HYP_LineasBordes.md).
