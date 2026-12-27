@@ -247,7 +247,8 @@ def menu_original():
     actual); lo nuevo, en "Más comandos" o al desplegar el panel."""
     print("Menú como el original (Memo.cuix):")
     nuevo = {v: n for v, (n, _a) in cat.RENOMBRADOS.items()}
-    nuevo.update({"MP": "MALLA-PUNTOS", "AM2": "MAREA", "HA2": "MAREA"})
+    nuevo.update({"MP": "MALLA-PUNTOS", "AM2": "MAREA", "HA2": "MAREA",
+                  "CCN": "COLZ"})   # 3.2.15: el botón de CCN es COLZ (CCN sigue de alias)
 
     def renombrar(nodos):
         out = []

@@ -1,4 +1,4 @@
-//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.14 para ZWCAD (menú clásico)
+//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.15 para ZWCAD (menú clásico)
 //  Archivo generado por construir_bundle.py: no editar a mano.
 //  Se carga con MEMO_MENU (o con MemoPRO_Instalar.lsp).
 ***MENUGROUP=MemoPRO_ZW
@@ -91,7 +91,7 @@ ID_ZP_BPOL [Borra por pol. (BPOL)]^C^CBPOL;
 ID_ZP_ICE [Importar puntos (ICE)]^C^CICE;
 ID_ZP_UPP [Unir puntos (UPP)]^C^CUPP;
 ID_ZP_PCC [Puntos a capas (PCC)]^C^CPCC;
-ID_ZP_CCN [Color curvas (CCN)]^C^CCCN;
+ID_ZP_COLZ [Color por Z (COLZ)]^C^CCOLZ;
 ID_ZP_ECN [Elevar curvas (ECN)]^C^CECN;
 ID_ZP_MALLA_PUNTOS [Malla de puntos (MALLA-PUNTOS)]^C^CMALLA-PUNTOS;
 ID_ZP_CLIPIT [CLIPIT (CLIPIT)]^C^CCLIPIT;
@@ -112,7 +112,7 @@ ID_ZP_ECN_DESHACER [Deshacer ECN (ECN-DESHACER)]^C^CECN-DESHACER;
 ID_ZP_ECN_LISTA [<-<-Listar (ECN-LISTA)]^C^CECN-LISTA;
 ID_ZW_M102 [->Batimetría]
 ID_ZP_X_Y [Coord. polígono (X-Y)]^C^CX-Y;
-ID_ZP_CCN_2 [Color curvas (CCN)]^C^CCCN;
+ID_ZP_COLZ_2 [Color por Z (COLZ)]^C^CCOLZ;
 ID_ZW_M105 [->Más comandos]
 ID_ZP_BNP [Bordes de nube (BNP)]^C^CBNP;
 ID_ZP_XYZ [XYZ-Tools (XYZ)]^C^CXYZ;
@@ -223,14 +223,14 @@ TBB_MEMOPRO_7_BPOL [_Button("Borra por pol. (BPOL)", "MEMO_BPOL_16.bmp", "MEMO_B
 TBB_MEMOPRO_7_ICE [_Button("Importar puntos (ICE)", "MEMO_ICE_16.bmp", "MEMO_ICE_32.bmp")]^C^CICE;
 TBB_MEMOPRO_7_UPP [_Button("Unir puntos (UPP)", "MEMO_UPP_16.bmp", "MEMO_UPP_32.bmp")]^C^CUPP;
 TBB_MEMOPRO_7_PCC [_Button("Puntos a capas (PCC)", "MEMO_PCC_16.bmp", "MEMO_PCC_32.bmp")]^C^CPCC;
-TBB_MEMOPRO_7_CCN [_Button("Color curvas (CCN)", "MEMO_CCN_16.bmp", "MEMO_CCN_32.bmp")]^C^CCCN;
+TBB_MEMOPRO_7_COLZ [_Button("Color por Z (COLZ)", "MEMO_COLZ_16.bmp", "MEMO_COLZ_32.bmp")]^C^CCOLZ;
 TBB_MEMOPRO_7_ECN [_Button("Elevar curvas (ECN)", "MEMO_ECN_16.bmp", "MEMO_ECN_32.bmp")]^C^CECN;
 TBB_MEMOPRO_7_MALLA_PUNTOS [_Button("Malla de puntos (MALLA-PUNTOS)", "MEMO_MALLA_PUNTOS_16.bmp", "MEMO_MALLA_PUNTOS_32.bmp")]^C^CMALLA-PUNTOS;
 TBB_MEMOPRO_7_CLIPIT [_Button("CLIPIT (CLIPIT)", "MEMO_CLIPIT_16.bmp", "MEMO_CLIPIT_32.bmp")]^C^CCLIPIT;
 **TB_MEMOPRO_8
 TB_MEMOPRO_8 [_Toolbar("MemoPRO Batimetría", _Floating, _Hide, 200, 400, 1)]
 TBB_MEMOPRO_8_X_Y [_Button("Coord. polígono (X-Y)", "MEMO_X_Y_16.bmp", "MEMO_X_Y_32.bmp")]^C^CX-Y;
-TBB_MEMOPRO_8_CCN [_Button("Color curvas (CCN)", "MEMO_CCN_16.bmp", "MEMO_CCN_32.bmp")]^C^CCCN;
+TBB_MEMOPRO_8_COLZ [_Button("Color por Z (COLZ)", "MEMO_COLZ_16.bmp", "MEMO_COLZ_32.bmp")]^C^CCOLZ;
 **TB_MEMOPRO_9
 TB_MEMOPRO_9 [_Toolbar("MemoPRO Bloques", _Floating, _Hide, 200, 430, 1)]
 TBB_MEMOPRO_9_IBM [_Button("Bloques múltiples (IBM)", "MEMO_IBM_16.bmp", "MEMO_IBM_32.bmp")]^C^CIBM;
@@ -309,7 +309,7 @@ ID_ZP_BPOL [Borra/recorta objetos por un objeto cerrado.]
 ID_ZP_ICE [Importa puntos desde TXT/CSV/XYZ con capas y etiquetas.]
 ID_ZP_UPP [Une puntos con una polilínea.]
 ID_ZP_PCC [Clasifica puntos y textos de CivilCAD en capas.]
-ID_ZP_CCN [Colorea curvas de nivel existentes por intervalos (no modifica geometría).]
+ID_ZP_COLZ [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
 ID_ZP_ECN [Asigna elevación a curvas de nivel y las etiqueta (menú principal).]
 ID_ZP_MALLA_PUNTOS [Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas.]
 ID_ZP_CLIPIT [Recorta una imagen con una polilínea cerrada (rectángulo o polígono).]
@@ -328,7 +328,7 @@ ID_ZP_ECN_CONFIG [ECN: configurar parámetros.]
 ID_ZP_ECN_DESHACER [ECN: deshace el último coloreo.]
 ID_ZP_ECN_LISTA [ECN: lista curvas por capa/elevación.]
 ID_ZP_X_Y [Exporta las coordenadas X Y de una polilínea a TXT.]
-ID_ZP_CCN_2 [Colorea curvas de nivel existentes por intervalos (no modifica geometría).]
+ID_ZP_COLZ_2 [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
 ID_ZP_BNP [Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.]
 ID_ZP_XYZ [Menú principal de XYZ-Tools (importar, procesar, unir, exportar).]
 ID_ZP_IXYZ [Importa archivos XYZ con simbología por profundidad.]
@@ -414,11 +414,11 @@ TBB_MEMOPRO_7_BPOL [Borra/recorta objetos por un objeto cerrado.]
 TBB_MEMOPRO_7_ICE [Importa puntos desde TXT/CSV/XYZ con capas y etiquetas.]
 TBB_MEMOPRO_7_UPP [Une puntos con una polilínea.]
 TBB_MEMOPRO_7_PCC [Clasifica puntos y textos de CivilCAD en capas.]
-TBB_MEMOPRO_7_CCN [Colorea curvas de nivel existentes por intervalos (no modifica geometría).]
+TBB_MEMOPRO_7_COLZ [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
 TBB_MEMOPRO_7_ECN [Asigna elevación a curvas de nivel y las etiqueta (menú principal).]
 TBB_MEMOPRO_7_MALLA_PUNTOS [Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas.]
 TBB_MEMOPRO_7_CLIPIT [Recorta una imagen con una polilínea cerrada (rectángulo o polígono).]
 TBB_MEMOPRO_8_X_Y [Exporta las coordenadas X Y de una polilínea a TXT.]
-TBB_MEMOPRO_8_CCN [Colorea curvas de nivel existentes por intervalos (no modifica geometría).]
+TBB_MEMOPRO_8_COLZ [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
 TBB_MEMOPRO_9_IBM [Copia un bloque de referencia a múltiples puntos.]
 TBB_MEMOPRO_9_IBC [Inserta bloques en los puntos de capas *-Punto detectando la escala.]

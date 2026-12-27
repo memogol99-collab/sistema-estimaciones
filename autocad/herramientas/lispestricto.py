@@ -37,7 +37,7 @@ ARIDAD = {
     "*": (0, N), "+": (0, N), "-": (0, N), "/": (0, N), "/=": (1, N), "1+": (1, 1), "1-": (1, 1), "<": (1, N),
     "<=": (1, N), "=": (1, N), ">": (1, N), ">=": (1, N), "~": (1, 1), "abs": (1, 1), "and": (0, N),
     "angle": (2, 2), "append": (0, N), "apply": (2, 2), "assoc": (2, 2), "atan": (1, 2), "atof": (1, 1),
-    "atoi": (1, 1), "atom": (1, 1), "boundp": (1, 1), "caar": (1, 1), "cadar": (1, 1), "cadddr": (1, 1),
+    "atoi": (1, 1), "atom": (1, 1), "boundp": (1, 1), "caar": (1, 1), "cadar": (1, 1), "cadddr": (1, 1), "cdddr": (1, 1),
     "caddr": (1, 1), "cadr": (1, 1), "car": (1, 1), "cdar": (1, 1), "cddr": (1, 1), "cdr": (1, 1), "chr": (1, 1),
     "close": (1, 1), "command": (0, N), "distof": (1, 2), "regapp": (1, 1), "cons": (2, 2), "cos": (1, 1), "dictsearch": (2, 3), "distance": (2, 2),
     "entdel": (1, 1), "entget": (1, 2), "entlast": (0, 0), "entmake": (0, 1), "entmod": (1, 1), "entnext": (0, 1),

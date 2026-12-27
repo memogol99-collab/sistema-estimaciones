@@ -32,7 +32,7 @@ import iconos
 import compat  # noqa: E402
 import copiar_tin  # noqa: E402
 
-VERSION = "3.2.14"
+VERSION = "3.2.15"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -477,6 +477,43 @@ XYZ_DIBUJO = [
 ]
 
 
+# CCN 3.2 (COLZ): tablas de color de HYPACK (.HCF) y Z como profundidad.
+# Cada texto viejo debe aparecer exactamente una vez.
+CCN_HCF = [
+    ('(setq *ccn:version* "3.1.1")', '(setq *ccn:version* "3.2.0")'),
+    ('("prefix" . "CCN")))', '("prefix" . "CCN") ("zmode" . "0")))'),
+    ('"textmode" "tol" "csv" "zoom"))', '"textmode" "tol" "csv" "zoom" "zmode"))'),
+    ('(defun ccn:elevation (en cfg /', '(defun ccn:elevation-z (en cfg /'),
+    ('(defun ccn:classes (cfg stats lot /', '(defun ccn:classes-base (cfg stats lot /'),
+    ('(ccn:fill "palette" \'("CCN topografica" "CCN batimetrica"))',
+     '(ccn:fill "palette" \'("CCN topografica" "CCN batimetrica" "Tabla HYPACK (.HCF)"))'),
+    ('(ccn:fill "textmode" \'("Contenido numerico de textos" "Z geometrica de textos"))',
+     '(ccn:fill "textmode" \'("Contenido numerico de textos" "Z geometrica de textos"))\n'
+     '  (ccn:fill "zmode" \'("Cota: Z tal cual" "Profundidad: Z negativa = hondo"))'),
+    ('(foreach key ccn:keys (set_tile key (ccn:get key *ccn:ui*)))',
+     '(foreach key ccn:keys (set_tile key (cond ((ccn:get key *ccn:ui*)) ("0"))))'),
+    ('(foreach key \'("palette" "classmode" "classes" "step" "base" "top") (mode_tile key 1)))',
+     '(foreach key \'("palette" "classmode" "classes" "step" "base" "top" "zmode" "hcf") (mode_tile key 1)))'),
+    ('(action_tile "accept" "(ccn:save-ui)(done_dialog 1)")',
+     '(if (and (not *ccn:shared*) (= (ccn:get "palette" *ccn:ui*) "2"))\n'
+     '    (set_tile "stats" (strcat (get_tile "stats") " " (ccnh:resumen))))\n'
+     '  (action_tile "hcf" "(ccn:save-ui)(done_dialog 4)")\n'
+     '  (action_tile "savehcf" "(ccn:save-ui)(done_dialog 5)")\n'
+     '  (action_tile "accept" "(ccn:save-ui)(done_dialog 1)")'),
+    ("((member code '(1 2))", "((= code 4) (ccnh:elegir))\n          ((member code '(1 2 5))"),
+    ('(progn (setq classes result) (if (= code 2) (ccn:preview classes)))',
+     '(progn (setq classes result) (cond ((= code 2) (ccn:preview classes)) ((= code 5) (ccnh:guardar classes))))'),
+    ('(if (= (ccn:get "palette" cfg) "1") "BATIMETRICO" "TOPOGRAFICO")', '(ccnh:nombre-paleta cfg)'),
+    (':popup_list {key=\\"textmode\\";',
+     ':popup_list {key=\\"zmode\\";label=\\"Z de los objetos\\";width=35;}:popup_list {key=\\"textmode\\";'),
+    (':row {:button {key=\\"preview\\";',
+     ':row {:button {key=\\"hcf\\";label=\\"Tabla .HCF...\\";}:button {key=\\"savehcf\\";label=\\"Guardar .HCF...\\";}:button {key=\\"preview\\";'),
+    ('label=\\"CCN 3.1 - Curvas, puntos y textos por elevacion\\";',
+     'label=\\"COLZ (CCN 3.2) - Curvas, puntos y textos por elevacion o profundidad\\";'),
+    ('(defun c:CCNT () (c:CCN))', '(defun c:CCNT () (c:CCN))\n(defun c:COLZ () (c:CCN))'),
+]
+
+
 def aplicar_parches(texto, parches, nombre, bitacora):
     for p in parches:
         if p.startswith("prefijo:"):
@@ -589,6 +626,16 @@ def aplicar_parches(texto, parches, nombre, bitacora):
             bitacora.append("  - opción Rellenar hasta el borde: donde termina la interpolación, la malla sigue hasta el borde del polígono subiendo con talud (50%)")
             bitacora.append("  - opción Seguir un arroyo: polígono a lo largo del cauce; en los tramos sin levantar proyecta cortes entre los puntos levantados a lo ancho del cauce, siguiendo su camino, con fondo 10% hacia el centro")
             bitacora.append("  - en el cuadro, el Porcentaje en talud y De orilla a orilla baja hacia el centro (%), guardados en MEMO_CONFIG")
+        elif p == "ccn-hcf":
+            anexo, _ = leer_fuente("@fuente/CCN_HCF.lsp")
+            for viejo, nuevo_ in CCN_HCF:
+                v, w = ansi_crlf(viejo), ansi_crlf(nuevo_)
+                if texto.count(v) != 1:
+                    raise SystemExit("Parche ccn-hcf fallido (%d veces): %r" % (texto.count(v), viejo[:70]))
+                texto = texto.replace(v, w)
+            texto = texto + "\r\n" + anexo
+            bitacora.append("  - comando COLZ (CCN y CCNT siguen funcionando): paleta Tabla HYPACK (.HCF), botones Tabla .HCF y Guardar .HCF, y Z de los objetos como cota o profundidad (Z negativa = hondo)")
+            bitacora.append("  - CCN 3.2.0")
         elif p == "xyz-dibujo":
             # Procesar (PZ): Fuente de datos Archivo o Puntos del dibujo
             anexo, _ = leer_fuente("@fuente/XYZ_PuntosDibujo.lsp")
@@ -2215,7 +2262,23 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.13 y 3.2.14: ortofotos, y Bordes de nube en Batimetría (probar primero)
+## 1. Lo nuevo en 3.2.15: COLZ, colores por Z con tablas de HYPACK (probar primero)
+
+El comando para colorear curvas, puntos y textos por elevación ahora se llama `COLZ` (el botón de *Topografía* y de *Batimetría*). `CCN` y `CCNT` siguen funcionando igual. En el cuadro hay tres cosas nuevas:
+
+* Paleta **Tabla HYPACK (.HCF)**: colorea con una tabla de color de HYPACK (la del proyecto o la *Default*), con las mismas bandas y colores que en HYPACK, incluidas la banda de abajo (`<< min`) y la de arriba (`>> max`).
+* Botón **Tabla .HCF...**: elige la tabla (se recuerda para la próxima vez). Botón **Guardar .HCF...**: guarda las bandas de ahora (de cualquier paleta) como tabla de HYPACK, para abrirla en el *Editor Tabla Color* de HYPACK.
+* **Z de los objetos**: *Cota* (Z tal cual) o *Profundidad* (Z negativa = hondo), para usar tablas de HYPACK, que van en profundidad, con curvas de cota negativa.
+
+| # | Qué hacer | Qué debe pasar | ¿Bien? |
+|---|---|---|---|
+| H1 | Ficha *MemoPRO*, grupo *Batimetría*: botón *Color por Z* (o escribir `COLZ`) | Abre el cuadro *COLZ (CCN 3.2)* con *Z de los objetos* y los botones *Tabla .HCF...* y *Guardar .HCF...* | |
+| H2 | *Tabla .HCF...* → elegir `PUERTO INTERIOR.hcf` (o `Default.hcf`) | Vuelve al cuadro con la paleta *Tabla HYPACK (.HCF)* y abajo dice la tabla: *26 bandas de 1.00 a 25.00* | |
+| H3 | Curvas de batimetría con cota negativa: *Z de los objetos* = *Profundidad* → *Ver intervalos* → *Colorear* | Las curvas salen con los colores de HYPACK (la curva de 5 m de hondo con el color de la banda 5.00–5.99 de HYPACK); la simbología dice *HYPACK PUERTO INTERIOR \| PROFUNDIDAD* | |
+| H4 | *Guardar .HCF...* con la paleta batimétrica → abrir el archivo en HYPACK (*Editor Tabla Color* → *File* → *Open*) | Se ve la misma escala de colores e intervalos que en AutoCAD | |
+| H5 | Escribir `CCN` | Hace lo mismo que `COLZ` | |
+
+## 1b. Lo nuevo en 3.2.13 y 3.2.14: ortofotos, y Bordes de nube en Batimetría
 
 En 3.2.14 *Bordes de nube* (`BNP`) pasa al grupo *Batimetría*: ver la prueba B1 de la sección 1a.
 
@@ -2237,7 +2300,7 @@ Para probar: una nube de POINT (por ejemplo, importada con `IXYZ`) con un hueco 
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
-| B1 | Ficha *MemoPRO*, grupo *Batimetría*: flecha de abajo del panel (3.2.14) | Se despliega *Bordes de nube*, primero, antes de los de XYZ-Tools (los botones a la vista siguen siendo *X-Y* y *CCN*, como en el original). En el menú desplegable: *MemoPRO* → *Batimetría* → *Más comandos* → *Bordes de nube*. *Nube de Puntos* vuelve a tener sólo *PIT* y *PERFIL* | |
+| B1 | Ficha *MemoPRO*, grupo *Batimetría*: flecha de abajo del panel (3.2.14) | Se despliega *Bordes de nube*, primero, antes de los de XYZ-Tools (los botones a la vista siguen siendo *X-Y* y *CCN*, como en el original; desde 3.2.15 *CCN* es *Color por Z*, `COLZ`). En el menú desplegable: *MemoPRO* → *Batimetría* → *Más comandos* → *Bordes de nube*. *Nube de Puntos* vuelve a tener sólo *PIT* y *PERFIL* | |
 | B2 | Si cargabas `BNP_BordesNube.lsp` con `APPLOAD` o en el *Conjunto de inicio*, quítalo de ahí. Abre AutoCAD, `BNP` (o *Bordes de nube*) → Enter (todos los puntos) | Dice cuántos puntos y triángulos hay y abre el cuadro *Bordes de nube de puntos (BNP)* con la longitud sugerida | |
 | B3 | *Aceptar* | El borde exterior en rojo (capa *BORDE_EXTERIOR*) y el del hueco en azul (*BORDE_ISLAS*); dice perímetro, área, islas y área con puntos | |
 | B4 | *Cambiar* → otra longitud → *Aceptar* → *Si*; luego `U` | Borra los bordes de antes y dibuja los nuevos; un solo `U` los quita | |

@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.14 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.15 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Estimaciones/Conceptos Asipona ( ASI ).lsp
 ;;; Parches aplicados: prefijo:asi, portapapeles:7, cfg-asi
 

@@ -1,0 +1,166 @@
+;;; ============================================================================
+;;; CCN_HCF.lsp - Tablas de color de HYPACK (.HCF) en CCN (MemoPRO)
+;;; Se agrega a CCN al construir MemoPRO (parche ccn-hcf).
+;;;
+;;; Formato .HCF (tabla de color de HYPACK), un dato por renglón:
+;;;   N                  número de bandas (con las dos abiertas)
+;;;   min max intervalo  (un renglón cada uno)
+;;;   N renglones "valor color":
+;;;     el 1º es la banda abierta de abajo  (< min),
+;;;     los de en medio pintan desde el valor anterior hasta el suyo,
+;;;     el último (max + 0.01) es la banda abierta de arriba (>= max).
+;;;   El color es un COLORREF de Windows: rojo + verde*256 + azul*65536.
+;;;   Al final, renglones de HYPACK (zonas de color y colores personales):
+;;;   se guardan tal cual al volver a escribir la tabla.
+;;; ============================================================================
+
+(defun ccnh:rgb (c) (list (rem c 256) (rem (/ c 256) 256) (rem (/ c 65536) 256)))
+(defun ccnh:ref (rgb) (+ (car rgb) (* 256 (cadr rgb)) (* 65536 (caddr rgb))))
+
+;; Partes de un renglón separadas por espacios o tabuladores
+(defun ccnh:partes (s / r p c i)
+  (setq r nil p "" i 1)
+  (while (<= i (strlen s))
+    (setq c (substr s i 1) i (1+ i))
+    (if (member c '(" " "\t" "\r"))
+      (if (/= p "") (setq r (cons p r) p ""))
+      (setq p (strcat p c))))
+  (if (/= p "") (setq r (cons p r)))
+  (reverse r))
+
+(defun ccnh:num (s) (if s (ccn:setting-number s)))
+
+;; Lee los renglones de un .HCF. Devuelve (bandas trailer) con
+;; bandas = ((valor (r g b)) ...), o un texto con el problema.
+(defun ccnh:leer (renglones / n l p bandas v c)
+  (setq l renglones n (ccnh:num (car l)))
+  (cond
+    ((or (null n) (/= n (fix n)) (< n 3)) "el primer renglón no es el número de bandas")
+    ((not (and (ccnh:num (cadr l)) (ccnh:num (caddr l)) (ccnh:num (cadddr l))))
+     "faltan el mínimo, el máximo y el intervalo")
+    (T
+     (setq l (cdr (cdddr l)))
+     (repeat (fix n)
+       (setq p (ccnh:partes (if (car l) (car l) "")) l (cdr l)
+             v (ccnh:num (car p)) c (ccnh:num (cadr p)))
+       (if (and v c (= c (fix c)) (>= c 0) (< c 16777216))
+         (setq bandas (cons (list v (ccnh:rgb (fix c))) bandas))
+         (setq n nil)))
+     (cond
+       ((null n) "un renglón de color no es \"valor color\"")
+       (T (setq bandas (reverse bandas) v (caar bandas))
+          (foreach b (cdr bandas) (if (and v (<= (car b) v)) (setq v nil) (if v (setq v (car b)))))
+          (if v (list bandas l) "los valores no van de menor a mayor"))))))
+
+(defun ccnh:leer-archivo (ruta / f s r)
+  (if (setq f (open ruta "r"))
+    (progn
+      (while (setq s (read-line f)) (setq r (cons s r)))
+      (close f)
+      (ccnh:leer (reverse r)))
+    "no se pudo abrir"))
+
+;; Clases de CCN a partir de las bandas: (nombre bajo alto rgb [UNDER/OVER])
+(defun ccnh:clases (bandas lot prefijo / r ant i n b nom)
+  (setq n (length bandas) i 1 ant nil)
+  (foreach b bandas
+    (setq nom (strcat prefijo "_" lot "_" (if (< i 10) "0" "") (itoa i)))
+    (cond
+      ((= i 1) (setq r (list (list (strcat prefijo "_" lot "_BAJO") -1e99 (car b) (cadr b) 'UNDER))))
+      ((= i n) (setq r (cons (list (strcat prefijo "_" lot "_ALTO") (- ant 1e-9) 1e99 (cadr b) 'OVER) r)))
+      ;; la última de en medio termina un pelo antes del máximo: el máximo
+      ;; ya es de la banda de arriba, como en HYPACK
+      ((= i (1- n)) (setq r (cons (list nom ant (- (car b) 1e-9) (cadr b)) r)))
+      (T (setq r (cons (list nom ant (car b) (cadr b)) r))))
+    (setq ant (car b) i (1+ i)))
+  (reverse r))
+
+;; Colores personales que trae HYPACK al final de sus tablas
+(setq ccnh:personales '(7237120 8551700 10524205 11446358 13158500 16777175 16750140 65280
+                        4605440 65535 16432845 240 12505830 3298675 170677 85852))
+
+;; Renglones de un .HCF con las clases de CCN (con o sin bandas abiertas)
+(defun ccnh:texto (clases trailer / ent med n k zonas)
+  (foreach c clases
+    (cond
+      ((eq (nth 4 c) 'UNDER) (setq ent (cons (list (nth 2 c) (nth 3 c)) ent)))
+      ((eq (nth 4 c) 'OVER) (setq ent (cons (list (+ (nth 1 c) 0.01) (nth 3 c)) ent)))
+      (T (if (null ent) (setq ent (list (list (nth 1 c) (nth 3 c)))))
+         (setq med (cons c med) ent (cons (list (nth 2 c) (nth 3 c)) ent)))))
+  (if (not (eq (nth 4 (last clases)) 'OVER))
+    (setq ent (cons (list (+ (caar ent) 0.01) (cadar ent)) ent)))
+  (setq ent (reverse ent) med (reverse med) n (length ent))
+  (if (null trailer)
+    (progn
+      ;; cinco zonas de color: de la primera banda a la última
+      (setq k 0)
+      (repeat 5
+        (setq zonas (cons (itoa (ccnh:ref (cadr (nth (fix (+ 0.5 (* k (/ (1- n) 4.0)))) ent)))) zonas) k (1+ k)))
+      (setq trailer (append '("0" "0") (reverse zonas) (mapcar 'itoa ccnh:personales)))))
+  (append
+    (list (itoa n) (rtos (nth 1 (car med)) 2 2) (rtos (nth 2 (last med)) 2 2)
+          (rtos (- (nth 2 (car med)) (nth 1 (car med))) 2 2))
+    (mapcar '(lambda (e) (strcat (rtos (car e) 2 2) " " (itoa (ccnh:ref (cadr e))))) ent)
+    trailer))
+
+;; ---------------------------------------------------------------------------
+;; En CCN
+;; ---------------------------------------------------------------------------
+(defun ccnh:ruta () (cond ((getenv "MEMO_CCN_HCF")) ("")))
+(setq *ccnh:trailer* nil)
+
+(defun ccnh:tabla (/ r)
+  (if (= (ccnh:ruta) "") (ccn:fail "Elija la tabla de HYPACK con el botón Tabla .HCF."))
+  (setq r (ccnh:leer-archivo (ccnh:ruta)))
+  (if (= (type r) 'STR) (ccn:fail (strcat "Tabla " (vl-filename-base (ccnh:ruta)) ".HCF: " r ".")))
+  (setq *ccnh:trailer* (cadr r))
+  (car r))
+
+;; Paleta "2" = tabla de HYPACK; las otras, como siempre
+(defun ccn:classes (cfg stats lot)
+  (if (= (ccn:get "palette" cfg) "2")
+    (ccnh:clases (ccnh:tabla) lot (ccn:get "prefix" cfg))
+    (ccn:classes-base cfg stats lot)))
+
+;; Profundidad: Z negativa = hondo (las tablas de HYPACK van en profundidad)
+(defun ccn:elevation (en cfg / z)
+  (setq z (ccn:elevation-z en cfg))
+  (if (and z (= (ccn:get "zmode" cfg) "1") (not *ccn:shared*)) (- z) z))
+
+(defun ccnh:resumen (/ r)
+  (if (= (ccnh:ruta) "")
+    "Tabla HYPACK: sin elegir."
+    (progn
+      (setq r (ccnh:leer-archivo (ccnh:ruta)))
+      (if (= (type r) 'STR)
+        (strcat "Tabla " (vl-filename-base (ccnh:ruta)) ": " r)
+        (strcat "Tabla " (vl-filename-base (ccnh:ruta)) ": " (itoa (length (car r))) " bandas de "
+                (rtos (car (car (car r))) 2 2) " a " (rtos (car (nth (- (length (car r)) 2) (car r))) 2 2))))))
+
+(defun ccnh:nombre-paleta (cfg)
+  (strcat (cond ((= (ccn:get "palette" cfg) "2") (strcat "HYPACK " (vl-filename-base (ccnh:ruta))))
+                ((= (ccn:get "palette" cfg) "1") "BATIMETRICO")
+                (T "TOPOGRAFICO"))
+          (if (and (= (ccn:get "zmode" cfg) "1") (not *ccn:shared*)) " | PROFUNDIDAD" "")))
+
+;; Botón Tabla .HCF: elegir la tabla y usarla
+(defun ccnh:elegir (/ ruta r)
+  (setq ruta (getfiled "Tabla de color de HYPACK" (if (= (ccnh:ruta) "") "" (ccnh:ruta)) "hcf" 0))
+  (if ruta
+    (if (= (type (setq r (ccnh:leer-archivo ruta))) 'STR)
+      (alert (strcat (vl-filename-base ruta) ".HCF no es una tabla de color de HYPACK: " r "."))
+      (progn
+        (setenv "MEMO_CCN_HCF" ruta)
+        (setq *ccn:ui* (ccn:put "palette" "2" *ccn:ui*))
+        (princ (strcat "\n" (ccnh:resumen)))))))
+
+;; Botón Guardar .HCF: las clases de ahora como tabla de HYPACK
+(defun ccnh:guardar (clases / ruta f)
+  (setq ruta (getfiled "Guardar como tabla de color de HYPACK" "Color.hcf" "hcf" 1))
+  (if ruta
+    (if (setq f (open ruta "w"))
+      (progn
+        (foreach s (ccnh:texto clases (if (= (ccn:get "palette" *ccn:ui*) "2") *ccnh:trailer*)) (write-line s f))
+        (close f)
+        (alert (strcat "Tabla guardada: " ruta "\n" (itoa (length clases)) " bandas.\nEn HYPACK: Editor Tabla Color, File > Open.")))
+      (alert (strcat "No se pudo escribir " ruta)))))

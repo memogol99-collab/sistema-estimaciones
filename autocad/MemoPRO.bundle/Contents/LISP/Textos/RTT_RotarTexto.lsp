@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.14 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.15 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Textos/Rot-Text ( RTT ).lsp
 
 (Defun C:RTT ( / sel i value minExt maxExt pt_mid)

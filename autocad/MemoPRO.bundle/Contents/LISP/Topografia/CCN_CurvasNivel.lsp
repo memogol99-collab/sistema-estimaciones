@@ -1,5 +1,6 @@
-;;; MemoPRO 3.2.14 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.15 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Curvas_Nivel ( CCN ).lsp
+;;; Parches aplicados: ccn-hcf
 
 ;;; ============================================================================
 ;;; CCN 3.1.1 | 2026-11-05 | MEJORA DE COMANDOS - Guillermo Michel
@@ -13,16 +14,16 @@
 ;;; Pruebas nativas en CAD pendientes; conservar registro de versiones interno.
 ;;; ============================================================================
 (vl-load-com)
-(setq *ccn:version* "3.1.1")
+(setq *ccn:version* "3.2.0")
 
 (defun ccn:defaults (/ cfg key value)
   (setq cfg '(("palette" . "0") ("classmode" . "0") ("classes" . "15") ("step" . "0.50")
     ("base" . "0") ("top" . "10") ("height" . "1") ("legend" . "1")
-    ("textmode" . "0") ("tol" . "0.001") ("csv" . "0") ("zoom" . "1") ("prefix" . "CCN")))
+    ("textmode" . "0") ("tol" . "0.001") ("csv" . "0") ("zoom" . "1") ("prefix" . "CCN") ("zmode" . "0")))
   ;; Si XYZ-Tools esta cargado, reutilizar sus ultimos ajustes comunes al iniciar.
   (foreach key '("palette" "classmode" "classes" "step" "base" "top" "height" "legend")
     (if (setq value (cdr (assoc key *xyzt:lastcfg*))) (setq cfg (ccn:put key value cfg)))) cfg)
-(setq ccn:keys '("palette" "classmode" "classes" "step" "base" "top" "height" "legend" "textmode" "tol" "csv" "zoom"))
+(setq ccn:keys '("palette" "classmode" "classes" "step" "base" "top" "height" "legend" "textmode" "tol" "csv" "zoom" "zmode"))
 (defun ccn:locked (en / layer flags)
   (setq layer (tblsearch "LAYER" (cdr (assoc 8 (entget en)))) flags (cdr (assoc 70 layer)))
   (and flags (/= 0 (logand 4 flags))))
@@ -67,7 +68,7 @@
 (defun ccn:horizontal-normal (data / normal)
   (setq normal (cdr (assoc 210 data)))
   (or (null normal) (and (equal (car normal) 0.0 1e-10) (equal (cadr normal) 0.0 1e-10))))
-(defun ccn:elevation (en cfg / data kind point elev lo hi part vertex vd flags tol value stop)
+(defun ccn:elevation-z (en cfg / data kind point elev lo hi part vertex vd flags tol value stop)
   (setq data (entget en) kind (cdr (assoc 0 data)) tol (ccn:get 'v-tol cfg) lo nil hi nil)
   (cond
     ((= kind "POINT") (ccn:point-z (cdr (assoc 10 data))))
@@ -130,18 +131,23 @@
   (foreach key ccn:keys (setq *ccn:ui* (ccn:put key (get_tile key) *ccn:ui*))))
 (defun ccn:dialog (stats / key)
   (if (not (new_dialog "CCN_MAIN" *ccn:dclid*)) (ccn:fail "No se pudo abrir la interfaz CCN."))
-  (ccn:fill "palette" '("CCN topografica" "CCN batimetrica"))
+  (ccn:fill "palette" '("CCN topografica" "CCN batimetrica" "Tabla HYPACK (.HCF)"))
   (ccn:fill "classmode" '("Automatico redondeado" "Intervalo fijo @ (m)" "Limites comunes + intervalo"))
   (ccn:fill "textmode" '("Contenido numerico de textos" "Z geometrica de textos"))
-  (foreach key ccn:keys (set_tile key (ccn:get key *ccn:ui*)))
+  (ccn:fill "zmode" '("Cota: Z tal cual" "Profundidad: Z negativa = hondo"))
+  (foreach key ccn:keys (set_tile key (cond ((ccn:get key *ccn:ui*)) ("0"))))
   (if *ccn:shared*
-    (foreach key '("palette" "classmode" "classes" "step" "base" "top") (mode_tile key 1)))
+    (foreach key '("palette" "classmode" "classes" "step" "base" "top" "zmode" "hcf") (mode_tile key 1)))
   (set_tile "reference" *ccn:refname*)
   (set_tile "stats"
     (if *ccn:shared*
       (strcat "Escala registrada: " (itoa (length *ccn:shared*)) " clases; limites y RGB identicos a XYZ-Tools.")
       (strcat "Referencia: " (itoa (car (car (ccn:get 'eligible stats)))) " validos; "
         (itoa (ccn:get 'invalid stats)) " ambiguos/variables.")))
+  (if (and (not *ccn:shared*) (= (ccn:get "palette" *ccn:ui*) "2"))
+    (set_tile "stats" (strcat (get_tile "stats") " " (ccnh:resumen))))
+  (action_tile "hcf" "(ccn:save-ui)(done_dialog 4)")
+  (action_tile "savehcf" "(ccn:save-ui)(done_dialog 5)")
   (action_tile "accept" "(ccn:save-ui)(done_dialog 1)")
   (action_tile "preview" "(ccn:save-ui)(done_dialog 2)")
   (action_tile "help" "(ccn:save-ui)(done_dialog 3)")
@@ -176,7 +182,7 @@
   (ccn:legend-text (list x y 0.0) (* h 1.25) "SIMBOLOGIA DE COTAS (m)" layer)
   (setq y (- y (* h 2.2)))
   (ccn:legend-text (list x y 0.0) h
-    (strcat "CCN " *ccn:version* " | " (if (= (ccn:get "palette" cfg) "1") "BATIMETRICO" "TOPOGRAFICO")) layer)
+    (strcat "CCN " *ccn:version* " | " (ccnh:nombre-paleta cfg)) layer)
   (setq y (- y (* h 2.0)))
   (if (and *ccn:refname* (/= *ccn:refname* ""))
     (progn (ccn:legend-text (list x y 0.0) h *ccn:refname* layer) (setq y (- y (* h 2.0)))))
@@ -246,7 +252,8 @@
         (setq code (ccn:dialog stats))
         (cond
           ((= code 3) (c:CCNAYUDA))
-          ((member code '(1 2))
+          ((= code 4) (ccnh:elegir))
+          ((member code '(1 2 5))
             (setq result (ccn:try 'ccn:validate (list *ccn:ui*)))
             (if (vl-catch-all-error-p result)
               (progn (alert (ccn:errmsg result)) (setq code -1))
@@ -258,7 +265,7 @@
                     (setq lot (strcat (vl-string-translate "." "_" (rtos (getvar "CDATE") 2 6)) "_" (itoa (memo:millisecs))))
                     (setq result (if *ccn:shared* *ccn:shared* (ccn:try 'ccn:classes (list cfg stats lot))))
                     (if (vl-catch-all-error-p result) (progn (alert (ccn:errmsg result)) (setq code -1))
-                      (progn (setq classes result) (if (= code 2) (ccn:preview classes)))))))))))
+                      (progn (setq classes result) (cond ((= code 2) (ccn:preview classes)) ((= code 5) (ccnh:guardar classes))))))))))))
       (setq *ccn:lastcfg* *ccn:ui*)
       (if (= code 1)
         (progn
@@ -311,6 +318,7 @@
             "\nEn capas bloqueadas: " (itoa locked) "\nU deshace la operacion."))))))
   (ccn:cleanup) (setvar "CMDECHO" oldcm) (setvar "DIMZIN" olddim) (princ))
 (defun c:CCNT () (c:CCN))
+(defun c:COLZ () (c:CCN))
 (defun c:CCNAYUDA ()
   (alert (strcat "CCN - colorear objetos existentes por elevacion\n\n"
     "1. Elija referencia: Puntos, Curvas o escala XYZ registrada.\n"
@@ -515,7 +523,7 @@
         (if (and (null choice) (<= raw (* candidate scale))) (setq choice (* candidate scale))))
       choice)))
 
-(defun ccn:classes (cfg stats lot / s lo hi step count mode i out upper)
+(defun ccn:classes-base (cfg stats lot / s lo hi step count mode i out upper)
   (setq s (ccn:get 'eligible stats) lo (cadr s) hi (caddr s) mode (atoi (ccn:get "classmode" cfg)))
   (setq step
     (if (= mode 0)
@@ -638,7 +646,7 @@
   (setq *ccn:out* (open *ccn:dclfile* "w"))
   (if (not *ccn:out*) (ccn:fail "No se pudo escribir DCL temporal."))
   (setq f *ccn:out*)
-  (write-line "CCN_MAIN : dialog {label=\"CCN 3.1 - Curvas, puntos y textos por elevacion\";:row {:column {:boxed_column {label=\"Colores e intervalos\";:popup_list {key=\"palette\";label=\"Paleta\";width=35;}:popup_list {key=\"classmode\";label=\"Metodo\";width=35;}:row {:edit_box {key=\"classes\";label=\"Clases aprox.\";edit_width=5;}:edit_box {key=\"step\";label=\"Intervalo @ (m)\";edit_width=8;}}:row {:edit_box {key=\"base\";label=\"Desde\";edit_width=10;}:edit_box {key=\"top\";label=\"Hasta\";edit_width=10;}}}}:column {:boxed_column {label=\"Lectura y salida\";:popup_list {key=\"textmode\";label=\"Textos\";width=35;}:edit_box {key=\"tol\";label=\"Tolerancia Z polilinea (m)\";edit_width=8;}:toggle {key=\"legend\";label=\"Crear simbologia despues de colorear\";}:edit_box {key=\"height\";label=\"Altura de texto de simbologia\";edit_width=8;}:toggle {key=\"zoom\";label=\"Zoom a extension antes de simbologia\";}:toggle {key=\"csv\";label=\"Exportar resumen CSV\";}}}}:text {key=\"reference\";width=85;}:text {key=\"stats\";width=85;}:row {:button {key=\"preview\";label=\"Ver intervalos\";}:button {key=\"help\";label=\"Ayuda\";}:button {key=\"accept\";label=\"Colorear\";is_default=true;}:button {key=\"cancel\";label=\"Cancelar\";is_cancel=true;}}}" f)
+  (write-line "CCN_MAIN : dialog {label=\"COLZ (CCN 3.2) - Curvas, puntos y textos por elevacion o profundidad\";:row {:column {:boxed_column {label=\"Colores e intervalos\";:popup_list {key=\"palette\";label=\"Paleta\";width=35;}:popup_list {key=\"classmode\";label=\"Metodo\";width=35;}:row {:edit_box {key=\"classes\";label=\"Clases aprox.\";edit_width=5;}:edit_box {key=\"step\";label=\"Intervalo @ (m)\";edit_width=8;}}:row {:edit_box {key=\"base\";label=\"Desde\";edit_width=10;}:edit_box {key=\"top\";label=\"Hasta\";edit_width=10;}}}}:column {:boxed_column {label=\"Lectura y salida\";:popup_list {key=\"zmode\";label=\"Z de los objetos\";width=35;}:popup_list {key=\"textmode\";label=\"Textos\";width=35;}:edit_box {key=\"tol\";label=\"Tolerancia Z polilinea (m)\";edit_width=8;}:toggle {key=\"legend\";label=\"Crear simbologia despues de colorear\";}:edit_box {key=\"height\";label=\"Altura de texto de simbologia\";edit_width=8;}:toggle {key=\"zoom\";label=\"Zoom a extension antes de simbologia\";}:toggle {key=\"csv\";label=\"Exportar resumen CSV\";}}}}:text {key=\"reference\";width=85;}:text {key=\"stats\";width=85;}:row {:button {key=\"hcf\";label=\"Tabla .HCF...\";}:button {key=\"savehcf\";label=\"Guardar .HCF...\";}:button {key=\"preview\";label=\"Ver intervalos\";}:button {key=\"help\";label=\"Ayuda\";}:button {key=\"accept\";label=\"Colorear\";is_default=true;}:button {key=\"cancel\";label=\"Cancelar\";is_cancel=true;}}}" f)
   (close f) (setq *ccn:out* nil))
 (defun ccn:test (name actual expected fuzz)
   (if (if fuzz (equal actual expected fuzz) (equal actual expected))
@@ -682,3 +690,170 @@
 
 (princ "\nCCN 3.1.1 cargado. CCN / CCNT | Ayuda CCNAYUDA | Pruebas CCNTEST")
 (princ)
+
+;;; ============================================================================
+;;; CCN_HCF.lsp - Tablas de color de HYPACK (.HCF) en CCN (MemoPRO)
+;;; Se agrega a CCN al construir MemoPRO (parche ccn-hcf).
+;;;
+;;; Formato .HCF (tabla de color de HYPACK), un dato por renglón:
+;;;   N                  número de bandas (con las dos abiertas)
+;;;   min max intervalo  (un renglón cada uno)
+;;;   N renglones "valor color":
+;;;     el 1º es la banda abierta de abajo  (< min),
+;;;     los de en medio pintan desde el valor anterior hasta el suyo,
+;;;     el último (max + 0.01) es la banda abierta de arriba (>= max).
+;;;   El color es un COLORREF de Windows: rojo + verde*256 + azul*65536.
+;;;   Al final, renglones de HYPACK (zonas de color y colores personales):
+;;;   se guardan tal cual al volver a escribir la tabla.
+;;; ============================================================================
+
+(defun ccnh:rgb (c) (list (rem c 256) (rem (/ c 256) 256) (rem (/ c 65536) 256)))
+(defun ccnh:ref (rgb) (+ (car rgb) (* 256 (cadr rgb)) (* 65536 (caddr rgb))))
+
+;; Partes de un renglón separadas por espacios o tabuladores
+(defun ccnh:partes (s / r p c i)
+  (setq r nil p "" i 1)
+  (while (<= i (strlen s))
+    (setq c (substr s i 1) i (1+ i))
+    (if (member c '(" " "\t" "\r"))
+      (if (/= p "") (setq r (cons p r) p ""))
+      (setq p (strcat p c))))
+  (if (/= p "") (setq r (cons p r)))
+  (reverse r))
+
+(defun ccnh:num (s) (if s (ccn:setting-number s)))
+
+;; Lee los renglones de un .HCF. Devuelve (bandas trailer) con
+;; bandas = ((valor (r g b)) ...), o un texto con el problema.
+(defun ccnh:leer (renglones / n l p bandas v c)
+  (setq l renglones n (ccnh:num (car l)))
+  (cond
+    ((or (null n) (/= n (fix n)) (< n 3)) "el primer renglón no es el número de bandas")
+    ((not (and (ccnh:num (cadr l)) (ccnh:num (caddr l)) (ccnh:num (cadddr l))))
+     "faltan el mínimo, el máximo y el intervalo")
+    (T
+     (setq l (cdr (cdddr l)))
+     (repeat (fix n)
+       (setq p (ccnh:partes (if (car l) (car l) "")) l (cdr l)
+             v (ccnh:num (car p)) c (ccnh:num (cadr p)))
+       (if (and v c (= c (fix c)) (>= c 0) (< c 16777216))
+         (setq bandas (cons (list v (ccnh:rgb (fix c))) bandas))
+         (setq n nil)))
+     (cond
+       ((null n) "un renglón de color no es \"valor color\"")
+       (T (setq bandas (reverse bandas) v (caar bandas))
+          (foreach b (cdr bandas) (if (and v (<= (car b) v)) (setq v nil) (if v (setq v (car b)))))
+          (if v (list bandas l) "los valores no van de menor a mayor"))))))
+
+(defun ccnh:leer-archivo (ruta / f s r)
+  (if (setq f (open ruta "r"))
+    (progn
+      (while (setq s (read-line f)) (setq r (cons s r)))
+      (close f)
+      (ccnh:leer (reverse r)))
+    "no se pudo abrir"))
+
+;; Clases de CCN a partir de las bandas: (nombre bajo alto rgb [UNDER/OVER])
+(defun ccnh:clases (bandas lot prefijo / r ant i n b nom)
+  (setq n (length bandas) i 1 ant nil)
+  (foreach b bandas
+    (setq nom (strcat prefijo "_" lot "_" (if (< i 10) "0" "") (itoa i)))
+    (cond
+      ((= i 1) (setq r (list (list (strcat prefijo "_" lot "_BAJO") -1e99 (car b) (cadr b) 'UNDER))))
+      ((= i n) (setq r (cons (list (strcat prefijo "_" lot "_ALTO") (- ant 1e-9) 1e99 (cadr b) 'OVER) r)))
+      ;; la última de en medio termina un pelo antes del máximo: el máximo
+      ;; ya es de la banda de arriba, como en HYPACK
+      ((= i (1- n)) (setq r (cons (list nom ant (- (car b) 1e-9) (cadr b)) r)))
+      (T (setq r (cons (list nom ant (car b) (cadr b)) r))))
+    (setq ant (car b) i (1+ i)))
+  (reverse r))
+
+;; Colores personales que trae HYPACK al final de sus tablas
+(setq ccnh:personales '(7237120 8551700 10524205 11446358 13158500 16777175 16750140 65280
+                        4605440 65535 16432845 240 12505830 3298675 170677 85852))
+
+;; Renglones de un .HCF con las clases de CCN (con o sin bandas abiertas)
+(defun ccnh:texto (clases trailer / ent med n k zonas)
+  (foreach c clases
+    (cond
+      ((eq (nth 4 c) 'UNDER) (setq ent (cons (list (nth 2 c) (nth 3 c)) ent)))
+      ((eq (nth 4 c) 'OVER) (setq ent (cons (list (+ (nth 1 c) 0.01) (nth 3 c)) ent)))
+      (T (if (null ent) (setq ent (list (list (nth 1 c) (nth 3 c)))))
+         (setq med (cons c med) ent (cons (list (nth 2 c) (nth 3 c)) ent)))))
+  (if (not (eq (nth 4 (last clases)) 'OVER))
+    (setq ent (cons (list (+ (caar ent) 0.01) (cadar ent)) ent)))
+  (setq ent (reverse ent) med (reverse med) n (length ent))
+  (if (null trailer)
+    (progn
+      ;; cinco zonas de color: de la primera banda a la última
+      (setq k 0)
+      (repeat 5
+        (setq zonas (cons (itoa (ccnh:ref (cadr (nth (fix (+ 0.5 (* k (/ (1- n) 4.0)))) ent)))) zonas) k (1+ k)))
+      (setq trailer (append '("0" "0") (reverse zonas) (mapcar 'itoa ccnh:personales)))))
+  (append
+    (list (itoa n) (rtos (nth 1 (car med)) 2 2) (rtos (nth 2 (last med)) 2 2)
+          (rtos (- (nth 2 (car med)) (nth 1 (car med))) 2 2))
+    (mapcar '(lambda (e) (strcat (rtos (car e) 2 2) " " (itoa (ccnh:ref (cadr e))))) ent)
+    trailer))
+
+;; ---------------------------------------------------------------------------
+;; En CCN
+;; ---------------------------------------------------------------------------
+(defun ccnh:ruta () (cond ((getenv "MEMO_CCN_HCF")) ("")))
+(setq *ccnh:trailer* nil)
+
+(defun ccnh:tabla (/ r)
+  (if (= (ccnh:ruta) "") (ccn:fail "Elija la tabla de HYPACK con el botón Tabla .HCF."))
+  (setq r (ccnh:leer-archivo (ccnh:ruta)))
+  (if (= (type r) 'STR) (ccn:fail (strcat "Tabla " (vl-filename-base (ccnh:ruta)) ".HCF: " r ".")))
+  (setq *ccnh:trailer* (cadr r))
+  (car r))
+
+;; Paleta "2" = tabla de HYPACK; las otras, como siempre
+(defun ccn:classes (cfg stats lot)
+  (if (= (ccn:get "palette" cfg) "2")
+    (ccnh:clases (ccnh:tabla) lot (ccn:get "prefix" cfg))
+    (ccn:classes-base cfg stats lot)))
+
+;; Profundidad: Z negativa = hondo (las tablas de HYPACK van en profundidad)
+(defun ccn:elevation (en cfg / z)
+  (setq z (ccn:elevation-z en cfg))
+  (if (and z (= (ccn:get "zmode" cfg) "1") (not *ccn:shared*)) (- z) z))
+
+(defun ccnh:resumen (/ r)
+  (if (= (ccnh:ruta) "")
+    "Tabla HYPACK: sin elegir."
+    (progn
+      (setq r (ccnh:leer-archivo (ccnh:ruta)))
+      (if (= (type r) 'STR)
+        (strcat "Tabla " (vl-filename-base (ccnh:ruta)) ": " r)
+        (strcat "Tabla " (vl-filename-base (ccnh:ruta)) ": " (itoa (length (car r))) " bandas de "
+                (rtos (car (car (car r))) 2 2) " a " (rtos (car (nth (- (length (car r)) 2) (car r))) 2 2))))))
+
+(defun ccnh:nombre-paleta (cfg)
+  (strcat (cond ((= (ccn:get "palette" cfg) "2") (strcat "HYPACK " (vl-filename-base (ccnh:ruta))))
+                ((= (ccn:get "palette" cfg) "1") "BATIMETRICO")
+                (T "TOPOGRAFICO"))
+          (if (and (= (ccn:get "zmode" cfg) "1") (not *ccn:shared*)) " | PROFUNDIDAD" "")))
+
+;; Botón Tabla .HCF: elegir la tabla y usarla
+(defun ccnh:elegir (/ ruta r)
+  (setq ruta (getfiled "Tabla de color de HYPACK" (if (= (ccnh:ruta) "") "" (ccnh:ruta)) "hcf" 0))
+  (if ruta
+    (if (= (type (setq r (ccnh:leer-archivo ruta))) 'STR)
+      (alert (strcat (vl-filename-base ruta) ".HCF no es una tabla de color de HYPACK: " r "."))
+      (progn
+        (setenv "MEMO_CCN_HCF" ruta)
+        (setq *ccn:ui* (ccn:put "palette" "2" *ccn:ui*))
+        (princ (strcat "\n" (ccnh:resumen)))))))
+
+;; Botón Guardar .HCF: las clases de ahora como tabla de HYPACK
+(defun ccnh:guardar (clases / ruta f)
+  (setq ruta (getfiled "Guardar como tabla de color de HYPACK" "Color.hcf" "hcf" 1))
+  (if ruta
+    (if (setq f (open ruta "w"))
+      (progn
+        (foreach s (ccnh:texto clases (if (= (ccn:get "palette" *ccn:ui*) "2") *ccnh:trailer*)) (write-line s f))
+        (close f)
+        (alert (strcat "Tabla guardada: " ruta "\n" (itoa (length clases)) " bandas.\nEn HYPACK: Editor Tabla Color, File > Open.")))
+      (alert (strcat "No se pudo escribir " ruta)))))

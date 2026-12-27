@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.14 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.15 - archivo generado por construir_bundle.py
 ;;; Origen: @fuente/MEMO_Unificados.lsp
 
 ;;; =====================================================================

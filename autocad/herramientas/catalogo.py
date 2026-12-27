@@ -68,7 +68,7 @@ ARCHIVOS = [
     ("LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp",            "Topografia/MP_MallaPuntos.lsp",              ["quitar-mp", "malla-entrecurvas", "malla-puntos-tin"]),
     ("LISP_Topografia/Exportar_Coord_POL ( X-Y ).lsp",         "Topografia/XY_ExportarCoordPol.lsp",         ["getfiled-c"]),
     ("LISP_Topografia/ColorearPorElevacion.lsp",               "Topografia/CPEC_ColorearPorElevacion.lsp",   []),
-    ("LISP_Topografia/Curvas_Nivel ( CCN ).lsp",               "Topografia/CCN_CurvasNivel.lsp",             []),
+    ("LISP_Topografia/Curvas_Nivel ( CCN ).lsp",               "Topografia/CCN_CurvasNivel.lsp",             ["ccn-hcf"]),   # 3.2.15: COLZ, tablas .HCF de HYPACK
     ("LISP_Topografia/Elevación_Curvas_Nivel  ( ECN ).lsp",    "Topografia/ECN_ElevacionCurvas.lsp",         []),
     ("LISP_Topografia/Borra_pol ( BPOL ).lsp",                 "Topografia/BPOL_BorraPol.lsp",               ["bpol-error"]),
     ("@fuente/TOPO_CLIPIT.lsp",                               "Topografia/CLIPIT.lsp",                      []),   # corregido (original en originales/)
@@ -386,7 +386,8 @@ COMANDOS = {
     "X-Y":          ("Coord. polígono",  "Exporta las coordenadas X Y de una polilínea a TXT.", "export", "puntos"),
     "CPEC":         ("Color por Z",      "Colorea puntos AutoCAD según su elevación.", "color", "puntos"),
     # Curvas
-    "CCN":          ("Color curvas",     "Colorea curvas de nivel existentes por intervalos (no modifica geometría).", "curvas", "curvas"),
+    "COLZ":         ("Color por Z",      "Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).", "curvas", "curvas"),
+    "CCN":          ("Color curvas",     "Nombre anterior de COLZ.", "curvas", "curvas"),
     "CCNT":         ("Color curvas (T)", "Alias de CCN.", "curvas", "curvas"),
     "CCNAYUDA":     ("Ayuda CCN",        "Ayuda de CCN.", "ayuda", "curvas"),
     "ECN":          ("Elevar curvas",    "Asigna elevación a curvas de nivel y las etiqueta (menú principal).", "elev", "curvas"),
@@ -486,10 +487,10 @@ FICHAS = [
                    ["MBACHEO", "RSC", "AEC", "RC2", "RSHATCH", "RS-CONFIG", "VERLISTA", "AXD", "EXRCSV"]),
         ("Vistas / Layout", ["CV", ["GV", "AV", "BV"], ["CLO", "SL", "CFTL"]], []),
         ("Nube de Puntos", ["PIT", "PERFIL"], []),
-        ("Topografía", ["BPOL", "ICE", ["UPP", "PCC", "CCN"], ["ECN", "MALLA-PUNTOS", "CLIPIT"]],
+        ("Topografía", ["BPOL", "ICE", ["UPP", "PCC", "COLZ"], ["ECN", "MALLA-PUNTOS", "CLIPIT"]],
                        ["IORTO", "RORTO", "UPPA", "EXPORTAR-PUNTOS", "CPEC", "ECN-P", "ECN-M", "ECN-ETIQ", "ECN-ETIQM",
                         "ECN-RECOLOR", "ECN-DUPLICADOS", "ECN-CONFIG", "ECN-DESHACER", "ECN-LISTA"]),
-        ("Batimetría", ["X-Y", "CCN"],
+        ("Batimetría", ["X-Y", "COLZ"],
                        ["BNP", "XYZ", "IXYZ", "PZ", "P-Z", "XYZU", "EXYZ", "IZ", "OZ", "ZM",
                         "XYZLOTES", "XYZBORRAR", "XYZAYUDA"]),
         ("Bloques", ["IBM", "IBC"],
