@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.17 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.18 - archivo generado por construir_bundle.py
 ;;; Origen: @fuente/HYP_LineasBordes.lsp
 
 ;;; =====================================================================

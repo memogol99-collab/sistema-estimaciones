@@ -32,7 +32,7 @@ import iconos
 import compat  # noqa: E402
 import copiar_tin  # noqa: E402
 
-VERSION = "3.2.17"
+VERSION = "3.2.18"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -2273,7 +2273,17 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.17: COLZ colorea sondajes (puntos, etiquetas y bloques) con tablas de HYPACK (probar primero)
+## 1. Lo nuevo en 3.2.18: Reducir sondajes (RSON) en Batimetría (probar primero)
+
+| # | Qué hacer | Qué debe pasar | ¿Bien? |
+|---|---|---|---|
+| R1 | Si cargabas `RSON_ReducirSondajes.lsp` con `APPLOAD` o en el *Conjunto de inicio*, quítalo de ahí. Grupo *Batimetría*: flecha de abajo del panel | Aparece *Reducir sondajes*, después de *Bordes de nube* | |
+| R2 | Sondajes de XYZ-Tools (puntos y etiquetas): `RSON` → Enter (todos) | Dice cuántos sondajes, cuántos puntos con etiqueta y que las etiquetas dicen la profundidad | |
+| R3 | Enter (*Plano*, *Somero*) → *Si* | Ninguna etiqueta queda encimada; los quitados (punto y etiqueta) pasan a capas *_ELIMINADOS* apagadas; `U` lo deshace todo | |
+| R4 | `RSON` → *Metodo* *Celda* → *Celda* 10 → Enter → *Si* | Queda un sondaje por celda de 10 m, el más somero | |
+| R5 | ZWCAD: menú *MemoPRO* → *Batimetría* → *Más comandos* → *Reducir sondajes* | Funciona igual que en AutoCAD | |
+
+## 1a. Lo nuevo en 3.2.17: COLZ colorea sondajes (puntos, etiquetas y bloques) con tablas de HYPACK
 
 | # | Qué hacer | Qué debe pasar | ¿Bien? |
 |---|---|---|---|
@@ -2283,7 +2293,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | S4 | Bloques de sondaje con atributo de profundidad: `COLZ` → *Sondajes* | El bloque y sus atributos toman el color de su profundidad; un bloque sin número (norte, cuadro) no cambia | |
 | S5 | Etiquetas escritas como cota (`-2.40`): *Textos* = *Numero del texto con signo cambiado* | Se colorean como 2.40 m de profundidad | |
 
-## 1a. Lo nuevo en 3.2.16: líneas planeadas y bordes de HYPACK
+## 1b. Lo nuevo en 3.2.16: líneas planeadas y bordes de HYPACK
 
 En la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *Batimetría* → *Más comandos*) están `LNWP`, `LNWT`, `RLNW`, `ILNW`, `ELNW`, `IBRD` y `EBRD`. Es el mismo `HYP_LineasBordes.lsp` v1.2 que se probó aparte.
 

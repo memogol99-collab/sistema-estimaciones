@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.17 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.18 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp
 ;;; Parches aplicados: xyz-dibujo
 

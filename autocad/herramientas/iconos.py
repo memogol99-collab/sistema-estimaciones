@@ -320,6 +320,15 @@ def g_borde(d):
     d.line(isla + [isla[0]], fill=B, width=10, joint="curve")
 
 
+def g_reducir(d):
+    # sondajes: unos se quedan (llenos) y otros se quitan (huecos)
+    for k, (x, y) in enumerate([(52, 60), (128, 52), (204, 64), (88, 128), (168, 124), (52, 196), (128, 200), (204, 192)]):
+        if k % 2 == 0:
+            d.ellipse([x - 22, y - 22, x + 22, y + 22], fill=B)
+        else:
+            d.ellipse([x - 16, y - 16, x + 16, y + 16], outline=B, width=7)
+
+
 def g_lineas_par(d):
     # eje grueso y líneas planeadas paralelas
     for k, y in enumerate((52, 100, 148, 196)):

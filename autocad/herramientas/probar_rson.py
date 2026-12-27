@@ -29,7 +29,8 @@ import probar_hyp as PH  # noqa: E402
 from minilisp import Sym  # noqa: E402
 from probar_xyz import Ename, campo, dot  # noqa: E402
 
-FUENTE = os.path.join(os.path.dirname(AQUI), "en_prueba", "RSON_ReducirSondajes.lsp")
+FUENTE = os.path.join(os.path.dirname(AQUI), "fuente", "RSON_ReducirSondajes.lsp")
+LSP = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Batimetria", "RSON_ReducirSondajes.lsp")
 FALLAS = []
 T = Sym("T")
 ANCHO = 0.8          # ancho de cada letra / altura, en el textbox simulado
@@ -51,10 +52,7 @@ def py(x):
 
 class CAD(PH.CAD):
     def __init__(self, carpeta):
-        destino = os.path.join(carpeta, "RSON.lsp")
-        texto = open(FUENTE, encoding="utf-8").read()
-        open(destino, "wb").write(texto.replace("\n", "\r\n").encode("cp1252"))
-        super().__init__(carpeta, destino)
+        super().__init__(carpeta, LSP)      # el archivo del bundle, el que carga MemoPRO
         B = self.L.builtins
         B[Sym("TEXTBOX")] = self.textbox
         B[Sym("SET")] = lambda s, v: self.L.glob.__setitem__(s, v) or v
@@ -166,6 +164,9 @@ def archivo(carpeta):
     chk(r.returncode == 0 and E.estructura(open(destino, encoding="ascii").read()) == [], "copia ASCII para entregar")
     cad = CAD(carpeta)
     chk(cad.L.get(Sym("C:RSON")) is not None, "RSON definido")
+    datos = open(LSP, "rb").read()
+    chk(datos.endswith(t.replace("\r\n", "\n").replace("\n", "\r\n").encode("cp1252"))
+        and b"Origen: @fuente/RSON_ReducirSondajes.lsp" in datos, "el archivo del bundle está al día con fuente/, en ANSI y CRLF")
 
 
 def leer(carpeta):
