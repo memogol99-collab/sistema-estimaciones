@@ -34,6 +34,7 @@ Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva
 ## Novedades 3.2.19
 
 * **Tabla de colores para todos: `TCOLOR`**, *Tabla de colores* en la parte que se despliega de *Batimetría* y de *Topografía*. Eliges una tabla `.HCF` de HYPACK, le cambias el **rango** con el mismo estilo de colores si quieres (mínimo, máximo e intervalo; se guarda como otro `.HCF`), y si la Z es profundidad o cota, y con ella colorean **COLZ, XYZ-Tools (IXYZ), MALLA-PUNTOS, CPEC y ECN**. También lista las bandas y dibuja la leyenda. Detalles en [docs/TCOLOR_TablaColores.md](docs/TCOLOR_TablaColores.md).
+* **MALLA-PUNTOS exporta la malla en XYZ para HYPACK.** La casilla *Exportar malla* (antes *Exportar CSV*) pregunta dónde guardar y en qué formato: **XYZ** (`x y z` con espacios, sin encabezado, como lo lee HYPACK; es el que propone), **CSV** (`X,Y,Z` con encabezado) o **TXT** (con tabulador). Recuerda la última carpeta y el último formato. Los puntos van en el orden en que se generan. La casilla nueva **Solo exportar (no dibujar la malla)** calcula y guarda el archivo sin dibujar puntos, etiquetas ni leyenda, y deja la malla anterior del dibujo como estaba; si cancelas el archivo, la malla se dibuja para no perder el cálculo. `EXPORTAR-PUNTOS` (`EXP`) ahora selecciona los puntos (Enter = los de la capa de la malla) y pregunta carpeta y formato igual.
 
 ## Novedades 3.2.18
 

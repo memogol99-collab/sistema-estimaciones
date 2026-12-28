@@ -750,6 +750,59 @@ def comando():
             "G) área %s: avisa, no crea malla, deja la anterior como estaba y libera la memoria" % lado)
 
 
+    # I) exportar la malla: pregunta carpeta y formato; XYZ con espacios (HYPACK),
+    #    CSV con encabezado; "Solo exportar" no dibuja nada y no borra la malla anterior
+    def con_archivo(L, cad, ruta, env):
+        B = L.builtins
+        pedidos = []
+        B[Sym("GETFILED")] = lambda tit, defecto, ext, fl: (pedidos.append((defecto, ext)), ruta)[1]
+        B[Sym("GETENV")] = lambda k: env.get(k)
+        B[Sym("SETENV")] = lambda k, v: env.__setitem__(k, v) or v
+        B[Sym("VL-FILENAME-EXTENSION")] = lambda r: os.path.splitext(r)[1] or None
+        B[Sym("VL-FILENAME-DIRECTORY")] = lambda r: os.path.dirname(r)
+        return pedidos
+
+    env = {}
+    for solo, nombre in (("0", "malla_h.xyz"), ("1", "malla_s.csv")):
+        L, cad, pts = preparar_dibujo()
+        sal = os.path.join(carpeta, "exportes")
+        os.makedirs(sal, exist_ok=True)
+        ruta = os.path.join(sal, nombre)
+        pedidos = con_archivo(L, cad, ruta, env)
+        cad.cuadro = {"eb_dx": "10", "eb_dy": "10", "tgl_csv": "1", "eb_csv_nom": "MIMALLA", "tgl_solo": solo}
+        cad.respuestas = ["", [0.0, 0.0], [200.0, 100.0]]
+        cad.selecciones = [None]
+        chk(correr(L, cad), "I) exportar (%s): corre completo" % ("solo exportar" if solo == "1" else "dibujar y exportar"))
+        lineas = open(ruta, encoding="latin-1").read().splitlines() if os.path.exists(ruta) else []
+        malla = cad.vivas("POINT", "MALLA_PUNTOS")
+        n = len([(i, j) for j in range(0, 101, 10) for i in range(0, 201, 10)
+                 if dist_contorno(casco([(x, y) for x, y in pts]), i, j) > 1e-6])
+        if solo == "0":
+            chk(pedidos and pedidos[0][0].endswith("MIMALLA.xyz") and pedidos[0][1].startswith("xyz"),
+                "I) pregunta dónde guardar; propone MIMALLA.xyz (XYZ por omisión)")
+            filas = [l.split(" ") for l in lineas]
+            chk(len(lineas) == n == len(malla) and all(len(f) == 3 for f in filas)
+                and [tuple(map(float, f)) for f in filas] == [tuple(campo(d, 10)) for d in malla if campo(d, 10)[2] != 555.0],
+                "I) XYZ: %d renglones 'x y z' con espacios, sin encabezado, en el orden en que se dibujan" % len(lineas))
+            chk(env.get("MEMO_MALLA_EXT") == "xyz" and env.get("MEMO_MALLA_CARPETA") == sal + "\\" and env.get("MEMO_MALLA_SOLO") == "0",
+                "I) recuerda la carpeta y el formato")
+        else:
+            chk(pedidos and pedidos[0][0].startswith(sal + "\\"), "I) la siguiente vez propone la carpeta anterior")
+            chk(lineas and lineas[0] == "X,Y,Z" and len(lineas) == n + 1 and all(l.count(",") == 2 for l in lineas[1:]),
+                "I) CSV: encabezado X,Y,Z y %d renglones con comas" % (len(lineas) - 1))
+            chk(len(malla) == 5 and all(campo(d, 10)[2] == 555.0 for d in malla)
+                and not cad.vivas("TEXT") and "Solo exportar: la malla no se dibuja." in cad.texto(),
+                "I) solo exportar: no dibuja puntos ni etiquetas y deja la malla anterior como estaba")
+    L, cad, pts = preparar_dibujo()
+    con_archivo(L, cad, None, env)
+    cad.cuadro = {"eb_dx": "10", "eb_dy": "10", "tgl_csv": "1", "tgl_solo": "1"}
+    cad.respuestas = ["", [0.0, 0.0], [200.0, 100.0]]
+    cad.selecciones = [None]
+    chk(correr(L, cad), "I) cancelar el archivo con Solo exportar: corre completo")
+    chk("No se exporta la malla." in cad.texto() and len([d for d in cad.vivas("POINT", "MALLA_PUNTOS") if campo(d, 10)[2] != 555.0]) > 0,
+        "I) si cancela el archivo, dibuja la malla (no se pierde el cálculo)")
+
+
 def arroyo():
     print("\n4. SIGUIENDO UN ARROYO (AutoCAD simulado)")
     carpeta = tempfile.mkdtemp(prefix="arroyo_")

@@ -1,6 +1,6 @@
 ;;; MemoPRO 3.2.19 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp
-;;; Parches aplicados: quitar-mp, malla-entrecurvas, malla-puntos-tin, tabla-color
+;;; Parches aplicados: quitar-mp, malla-entrecurvas, malla-puntos-tin, tabla-color, malla-exportar
 
 ;;; =====================================================================
 ;;;  MEMO_MallaTIN.lsp - Malla desde PUNTOS con elevación (red de triángulos)
@@ -1785,12 +1785,15 @@
   (write-line "        : toggle { key = \"tgl_leyenda\"; }" f)
   (write-line "      }" f)
   (write-line "      : row {" f)
-  (write-line "        : text { label = \"Exportar CSV:\"; width = 18; fixed_width = true; }" f)
+  (write-line "        : text { label = \"Exportar malla:\"; width = 18; fixed_width = true; }" f)
   (write-line "        : toggle { key = \"tgl_csv\"; }" f)
   (write-line "      }" f)
   (write-line "      : row {" f)
   (write-line "        : text { label = \"  Nombre archivo:\"; width = 18; fixed_width = true; }" f)
   (write-line "        : edit_box { key = \"eb_csv_nom\"; edit_width = 20; }" f)
+  (write-line "      }" f)
+  (write-line "      : row {" f)
+  (write-line "        : toggle { key = \"tgl_solo\"; label = \"Solo exportar (no dibujar la malla)\"; }" f)
   (write-line "      }" f)
   (write-line "    }" f)
   (write-line "    spacer;" f)
@@ -1871,6 +1874,7 @@
 (defun mp:dlg-toggle-csv (/ val)
   (setq val (= (get_tile "tgl_csv") "1"))
   (mode_tile "eb_csv_nom" (if val 0 1))
+  (mode_tile "tgl_solo" (if val 0 1))
 )
 
 ;; Leer numero de capas desde dialogo
@@ -1920,7 +1924,10 @@
     (= (get_tile "tgl_etiq_capa") "1")
     tmp-cn
     (= (get_tile "tgl_leyenda") "1")
-    (= (get_tile "tgl_csv") "1")
+    (progn
+      (setenv "MEMO_MALLA_SOLO" (get_tile "tgl_solo"))
+      (setq *mpx:solo* (and (= (get_tile "tgl_csv") "1") (= (get_tile "tgl_solo") "1")))
+      (= (get_tile "tgl_csv") "1"))
     (if (= (get_tile "eb_csv_nom") "") "MALLA_PUNTOS" (get_tile "eb_csv_nom"))
     (if (= (get_tile "rb_curvas") "1") "CURVAS" "PUNTOS")
     (get_tile "tgl_arroyo")
@@ -1985,6 +1992,7 @@
     (set_tile "tgl_csv" "0")
   )
   (set_tile "eb_csv_nom" *mp-def-csv-nom*)
+  (set_tile "tgl_solo" (if (= (getenv "MEMO_MALLA_SOLO") "1") "1" "0"))
   (mp:dlg-toggle-color)
   (mp:dlg-toggle-etiquetas)
   (mp:dlg-toggle-csv)
@@ -2691,10 +2699,11 @@
   (if (and etiq-on (not color-on))
     (progn (setq etiq-capa-uni T) (setq etiq-capa-nombre *mp-pt-layer*))
   )
-  (if (and csv-on csv-nom)
-    (setq export-file (strcat (getvar "DWGPREFIX") csv-nom ".csv"))
-    (setq export-file nil)
-  )
+  ;; MemoPRO: pregunta carpeta y formato (XYZ para HYPACK, CSV o TXT)
+  (setq export-file (if (and csv-on csv-nom) (mpx:pedir-archivo csv-nom)))
+  (if (and csv-on (not export-file)) (setq csv-on nil *mpx:solo* nil))
+  (if (not csv-on) (setq *mpx:solo* nil))
+  (if *mpx:solo* (princ "\n  Solo exportar: la malla no se dibuja."))
 
   ;; --- Configurar visualizacion de puntos: circulo con punto central ---
   (setq old-pdmode (getvar "PDMODE"))
@@ -2726,7 +2735,7 @@
     (princ "\n  Coloreo: NO (puntos en capa unica)")
   )
   (if csv-on
-    (princ (strcat "\n  Exportar CSV: " export-file))
+    (princ (strcat "\n  Exportar malla: " export-file))
   )
   (princ "\n  Puntos: circulo con punto central, tamaño 0.3 (absoluto)")
 
@@ -3072,7 +3081,7 @@
       )
       (if ok
         (progn
-          (setq ss-old (ssget "X" (list (cons 0 "POINT") (cons 8 pt-layer))))
+          (setq ss-old (if (not *mpx:solo*) (ssget "X" (list (cons 0 "POINT") (cons 8 pt-layer)))))
           (if ss-old
             (progn
               (setq k 0)
@@ -3155,13 +3164,13 @@
                         (+ (* (car capa-rgb) 65536)
                            (* (cadr capa-rgb) 256)
                            (caddr capa-rgb)))
-                      (entmake (list
+                      (mpx:dibujar (list
                         '(0 . "POINT") (cons 8 pt-layer)
                         (cons 62 256) (cons 420 capa-tc)
                         (cons 10 (list gx gy gz))
                       ))
                       (if etiq-on
-                        (entmake (list
+                        (mpx:dibujar (list
                           '(0 . "TEXT")
                           (cons 8 (if etiq-capa-uni etiq-capa-nombre pt-layer))
                           (cons 62 256) (cons 420 capa-tc)
@@ -3186,7 +3195,7 @@
                         )
                       )
                     )
-                    (entmake (list
+                    (mpx:dibujar (list
                       (cons 0 "POINT")
                       (cons 10 (list gx gy gz))
                       (cons 8 pt-layer) (cons 62 2)
@@ -3213,24 +3222,11 @@
                        (mpt:pct-txt (* 100.0 mpr:*talud*)) "% (hasta " (rtos mpr:*dmax* 2 2) " m del borde de los puntos).")))
       (if (and export-file (> count 0))
         (progn
-          (setq file (open export-file "w"))
-          (write-line "X,Y,Z" file)
-          (foreach pt point-list
-            (write-line
-              (strcat
-                (rtos (car pt) 2 decimals) ","
-                (rtos (cadr pt) 2 decimals) ","
-                (rtos (caddr pt) 2 decimals)
-              )
-              file
-            )
-          )
-          (close file)
-          (princ (strcat "\nExportado a: " export-file))
+          (mpx:escribir export-file (reverse point-list) decimals)
         )
       )
 
-      (if (and color-on leyenda-on)
+      (if (and color-on leyenda-on (not *mpx:solo*))
         (mp-crear-leyenda capas-info)
       )
 
@@ -3262,7 +3258,7 @@
       )
       (princ (strcat "\n  Tiempo: " time-str))
       (if export-file
-        (princ (strcat "\n  CSV: " export-file))
+        (princ (strcat "\n  Exportado: " export-file (if *mpx:solo* " (solo exportar: sin dibujar)" "")))
       )
       (princ "\n============================================================")
       (princ "\n  Puntos: circulo con punto central, tamaño 0.3 (absoluto)")
@@ -3302,7 +3298,7 @@
 ;; ============================================================
 ;; COMANDO: Exportar puntos a CSV
 ;; ============================================================
-(defun c:EXPORTAR-PUNTOS (/ pt-layer filename)
+(defun mpx:exportar-anterior (/ pt-layer filename)
   (setq pt-layer (getstring "\nNombre de la capa con puntos: "))
   (if (not pt-layer) (setq pt-layer "MALLA_PUNTOS"))
   (setq filename (getstring "\nNombre del archivo (sin extension): "))
@@ -3351,3 +3347,57 @@
                 (memo:tc-clases prefijo))
         0.0))
     (mp-generar-capas-base min-z max-z num-capas batimetria prefijo)))
+
+
+;;; MemoPRO 3.2.19: exportar la malla en XYZ (x y z con espacios, como lo lee
+;;; HYPACK), CSV (X,Y,Z con encabezado) o TXT (con tabulador), eligiendo la
+;;; carpeta. Recuerda la carpeta y el formato (MEMO_MALLA_CARPETA, _EXT).
+(defun mpx:pedir-archivo (nombre / ext dir ruta)
+  (setq ext (cond ((getenv "MEMO_MALLA_EXT")) ("xyz"))
+        dir (cond ((getenv "MEMO_MALLA_CARPETA")) ((getvar "DWGPREFIX"))))
+  (if (not (member ext '("xyz" "csv" "txt"))) (setq ext "xyz"))
+  (setq ruta (getfiled "Exportar malla (XYZ para HYPACK, CSV o TXT)" (strcat dir nombre "." ext)
+                       (cond ((= ext "csv") "csv;xyz;txt") ((= ext "txt") "txt;xyz;csv") ("xyz;csv;txt")) 1))
+  (if ruta
+    (progn
+      (setq ext (strcase (vl-filename-extension ruta) T))
+      (if (member ext '(".xyz" ".csv" ".txt")) (setenv "MEMO_MALLA_EXT" (substr ext 2)))
+      (setenv "MEMO_MALLA_CARPETA" (strcat (vl-filename-directory ruta) "\\"))
+      ruta)
+    (progn (princ "\nNo se exporta la malla.") nil)))
+
+;; Con "Solo exportar" los puntos y etiquetas de la malla no se dibujan
+(setq *mpx:solo* nil)
+(defun mpx:dibujar (d) (if *mpx:solo* d (entmake d)))
+
+;; Escribe los puntos ((x y z) ...) según la extensión del archivo
+(defun mpx:escribir (ruta pts dec / f ext sep n)
+  (setq ext (strcase (cond ((vl-filename-extension ruta)) ("")) T)
+        sep (cond ((= ext ".csv") ",") ((= ext ".txt") "\t") (" ")) n 0)
+  (if (setq f (open ruta "w"))
+    (progn
+      (if (= ext ".csv") (write-line "X,Y,Z" f))
+      (foreach p pts
+        (write-line (strcat (rtos (car p) 2 dec) sep (rtos (cadr p) 2 dec) sep (rtos (caddr p) 2 dec)) f)
+        (setq n (1+ n)))
+      (close f)
+      (princ (strcat "\nMalla exportada: " (itoa n) " puntos en " ruta
+                     (cond ((= ext ".csv") " (CSV)") ((= ext ".txt") " (TXT con tabulador)") (" (XYZ con espacios, para HYPACK)"))))
+      n)
+    (progn (princ (strcat "\nNo se pudo escribir " ruta)) nil)))
+
+;; EXPORTAR-PUNTOS: los puntos seleccionados (Enter = los de la capa de la
+;; malla), en XYZ, CSV o TXT
+(defun c:EXPORTAR-PUNTOS (/ capa ss ruta pts i)
+  (setq capa (if *mp-pt-layer* *mp-pt-layer* "MALLA_PUNTOS"))
+  (princ (strcat "\nPuntos a exportar (Enter = todos los de la capa " capa "): "))
+  (setq ss (ssget '((0 . "POINT"))))
+  (if (null ss) (setq ss (ssget "_X" (list '(0 . "POINT") (cons 8 capa)))))
+  (cond
+    ((null ss) (princ (strcat "\nNo hay puntos para exportar (capa " capa ").")))
+    ((setq ruta (mpx:pedir-archivo capa))
+      (setq i 0)
+      (repeat (sslength ss)
+        (setq pts (cons (cdr (assoc 10 (entget (ssname ss i)))) pts) i (1+ i)))
+      (mpx:escribir ruta (reverse pts) (if (numberp *mp-decimals*) *mp-decimals* 3))))
+  (princ))

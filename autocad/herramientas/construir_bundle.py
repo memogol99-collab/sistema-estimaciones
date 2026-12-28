@@ -493,6 +493,135 @@ TABLA_COLOR = {
 """, "curvas y etiquetas con la tabla de TCOLOR cuando está activa"),
 }
 
+# 3.2.19: exportar la malla de MALLA-PUNTOS en XYZ (HYPACK), CSV o TXT
+MALLA_EXPORTAR = [
+    (r'(write-line "        : text { label = \"Exportar CSV:\"; width = 18; fixed_width = true; }" f)',
+     r'(write-line "        : text { label = \"Exportar malla:\"; width = 18; fixed_width = true; }" f)'),
+    ("""  (if (and csv-on csv-nom)
+    (setq export-file (strcat (getvar "DWGPREFIX") csv-nom ".csv"))
+    (setq export-file nil)
+  )""", """  ;; MemoPRO: pregunta carpeta y formato (XYZ para HYPACK, CSV o TXT)
+  (setq export-file (if (and csv-on csv-nom) (mpx:pedir-archivo csv-nom)))
+  (if (and csv-on (not export-file)) (setq csv-on nil *mpx:solo* nil))
+  (if (not csv-on) (setq *mpx:solo* nil))
+  (if *mpx:solo* (princ "\\n  Solo exportar: la malla no se dibuja."))"""),
+    (r'(write-line "        : edit_box { key = \"eb_csv_nom\"; edit_width = 20; }" f)',
+     r'(write-line "        : edit_box { key = \"eb_csv_nom\"; edit_width = 20; }" f)' + "\n" +
+     r'  (write-line "      }" f)' + "\n" +
+     r'  (write-line "      : row {" f)' + "\n" +
+     r'  (write-line "        : toggle { key = \"tgl_solo\"; label = \"Solo exportar (no dibujar la malla)\"; }" f)'),
+    ("""  (mode_tile "eb_csv_nom" (if val 0 1))""",
+     """  (mode_tile "eb_csv_nom" (if val 0 1))
+  (mode_tile "tgl_solo" (if val 0 1))"""),
+    ("""  (set_tile "eb_csv_nom" *mp-def-csv-nom*)""",
+     """  (set_tile "eb_csv_nom" *mp-def-csv-nom*)
+  (set_tile "tgl_solo" (if (= (getenv "MEMO_MALLA_SOLO") "1") "1" "0"))"""),
+    ("""    (= (get_tile "tgl_csv") "1")
+    (if (= (get_tile "eb_csv_nom") "")""",
+     """    (progn
+      (setenv "MEMO_MALLA_SOLO" (get_tile "tgl_solo"))
+      (setq *mpx:solo* (and (= (get_tile "tgl_csv") "1") (= (get_tile "tgl_solo") "1")))
+      (= (get_tile "tgl_csv") "1"))
+    (if (= (get_tile "eb_csv_nom") "")"""),
+    ("""(setq ss-old (ssget "X" (list (cons 0 "POINT") (cons 8 pt-layer))))""",
+     """(setq ss-old (if (not *mpx:solo*) (ssget "X" (list (cons 0 "POINT") (cons 8 pt-layer)))))"""),
+    ("""                      (entmake (list
+                        '(0 . "POINT") (cons 8 pt-layer)""",
+     """                      (mpx:dibujar (list
+                        '(0 . "POINT") (cons 8 pt-layer)"""),
+    ("""                        (entmake (list
+                          '(0 . "TEXT")
+                          (cons 8 (if etiq-capa-uni etiq-capa-nombre pt-layer))""",
+     """                        (mpx:dibujar (list
+                          '(0 . "TEXT")
+                          (cons 8 (if etiq-capa-uni etiq-capa-nombre pt-layer))"""),
+    ("""                    (entmake (list
+                      (cons 0 "POINT")
+                      (cons 10 (list gx gy gz))
+                      (cons 8 pt-layer) (cons 62 2)""",
+     """                    (mpx:dibujar (list
+                      (cons 0 "POINT")
+                      (cons 10 (list gx gy gz))
+                      (cons 8 pt-layer) (cons 62 2)"""),
+    ("""      (if (and color-on leyenda-on)
+        (mp-crear-leyenda capas-info)""",
+     """      (if (and color-on leyenda-on (not *mpx:solo*))
+        (mp-crear-leyenda capas-info)"""),
+    ("""        (princ (strcat "\\n  CSV: " export-file))""",
+     """        (princ (strcat "\\n  Exportado: " export-file (if *mpx:solo* " (solo exportar: sin dibujar)" "")))"""),
+    ("""(princ (strcat "\\n  Exportar CSV: " export-file))""", """(princ (strcat "\\n  Exportar malla: " export-file))"""),
+    ("""          (setq file (open export-file "w"))
+          (write-line "X,Y,Z" file)
+          (foreach pt point-list
+            (write-line
+              (strcat
+                (rtos (car pt) 2 decimals) ","
+                (rtos (cadr pt) 2 decimals) ","
+                (rtos (caddr pt) 2 decimals)
+              )
+              file
+            )
+          )
+          (close file)
+          (princ (strcat "\\nExportado a: " export-file))""",
+     """          (mpx:escribir export-file (reverse point-list) decimals)"""),
+    ("(defun c:EXPORTAR-PUNTOS (/ pt-layer filename)", "(defun mpx:exportar-anterior (/ pt-layer filename)"),
+]
+MALLA_EXPORTAR_ANEXO = r"""
+;;; MemoPRO 3.2.19: exportar la malla en XYZ (x y z con espacios, como lo lee
+;;; HYPACK), CSV (X,Y,Z con encabezado) o TXT (con tabulador), eligiendo la
+;;; carpeta. Recuerda la carpeta y el formato (MEMO_MALLA_CARPETA, _EXT).
+(defun mpx:pedir-archivo (nombre / ext dir ruta)
+  (setq ext (cond ((getenv "MEMO_MALLA_EXT")) ("xyz"))
+        dir (cond ((getenv "MEMO_MALLA_CARPETA")) ((getvar "DWGPREFIX"))))
+  (if (not (member ext '("xyz" "csv" "txt"))) (setq ext "xyz"))
+  (setq ruta (getfiled "Exportar malla (XYZ para HYPACK, CSV o TXT)" (strcat dir nombre "." ext)
+                       (cond ((= ext "csv") "csv;xyz;txt") ((= ext "txt") "txt;xyz;csv") ("xyz;csv;txt")) 1))
+  (if ruta
+    (progn
+      (setq ext (strcase (vl-filename-extension ruta) T))
+      (if (member ext '(".xyz" ".csv" ".txt")) (setenv "MEMO_MALLA_EXT" (substr ext 2)))
+      (setenv "MEMO_MALLA_CARPETA" (strcat (vl-filename-directory ruta) "\\"))
+      ruta)
+    (progn (princ "\nNo se exporta la malla.") nil)))
+
+;; Con "Solo exportar" los puntos y etiquetas de la malla no se dibujan
+(setq *mpx:solo* nil)
+(defun mpx:dibujar (d) (if *mpx:solo* d (entmake d)))
+
+;; Escribe los puntos ((x y z) ...) según la extensión del archivo
+(defun mpx:escribir (ruta pts dec / f ext sep n)
+  (setq ext (strcase (cond ((vl-filename-extension ruta)) ("")) T)
+        sep (cond ((= ext ".csv") ",") ((= ext ".txt") "\t") (" ")) n 0)
+  (if (setq f (open ruta "w"))
+    (progn
+      (if (= ext ".csv") (write-line "X,Y,Z" f))
+      (foreach p pts
+        (write-line (strcat (rtos (car p) 2 dec) sep (rtos (cadr p) 2 dec) sep (rtos (caddr p) 2 dec)) f)
+        (setq n (1+ n)))
+      (close f)
+      (princ (strcat "\nMalla exportada: " (itoa n) " puntos en " ruta
+                     (cond ((= ext ".csv") " (CSV)") ((= ext ".txt") " (TXT con tabulador)") (" (XYZ con espacios, para HYPACK)"))))
+      n)
+    (progn (princ (strcat "\nNo se pudo escribir " ruta)) nil)))
+
+;; EXPORTAR-PUNTOS: los puntos seleccionados (Enter = los de la capa de la
+;; malla), en XYZ, CSV o TXT
+(defun c:EXPORTAR-PUNTOS (/ capa ss ruta pts i)
+  (setq capa (if *mp-pt-layer* *mp-pt-layer* "MALLA_PUNTOS"))
+  (princ (strcat "\nPuntos a exportar (Enter = todos los de la capa " capa "): "))
+  (setq ss (ssget '((0 . "POINT"))))
+  (if (null ss) (setq ss (ssget "_X" (list '(0 . "POINT") (cons 8 capa)))))
+  (cond
+    ((null ss) (princ (strcat "\nNo hay puntos para exportar (capa " capa ").")))
+    ((setq ruta (mpx:pedir-archivo capa))
+      (setq i 0)
+      (repeat (sslength ss)
+        (setq pts (cons (cdr (assoc 10 (entget (ssname ss i)))) pts) i (1+ i)))
+      (mpx:escribir ruta (reverse pts) (if (numberp *mp-decimals*) *mp-decimals* 3))))
+  (princ))
+"""
+
 XYZ_DIBUJO = [
     # versión de XYZ-Tools
     (";;; XYZ-Tools 2.6.2 | 2026-11-05 | MEJORA DE COMANDOS",
@@ -756,6 +885,17 @@ def aplicar_parches(texto, parches, nombre, bitacora):
                 texto = texto.replace(v, w)
             texto = texto + "\r\n" + ansi_crlf(anexo)
             bitacora.append("  - " + nota)
+        elif p == "malla-exportar":
+            # 3.2.19: exportar la malla en XYZ (HYPACK), CSV o TXT, eligiendo carpeta
+            for viejo, nuevo_ in MALLA_EXPORTAR:
+                v, w = ansi_crlf(viejo), ansi_crlf(nuevo_)
+                if texto.count(v) != 1:
+                    raise SystemExit("Parche malla-exportar fallido (%d veces): %r" % (texto.count(v), viejo[:70]))
+                texto = texto.replace(v, w)
+            texto = texto + "\r\n" + ansi_crlf(MALLA_EXPORTAR_ANEXO)
+            bitacora.append("  - Exportar malla: pregunta carpeta y formato (XYZ con espacios para HYPACK, CSV o TXT), en el orden en que se generan los puntos")
+            bitacora.append("  - Opción 'Solo exportar (no dibujar la malla)': calcula y exporta sin dibujar puntos, etiquetas ni leyenda")
+            bitacora.append("  - EXPORTAR-PUNTOS: selecciona los puntos (Enter = la capa de la malla) y pregunta carpeta y formato")
         elif p == "xyz-dibujo":
             # Procesar (PZ): Fuente de datos Archivo o Puntos del dibujo
             anexo, _ = leer_fuente("@fuente/XYZ_PuntosDibujo.lsp")

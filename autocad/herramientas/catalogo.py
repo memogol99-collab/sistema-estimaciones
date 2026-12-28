@@ -65,7 +65,7 @@ ARCHIVOS = [
     ("LISP_Topografia/Importar PUNTOS ( ICE ).lsp",            "Topografia/ICE_ImportarPuntos.lsp",          []),
     ("LISP_Topografia/Ptos Civil a Capas ( PCC ).lsp",         "Topografia/PCC_PuntosCivilACapas.lsp",       []),
     ("LISP_Topografia/UnirPuntosPol ( UPP ).lsp",              "Topografia/UPP_UnirPuntosPol.lsp",           ["compat-upp"]),
-    ("LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp",            "Topografia/MP_MallaPuntos.lsp",              ["quitar-mp", "malla-entrecurvas", "malla-puntos-tin", "tabla-color"]),
+    ("LISP_Topografia/Malla_PUNTOS  ( MALLA ).lsp",            "Topografia/MP_MallaPuntos.lsp",              ["quitar-mp", "malla-entrecurvas", "malla-puntos-tin", "tabla-color", "malla-exportar"]),
     ("LISP_Topografia/Exportar_Coord_POL ( X-Y ).lsp",         "Topografia/XY_ExportarCoordPol.lsp",         ["getfiled-c"]),
     ("LISP_Topografia/ColorearPorElevacion.lsp",               "Topografia/CPEC_ColorearPorElevacion.lsp",   ["tabla-color"]),
     ("LISP_Topografia/Curvas_Nivel ( CCN ).lsp",               "Topografia/CCN_CurvasNivel.lsp",             ["ccn-hcf"]),   # 3.2.15: COLZ, tablas .HCF de HYPACK
@@ -385,7 +385,7 @@ COMANDOS = {
     "PIT":          ("Punto en texto",   "Convierte '-18 36' en '-18.36' y crea puntos en el punto de inserción.", "puntos", "puntos"),
     "MALLA-PUNTOS": ("Malla de puntos",  "Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas.", "puntos", "puntos"),
     "MLL":          ("Malla (MLL)",      "Alias de MALLA-PUNTOS.", "puntos", "puntos"),
-    "EXPORTAR-PUNTOS": ("Exportar puntos", "Exporta puntos a CSV.", "export", "puntos"),
+    "EXPORTAR-PUNTOS": ("Exportar puntos", "Exporta los puntos seleccionados (Enter = los de la malla) a XYZ con espacios para HYPACK, CSV o TXT, eligiendo la carpeta.", "export", "puntos"),
     "EXP":          ("Exportar (EXP)",   "Alias de EXPORTAR-PUNTOS.", "export", "puntos"),
     "X-Y":          ("Coord. polígono",  "Exporta las coordenadas X Y de una polilínea a TXT.", "export", "puntos"),
     "CPEC":         ("Color por Z",      "Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa).", "color", "puntos"),

@@ -482,7 +482,7 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | `IORTO` | Inserta una ortofoto (JP2, TIF, ECW, SID, JPG, PNG) en su lugar y a su escala, con su archivo de mundo o su georreferencia interna, en la capa ORTOFOTO y al fondo. | |
 | `RORTO` | Recorta una ortofoto del dibujo con un polígono y guarda un archivo nuevo sólo con lo recortado, sin perder calidad (TIF, JP2, PNG o JPG); la original no se modifica. Usa GDAL (QGIS u OSGeo4W). | |
 | `UPPA` | UPP con referencia a objetos automática (nodo, punto medio, intersección). | |
-| `EXPORTAR-PUNTOS` | Exporta puntos a CSV. | |
+| `EXPORTAR-PUNTOS` | Exporta los puntos seleccionados (Enter = los de la malla) a XYZ con espacios para HYPACK, CSV o TXT, eligiendo la carpeta. | |
 | `TCOLOR` | Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda. | |
 | `CPEC` | Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa). | |
 | `ECN-P` | ECN: propagación de elevación por clic. | |
