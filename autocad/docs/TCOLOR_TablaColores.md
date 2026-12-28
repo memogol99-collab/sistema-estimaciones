@@ -5,7 +5,14 @@ colorean por elevación o profundidad. La tabla es un archivo `.HCF` de HYPACK
 (se hace y se edita en el *Editor Tabla Color* de HYPACK, o se guarda desde
 COLZ con *Guardar .HCF*).
 
-`TCOLOR` (en la parte que se despliega de *Batimetría* y de *Topografía*):
+`TCOLOR` (en la parte que se despliega de *Batimetría* y de *Topografía*)
+abre un cuadro de diálogo: la tabla y su archivo (*Elegir tabla .HCF...*), el
+*Rango* (mínimo, máximo e intervalo; dice cuántas bandas saldrían; *Guardar
+como tabla nueva...*), *Z de los objetos*, *Los comandos colorean con esta
+tabla*, la lista de bandas y *Dibujar leyenda*. *Aceptar* guarda Z y Usar;
+*Cancelar* no los cambia (elegir tabla o guardar un rango sí quedan).
+
+`-TCOLOR` hace lo mismo en la línea de comandos:
 
 * **Tabla**: elige el `.HCF`. Queda en uso.
 * **Rango**: el **mismo estilo de colores** con otro *Mínimo*, *Máximo* e

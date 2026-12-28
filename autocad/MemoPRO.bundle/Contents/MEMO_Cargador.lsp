@@ -282,7 +282,7 @@
         (memo:al "Batimetria/BNP_BordesNube" '("BNP" "BORDESNUBE"))
         (memo:al "Batimetria/HYP_LineasBordes" '("LNWP" "LNWT" "RLNW" "ILNW" "ELNW" "IBRD" "EBRD"))
         (memo:al "Batimetria/RSON_ReducirSondajes" '("RSON"))
-        (memo:al "Batimetria/TCOLOR_TablaColores" '("TCOLOR"))
+        (memo:al "Batimetria/TCOLOR_TablaColores" '("TCOLOR" "-TCOLOR"))
         (memo:al "Bloques/IBC_BloquesEnCapa" '("IBC"))
         (memo:al "Bloques/IBCZ_BloquesEnCapaEscala" '("IBCZ" "ARBOLES" "RAP" "DES" "IBPV" "IBTM" "CFE" "VERBLOQUES" "VERCAPAS" "CONFIGESCALAS"))
         (memo:al "Bloques/IBM_BloquesMultiples" '("IBM"))

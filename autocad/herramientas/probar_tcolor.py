@@ -171,7 +171,7 @@ def tcolor(carpeta):
     ruta, bandas = escribir_tabla(carpeta, "PUERTO", 1.0, 25.0, 1.0)
     cad = sim(carpeta, "TCOLOR")
     cad.responder("Usar", ruta, "Z", "Cota", "Lista", "Leyenda", [0.0, 0.0, 0.0], 2.0, None)
-    cad.comando("TCOLOR")
+    cad.comando("-TCOLOR")
     chk(cad.env.get("MEMO_CCN_HCF") == ruta and cad.env.get("MEMO_TABLA_USAR") == "Si" and cad.env.get("MEMO_TABLA_Z") == "Cota",
         "Usar sin tabla pide el .HCF; queda elegida, en uso y con Z = Cota")
     salida = "".join(s for s in cad.salida if isinstance(s, str))
@@ -182,7 +182,7 @@ def tcolor(carpeta):
         "Leyenda: 26 cuadros con el color de cada banda")
     chk(any(campo(e[1], 1) == "TABLA PUERTO (COTA)" for e in ley) and any(campo(e[1], 1) == ">= 25.00" for e in ley), "con título y rangos")
     cad.responder("Usar", None)
-    cad.comando("TCOLOR")
+    cad.comando("-TCOLOR")
     chk(cad.env.get("MEMO_TABLA_USAR") == "No", "Usar otra vez: los comandos dejan de usarla")
 
 
@@ -218,7 +218,7 @@ def rango(carpeta):
     cad = sim(carpeta, "TCOLOR")
     cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
     cad.responder("Rango", 0.0, 25.0, 1.0, nueva, None)
-    cad.comando("TCOLOR")
+    cad.comando("-TCOLOR")
     cab, nb, cola2 = leer_hcf(nueva)
     vals = [0.0] + [float(k) for k in range(1, 26)] + [25.01]
     ref = estirar_py(bandas, vals)
@@ -236,7 +236,7 @@ def rango(carpeta):
     cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
     igual = os.path.join(carpeta, "igual.hcf")
     cad.responder("Rango", None, None, None, igual, None)
-    cad.comando("TCOLOR")
+    cad.comando("-TCOLOR")
     if open(igual).read() != open(ruta).read():
         import difflib
         print("".join(list(difflib.unified_diff(open(ruta).readlines(), open(igual).readlines()))[:12]))
@@ -246,7 +246,7 @@ def rango(carpeta):
     cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
     otra = os.path.join(carpeta, "otra.hcf")
     cad.responder("Rango", 2.0, 10.1, 0.25, otra, None)
-    cad.comando("TCOLOR")
+    cad.comando("-TCOLOR")
     cab, nb, _ = leer_hcf(otra)
     salida = "".join(x for x in cad.salida if isinstance(x, str))
     chk(cab == ["34", "2.00", "10.00", "0.25"] and "El máximo queda en 10.00" in salida,
@@ -255,10 +255,44 @@ def rango(carpeta):
     cad = sim(carpeta, "TCOLOR")
     cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
     cad.responder("Rango", 0.0, 100.0, 0.1, "Rango", 5.0, 1.0, 0.5, "Rango", 0.0, 10.0, 1.0, None, None)
-    cad.comando("TCOLOR")
+    cad.comando("-TCOLOR")
     salida = "".join(x for x in cad.salida if isinstance(x, str))
     chk("más de 256 bandas" in salida and "máximo debe ser mayor" in salida and cad.env.get("MEMO_CCN_HCF") == ruta,
         "más de 256 bandas o máximo menor: no cambia nada y dice por qué; cancelar al guardar tampoco")
+
+
+def cuadro(carpeta):
+    print("\n2b. TCOLOR: el cuadro de diálogo")
+    ruta, bandas = escribir_tabla(carpeta, "Default", -1.0, 6.0, 0.2)
+    nueva = os.path.join(carpeta, "Default 0 a 25.hcf")
+    # sin tabla: elegir desde el cuadro
+    cad = sim(carpeta, "TCOLOR")
+    cad.responder(ruta, nueva, [0.0, 0.0, 0.0], None)
+    cad.guion.append({"cuadro": "tcolor", "boton": "elegir"})
+    cad.guion.append({"cuadro": "tcolor", "tiles": {"vmin": "0", "vmax": "25", "paso": "1"}, "acciones": ["paso"], "boton": "rango"})
+    cad.guion.append({"cuadro": "tcolor", "boton": "leyenda"})
+    cad.guion.append({"cuadro": "tcolor", "tiles": {"zmode": "1"}, "boton": "accept"})
+    r = cad.correr("c:TCOLOR")
+    v = cad.vistos
+    chk(r == "fin" and not cad.kw and not cad.guion, "TCOLOR abre el cuadro; Elegir, Guardar rango, Leyenda y Aceptar")
+    chk("ninguna" in v[0]["tiles"].get("tabla", "") and v[0]["modos"].get("rango") == 1 and v[0]["listas"].get("bandas") == [],
+        "sin tabla: dice ninguna, sin bandas, y el rango apagado")
+    chk("37 bandas" in v[1]["tiles"].get("tabla", "") and len(v[1]["listas"]["bandas"]) == 37
+        and (v[1]["tiles"]["vmin"], v[1]["tiles"]["vmax"], v[1]["tiles"]["paso"]) == ("-1.00", "6.00", "0.20")
+        and v[1]["tiles"].get("usar") == "1",
+        "con Default: 37 bandas en la lista, rango -1.00 a 6.00 cada 0.20, y Usar marcado")
+    chk(v[1]["despues"]["tiles"].get("info") == "27 bandas de 0.00 a 25.00 cada 1.00", "al escribir el rango dice cuántas bandas saldrían")
+    chk(cad.env.get("MEMO_CCN_HCF") == nueva and len(v[2]["listas"]["bandas"]) == 27
+        and leer_hcf(nueva)[1][-1][1] == bandas[-1][1], "Guardar como tabla nueva: queda en uso y la lista muestra sus 27 bandas")
+    chk(sum(1 for e in cad.ents if campo(e[1], 8) == "LEYENDA_TABLA" and campo(e[1], 0) == "LWPOLYLINE") == 27, "Leyenda: 27 cuadros")
+    chk(cad.env.get("MEMO_TABLA_Z") == "Cota" and cad.env.get("MEMO_TABLA_USAR") == "Si", "Aceptar guarda Z = Cota y Usar = Si")
+    # Cancelar no cambia Z ni Usar
+    cad.guion.append({"cuadro": "tcolor", "tiles": {"zmode": "0", "usar": "0"}, "boton": "cancel"})
+    cad.correr("c:TCOLOR")
+    chk(cad.env.get("MEMO_TABLA_Z") == "Cota" and cad.env.get("MEMO_TABLA_USAR") == "Si", "Cancelar no cambia Z ni Usar")
+    cad.guion.append({"cuadro": "tcolor", "tiles": {"vmin": "5", "vmax": "1"}, "acciones": ["vmax"], "boton": "accept"})
+    cad.correr("c:TCOLOR")
+    chk("máximo debe ser mayor" in cad.vistos[-1]["despues"]["tiles"].get("info", ""), "un rango malo: el cuadro dice por qué")
 
 
 # ----------------------------------------------------------------------- 3
@@ -353,6 +387,7 @@ def solo(carpeta):
         chk(cad.L.get(Sym("C:TCOLOR")) is not None, "TCOLOR definido con sólo este archivo")
         tcolor(carpeta)
         rango(carpeta)
+        cuadro(carpeta)
     finally:
         LIB, ARCH["TCOLOR"] = lib0, arch0
 
@@ -364,6 +399,7 @@ def main():
         lib(carpeta)
         tcolor(carpeta)
         rango(carpeta)
+        cuadro(carpeta)
         comandos(carpeta)
     finally:
         shutil.rmtree(carpeta, ignore_errors=True)

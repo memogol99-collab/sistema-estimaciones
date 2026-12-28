@@ -34,6 +34,10 @@ zerop t nil pi pause""".split())
 
 N = 99   # sin límite
 ARIDAD = {
+    # cuadros de diálogo (DCL) y otras de Visual LISP
+    "load_dialog": (1, 1), "unload_dialog": (1, 1), "new_dialog": (2, 4), "start_dialog": (0, 0), "done_dialog": (0, 1),
+    "action_tile": (2, 2), "set_tile": (2, 2), "get_tile": (1, 1), "mode_tile": (2, 2), "start_list": (1, 3),
+    "add_list": (1, 1), "end_list": (0, 0), "alert": (1, 1), "vl-filename-mktemp": (0, 3),
     "*": (0, N), "+": (0, N), "-": (0, N), "/": (0, N), "/=": (1, N), "1+": (1, 1), "1-": (1, 1), "<": (1, N),
     "<=": (1, N), "=": (1, N), ">": (1, N), ">=": (1, N), "~": (1, 1), "abs": (1, 1), "and": (0, N),
     "angle": (2, 2), "append": (0, N), "apply": (2, 2), "assoc": (2, 2), "atan": (1, 2), "atof": (1, 1),
