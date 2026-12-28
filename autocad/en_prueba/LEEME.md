@@ -6,6 +6,17 @@ bien se pasan a `fuente/` y al catálogo (`herramientas/catalogo.py`).
 
 ## En prueba
 
+### `ESON_EtiquetarSondajes.lsp`: etiquetar sondajes (1.0)
+
+`ESON` pone a cada punto seleccionado la etiqueta de su sondaje, como en un
+plano de sondas: profundidad sin signo (o la Z), 0 a 3 decimales, formato
+normal, decimal más chico con punto o sin punto y abajo (carta); centrada,
+debajo o con el punto decimal sobre el punto; rotación; una capa, por
+intervalo de profundidad o por banda de la tabla TCOLOR; color por capa, de la
+tabla o del punto. Cada etiqueta guarda el handle de su punto (MEMO_ESON): al
+volver a etiquetar se reemplazan. RSON (desde esta versión) y PIT leen estas
+etiquetas. Prueba sin AutoCAD: `python herramientas/probar_eson.py`.
+
 ### `PIT_PuntoInsTexto.lsp`: punto en texto (6.0)
 
 `PIT` abre un cuadro (capa, color o tabla TCOLOR, lugar del punto, signo de

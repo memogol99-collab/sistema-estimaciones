@@ -35,8 +35,12 @@
 ;; ---------------------------------------------------------------------------
 ;; Números de las etiquetas
 ;; ---------------------------------------------------------------------------
-;; Texto sin los códigos de formato de MTEXT ({\fArial;...}, \P)
-(defun rson:plano (s / i n c r)
+;; Texto sin los códigos de formato de MTEXT ({\fArial;...}, \P). Un cambio
+;; de altura (\H) o un apilado (\S) justo después de los dígitos de una cifra
+;; sin punto es su decimal más chico (como lo escribe ESON): pone el punto.
+(defun rson:sin-punto-p (r)
+  (and (> (strlen r) 0) (wcmatch (substr r (strlen r) 1) "#") (not (vl-string-search "." r))))
+(defun rson:plano (s / i n c r dec)
   (setq i 1 n (strlen s) r "")
   (while (<= i n)
     (setq c (substr s i 1))
@@ -46,8 +50,16 @@
        (setq i (1+ i) c (substr s i 1))
        (cond ((member c '("P" "~")) (setq r (strcat r " ")))
              ((member c '("L" "l" "O" "o" "K" "k")) nil)
-             (T (while (and (<= i n) (/= (substr s i 1) ";")) (setq i (1+ i))))))
-      (T (setq r (strcat r c))))
+             ((= c "S")
+              (if (rson:sin-punto-p r) (setq r (strcat r ".")))
+              (setq i (1+ i))
+              (while (and (<= i n) (/= (substr s i 1) ";"))
+                (if (wcmatch (substr s i 1) "#") (setq r (strcat r (substr s i 1))))
+                (setq i (1+ i))))
+             (T (if (and (= c "H") (rson:sin-punto-p r)) (setq dec T))
+                (while (and (<= i n) (/= (substr s i 1) ";")) (setq i (1+ i))))))
+      (T (if (and dec (wcmatch c "#")) (setq r (strcat r ".")))
+         (setq dec nil r (strcat r c))))
     (setq i (1+ i)))
   r)
 

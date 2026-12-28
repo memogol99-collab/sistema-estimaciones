@@ -173,6 +173,7 @@ def leer(carpeta):
     print("\n2. Leer los sondajes")
     cad = CAD(carpeta)
     for s, v in [("5.30", 5.3), ("-5.3", -5.3), ("5,30", 5.3), ("5.3 m", 5.3), ("12", 12.0), ("{\\fArial|b0;7.25}", 7.25),
+                 ("18.{\\H0.7x;36}", 18.36), ("18{\\H0.7x;\\A0;36}", 18.36), ("-0{\\H0.7x;\\A0;4}", -0.4), ("\\A1;7\\S^25;", 7.25),
                  ("P-12", None), ("N", None), ("", None), ("12.3.4", None), ("m", None)]:
         chk(cad.f("rson:numero", s) == v, "número de %r: %r" % (s, v))
     # XYZ-Tools: puntos con Z negativa y etiqueta en valor absoluto debajo
