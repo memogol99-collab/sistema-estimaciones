@@ -1,4 +1,4 @@
-//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.19 para ZWCAD (menú clásico)
+//  MemoPRO_ZWCAD.mnu - MemoPRO 3.2.20 para ZWCAD (menú clásico)
 //  Archivo generado por construir_bundle.py: no editar a mano.
 //  Se carga con MEMO_MENU (o con MemoPRO_Instalar.lsp).
 ***MENUGROUP=MemoPRO_ZW
@@ -83,10 +83,7 @@ ID_ZP_BV [Borrar vistas (BV)]^C^CBV;
 ID_ZP_CLO [Clonar layout (CLO)]^C^CCLO;
 ID_ZP_SL [Suprimir layouts (SL)]^C^CSL;
 ID_ZP_CFTL [<-Config. layouts (CFTL)]^C^CCFTL;
-ID_ZW_M75 [->Nube de Puntos]
-ID_ZP_PIT [Punto en texto (PIT)]^C^CPIT;
-ID_ZP_PERFIL [<-Perfil transv. (PERFIL)]^C^CPERFIL;
-ID_ZW_M78 [->Topografía]
+ID_ZW_M75 [->Topografía]
 ID_ZP_BPOL [Borra por pol. (BPOL)]^C^CBPOL;
 ID_ZP_ICE [Importar puntos (ICE)]^C^CICE;
 ID_ZP_UPP [Unir puntos (UPP)]^C^CUPP;
@@ -95,7 +92,7 @@ ID_ZP_COLZ [Color por Z (COLZ)]^C^CCOLZ;
 ID_ZP_ECN [Elevar curvas (ECN)]^C^CECN;
 ID_ZP_MALLA_PUNTOS [Malla de puntos (MALLA-PUNTOS)]^C^CMALLA-PUNTOS;
 ID_ZP_CLIPIT [CLIPIT (CLIPIT)]^C^CCLIPIT;
-ID_ZW_M87 [->Más comandos]
+ID_ZW_M84 [->Más comandos]
 ID_ZP_IORTO [Importar ortofoto (IORTO)]^C^CIORTO;
 ID_ZP_RORTO [Recortar ortofoto (RORTO)]^C^CRORTO;
 ID_ZP_UPPA [Unir puntos (osnap) (UPPA)]^C^CUPPA;
@@ -111,13 +108,17 @@ ID_ZP_ECN_DUPLICADOS [Duplicados (ECN-DUPLICADOS)]^C^CECN-DUPLICADOS;
 ID_ZP_ECN_CONFIG [Config. ECN (ECN-CONFIG)]^C^CECN-CONFIG;
 ID_ZP_ECN_DESHACER [Deshacer ECN (ECN-DESHACER)]^C^CECN-DESHACER;
 ID_ZP_ECN_LISTA [<-<-Listar (ECN-LISTA)]^C^CECN-LISTA;
-ID_ZW_M103 [->Batimetría]
-ID_ZP_X_Y [Coord. polígono (X-Y)]^C^CX-Y;
-ID_ZP_COLZ_2 [Color por Z (COLZ)]^C^CCOLZ;
-ID_ZW_M106 [->Más comandos]
-ID_ZP_TCOLOR_2 [Tabla de colores (TCOLOR)]^C^CTCOLOR;
-ID_ZP_BNP [Bordes de nube (BNP)]^C^CBNP;
+ID_ZW_M100 [->Hidrografía]
+ID_ZP_IXYZ [Importar XYZ (IXYZ)]^C^CIXYZ;
+ID_ZP_PZ [Procesar XYZ (PZ)]^C^CPZ;
+ID_ZP_XYZU [Unir XYZ (XYZU)]^C^CXYZU;
+ID_ZP_EXYZ [Exportar XYZ (EXYZ)]^C^CEXYZ;
+ID_ZP_PIT [Punto en texto (PIT)]^C^CPIT;
+ID_ZP_PERFIL [Perfil transv. (PERFIL)]^C^CPERFIL;
 ID_ZP_RSON [Reducir sondajes (RSON)]^C^CRSON;
+ID_ZP_TCOLOR_2 [Tabla de colores (TCOLOR)]^C^CTCOLOR;
+ID_ZP_COLZ_2 [Color por Z (COLZ)]^C^CCOLZ;
+ID_ZP_BNP [Bordes de nube (BNP)]^C^CBNP;
 ID_ZP_LNWP [Líneas paralelas (LNWP)]^C^CLNWP;
 ID_ZP_LNWT [Transversales (LNWT)]^C^CLNWT;
 ID_ZP_RLNW [Recortar líneas (RLNW)]^C^CRLNW;
@@ -125,22 +126,20 @@ ID_ZP_ILNW [Importar .LNW (ILNW)]^C^CILNW;
 ID_ZP_ELNW [Exportar .LNW (ELNW)]^C^CELNW;
 ID_ZP_IBRD [Importar borde (IBRD)]^C^CIBRD;
 ID_ZP_EBRD [Exportar borde (EBRD)]^C^CEBRD;
-ID_ZP_XYZ [XYZ-Tools (XYZ)]^C^CXYZ;
-ID_ZP_IXYZ [Importar XYZ (IXYZ)]^C^CIXYZ;
-ID_ZP_PZ [Procesar XYZ (PZ)]^C^CPZ;
-ID_ZP_P_Z [Puntos Z (P-Z)]^C^CP-Z;
-ID_ZP_XYZU [Unir XYZ (XYZU)]^C^CXYZU;
-ID_ZP_EXYZ [Exportar XYZ (EXYZ)]^C^CEXYZ;
-ID_ZP_IZ [Invertir Z (IZ)]^C^CIZ;
-ID_ZP_OZ [Offset Z (OZ)]^C^COZ;
-ID_ZP_ZM [Z mín/máx (ZM)]^C^CZM;
+ID_ZW_M118 [->Más comandos]
+ID_ZP_X_Y [Coord. polígono (X-Y)]^C^CX-Y;
 ID_ZP_XYZLOTES [Lotes (XYZLOTES)]^C^CXYZLOTES;
 ID_ZP_XYZBORRAR [Borrar lote (XYZBORRAR)]^C^CXYZBORRAR;
-ID_ZP_XYZAYUDA [<-<-Ayuda XYZ (XYZAYUDA)]^C^CXYZAYUDA;
-ID_ZW_M129 [->Bloques]
+ID_ZP_XYZAYUDA [Ayuda XYZ (XYZAYUDA)]^C^CXYZAYUDA;
+ID_ZP_XYZ [XYZ-Tools (XYZ)]^C^CXYZ;
+ID_ZP_P_Z [Puntos Z (P-Z)]^C^CP-Z;
+ID_ZP_IZ [Invertir Z (IZ)]^C^CIZ;
+ID_ZP_OZ [Offset Z (OZ)]^C^COZ;
+ID_ZP_ZM [<-<-Z mín/máx (ZM)]^C^CZM;
+ID_ZW_M128 [->Bloques]
 ID_ZP_IBM [Bloques múltiples (IBM)]^C^CIBM;
 ID_ZP_IBC [Bloques en capa (IBC)]^C^CIBC;
-ID_ZW_M132 [->Más comandos]
+ID_ZW_M131 [->Más comandos]
 ID_ZP_IBCZ [Bloques escala (IBCZ)]^C^CIBCZ;
 ID_ZP_ARBOLES [Árboles (ARBOLES)]^C^CARBOLES;
 ID_ZP_RAP [RAP (RAP)]^C^CRAP;
@@ -151,12 +150,12 @@ ID_ZP_CFE [Poste CFE (CFE)]^C^CCFE;
 ID_ZP_VERBLOQUES [Ver bloques (VERBLOQUES)]^C^CVERBLOQUES;
 ID_ZP_VERCAPAS [Ver capas (VERCAPAS)]^C^CVERCAPAS;
 ID_ZP_CONFIGESCALAS [<-<-Ver escalas (CONFIGESCALAS)]^C^CCONFIGESCALAS;
-ID_ZW_M143 [->MEMO]
+ID_ZW_M142 [->MEMO]
 ID_ZP_MEMOPRO_2 [Todos los comandos (MEMOPRO)]^C^CMEMOPRO;
 ID_ZP_MEMO_AYUDA [Ayuda (MEMO_AYUDA)]^C^CMEMO_AYUDA;
 ID_ZP_MEMO_CONFIG [Configurar (MEMO_CONFIG)]^C^CMEMO_CONFIG;
 ID_ZP_MEMO_INFO [Info (MEMO_INFO)]^C^CMEMO_INFO;
-ID_ZW_M148 [->Más comandos]
+ID_ZW_M147 [->Más comandos]
 ID_ZP_MEMO_VERIFICAR [Verificar (MEMO_VERIFICAR)]^C^CMEMO_VERIFICAR;
 ID_ZP_MEMO_COMPILAR [Compilar (MEMO_COMPILAR)]^C^CMEMO_COMPILAR;
 ID_ZP_MEMO_QUITAR_ANTERIOR [Quitar menú viejo (MEMO_QUITAR_ANTERIOR)]^C^CMEMO_QUITAR_ANTERIOR;
@@ -224,27 +223,38 @@ TBB_MEMOPRO_5_CLO [_Button("Clonar layout (CLO)", "MEMO_CLO_16.bmp", "MEMO_CLO_3
 TBB_MEMOPRO_5_SL [_Button("Suprimir layouts (SL)", "MEMO_SL_16.bmp", "MEMO_SL_32.bmp")]^C^CSL;
 TBB_MEMOPRO_5_CFTL [_Button("Config. layouts (CFTL)", "MEMO_CFTL_16.bmp", "MEMO_CFTL_32.bmp")]^C^CCFTL;
 **TB_MEMOPRO_6
-TB_MEMOPRO_6 [_Toolbar("MemoPRO Nube de Puntos", _Floating, _Hide, 200, 340, 1)]
-TBB_MEMOPRO_6_PIT [_Button("Punto en texto (PIT)", "MEMO_PIT_16.bmp", "MEMO_PIT_32.bmp")]^C^CPIT;
-TBB_MEMOPRO_6_PERFIL [_Button("Perfil transv. (PERFIL)", "MEMO_PERFIL_16.bmp", "MEMO_PERFIL_32.bmp")]^C^CPERFIL;
+TB_MEMOPRO_6 [_Toolbar("MemoPRO Topografía", _Floating, _Hide, 200, 340, 1)]
+TBB_MEMOPRO_6_BPOL [_Button("Borra por pol. (BPOL)", "MEMO_BPOL_16.bmp", "MEMO_BPOL_32.bmp")]^C^CBPOL;
+TBB_MEMOPRO_6_ICE [_Button("Importar puntos (ICE)", "MEMO_ICE_16.bmp", "MEMO_ICE_32.bmp")]^C^CICE;
+TBB_MEMOPRO_6_UPP [_Button("Unir puntos (UPP)", "MEMO_UPP_16.bmp", "MEMO_UPP_32.bmp")]^C^CUPP;
+TBB_MEMOPRO_6_PCC [_Button("Puntos a capas (PCC)", "MEMO_PCC_16.bmp", "MEMO_PCC_32.bmp")]^C^CPCC;
+TBB_MEMOPRO_6_COLZ [_Button("Color por Z (COLZ)", "MEMO_COLZ_16.bmp", "MEMO_COLZ_32.bmp")]^C^CCOLZ;
+TBB_MEMOPRO_6_ECN [_Button("Elevar curvas (ECN)", "MEMO_ECN_16.bmp", "MEMO_ECN_32.bmp")]^C^CECN;
+TBB_MEMOPRO_6_MALLA_PUNTOS [_Button("Malla de puntos (MALLA-PUNTOS)", "MEMO_MALLA_PUNTOS_16.bmp", "MEMO_MALLA_PUNTOS_32.bmp")]^C^CMALLA-PUNTOS;
+TBB_MEMOPRO_6_CLIPIT [_Button("CLIPIT (CLIPIT)", "MEMO_CLIPIT_16.bmp", "MEMO_CLIPIT_32.bmp")]^C^CCLIPIT;
 **TB_MEMOPRO_7
-TB_MEMOPRO_7 [_Toolbar("MemoPRO Topografía", _Floating, _Hide, 200, 370, 1)]
-TBB_MEMOPRO_7_BPOL [_Button("Borra por pol. (BPOL)", "MEMO_BPOL_16.bmp", "MEMO_BPOL_32.bmp")]^C^CBPOL;
-TBB_MEMOPRO_7_ICE [_Button("Importar puntos (ICE)", "MEMO_ICE_16.bmp", "MEMO_ICE_32.bmp")]^C^CICE;
-TBB_MEMOPRO_7_UPP [_Button("Unir puntos (UPP)", "MEMO_UPP_16.bmp", "MEMO_UPP_32.bmp")]^C^CUPP;
-TBB_MEMOPRO_7_PCC [_Button("Puntos a capas (PCC)", "MEMO_PCC_16.bmp", "MEMO_PCC_32.bmp")]^C^CPCC;
+TB_MEMOPRO_7 [_Toolbar("MemoPRO Hidrografía", _Floating, _Hide, 200, 370, 1)]
+TBB_MEMOPRO_7_IXYZ [_Button("Importar XYZ (IXYZ)", "MEMO_IXYZ_16.bmp", "MEMO_IXYZ_32.bmp")]^C^CIXYZ;
+TBB_MEMOPRO_7_PZ [_Button("Procesar XYZ (PZ)", "MEMO_PZ_16.bmp", "MEMO_PZ_32.bmp")]^C^CPZ;
+TBB_MEMOPRO_7_XYZU [_Button("Unir XYZ (XYZU)", "MEMO_XYZU_16.bmp", "MEMO_XYZU_32.bmp")]^C^CXYZU;
+TBB_MEMOPRO_7_EXYZ [_Button("Exportar XYZ (EXYZ)", "MEMO_EXYZ_16.bmp", "MEMO_EXYZ_32.bmp")]^C^CEXYZ;
+TBB_MEMOPRO_7_PIT [_Button("Punto en texto (PIT)", "MEMO_PIT_16.bmp", "MEMO_PIT_32.bmp")]^C^CPIT;
+TBB_MEMOPRO_7_PERFIL [_Button("Perfil transv. (PERFIL)", "MEMO_PERFIL_16.bmp", "MEMO_PERFIL_32.bmp")]^C^CPERFIL;
+TBB_MEMOPRO_7_RSON [_Button("Reducir sondajes (RSON)", "MEMO_RSON_16.bmp", "MEMO_RSON_32.bmp")]^C^CRSON;
+TBB_MEMOPRO_7_TCOLOR [_Button("Tabla de colores (TCOLOR)", "MEMO_TCOLOR_16.bmp", "MEMO_TCOLOR_32.bmp")]^C^CTCOLOR;
 TBB_MEMOPRO_7_COLZ [_Button("Color por Z (COLZ)", "MEMO_COLZ_16.bmp", "MEMO_COLZ_32.bmp")]^C^CCOLZ;
-TBB_MEMOPRO_7_ECN [_Button("Elevar curvas (ECN)", "MEMO_ECN_16.bmp", "MEMO_ECN_32.bmp")]^C^CECN;
-TBB_MEMOPRO_7_MALLA_PUNTOS [_Button("Malla de puntos (MALLA-PUNTOS)", "MEMO_MALLA_PUNTOS_16.bmp", "MEMO_MALLA_PUNTOS_32.bmp")]^C^CMALLA-PUNTOS;
-TBB_MEMOPRO_7_CLIPIT [_Button("CLIPIT (CLIPIT)", "MEMO_CLIPIT_16.bmp", "MEMO_CLIPIT_32.bmp")]^C^CCLIPIT;
+TBB_MEMOPRO_7_BNP [_Button("Bordes de nube (BNP)", "MEMO_BNP_16.bmp", "MEMO_BNP_32.bmp")]^C^CBNP;
+TBB_MEMOPRO_7_LNWP [_Button("Líneas paralelas (LNWP)", "MEMO_LNWP_16.bmp", "MEMO_LNWP_32.bmp")]^C^CLNWP;
+TBB_MEMOPRO_7_LNWT [_Button("Transversales (LNWT)", "MEMO_LNWT_16.bmp", "MEMO_LNWT_32.bmp")]^C^CLNWT;
+TBB_MEMOPRO_7_RLNW [_Button("Recortar líneas (RLNW)", "MEMO_RLNW_16.bmp", "MEMO_RLNW_32.bmp")]^C^CRLNW;
+TBB_MEMOPRO_7_ILNW [_Button("Importar .LNW (ILNW)", "MEMO_ILNW_16.bmp", "MEMO_ILNW_32.bmp")]^C^CILNW;
+TBB_MEMOPRO_7_ELNW [_Button("Exportar .LNW (ELNW)", "MEMO_ELNW_16.bmp", "MEMO_ELNW_32.bmp")]^C^CELNW;
+TBB_MEMOPRO_7_IBRD [_Button("Importar borde (IBRD)", "MEMO_IBRD_16.bmp", "MEMO_IBRD_32.bmp")]^C^CIBRD;
+TBB_MEMOPRO_7_EBRD [_Button("Exportar borde (EBRD)", "MEMO_EBRD_16.bmp", "MEMO_EBRD_32.bmp")]^C^CEBRD;
 **TB_MEMOPRO_8
-TB_MEMOPRO_8 [_Toolbar("MemoPRO Batimetría", _Floating, _Hide, 200, 400, 1)]
-TBB_MEMOPRO_8_X_Y [_Button("Coord. polígono (X-Y)", "MEMO_X_Y_16.bmp", "MEMO_X_Y_32.bmp")]^C^CX-Y;
-TBB_MEMOPRO_8_COLZ [_Button("Color por Z (COLZ)", "MEMO_COLZ_16.bmp", "MEMO_COLZ_32.bmp")]^C^CCOLZ;
-**TB_MEMOPRO_9
-TB_MEMOPRO_9 [_Toolbar("MemoPRO Bloques", _Floating, _Hide, 200, 430, 1)]
-TBB_MEMOPRO_9_IBM [_Button("Bloques múltiples (IBM)", "MEMO_IBM_16.bmp", "MEMO_IBM_32.bmp")]^C^CIBM;
-TBB_MEMOPRO_9_IBC [_Button("Bloques en capa (IBC)", "MEMO_IBC_16.bmp", "MEMO_IBC_32.bmp")]^C^CIBC;
+TB_MEMOPRO_8 [_Toolbar("MemoPRO Bloques", _Floating, _Hide, 200, 400, 1)]
+TBB_MEMOPRO_8_IBM [_Button("Bloques múltiples (IBM)", "MEMO_IBM_16.bmp", "MEMO_IBM_32.bmp")]^C^CIBM;
+TBB_MEMOPRO_8_IBC [_Button("Bloques en capa (IBC)", "MEMO_IBC_16.bmp", "MEMO_IBC_32.bmp")]^C^CIBC;
 
 ***HELPSTRINGS
 ID_ZP_MEMOPRO [Cuadro con todos los comandos por grupo y con buscador: elige uno y se ejecuta (útil en ZWCAD, que no tiene las fichas).]
@@ -313,8 +323,6 @@ ID_ZP_BV [Lista y borra vistas guardadas.]
 ID_ZP_CLO [Copia el layout activo N veces con prefijo.]
 ID_ZP_SL [Elimina layouts seleccionados de una lista.]
 ID_ZP_CFTL [Configura página de varios layouts a la vez (copiar de uno existente).]
-ID_ZP_PIT [Convierte '-18 36' en '-18.36' y crea puntos en el punto de inserción.]
-ID_ZP_PERFIL [Genera secciones transversales batimétricas con retícula y área.]
 ID_ZP_BPOL [Borra/recorta objetos por un objeto cerrado.]
 ID_ZP_ICE [Importa puntos desde TXT/CSV/XYZ con capas y etiquetas.]
 ID_ZP_UPP [Une puntos con una polilínea.]
@@ -338,11 +346,16 @@ ID_ZP_ECN_DUPLICADOS [ECN: limpia etiquetas duplicadas.]
 ID_ZP_ECN_CONFIG [ECN: configurar parámetros.]
 ID_ZP_ECN_DESHACER [ECN: deshace el último coloreo.]
 ID_ZP_ECN_LISTA [ECN: lista curvas por capa/elevación.]
-ID_ZP_X_Y [Exporta las coordenadas X Y de una polilínea a TXT.]
-ID_ZP_COLZ_2 [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
-ID_ZP_TCOLOR_2 [Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda.]
-ID_ZP_BNP [Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.]
+ID_ZP_IXYZ [Importa archivos XYZ con simbología por profundidad.]
+ID_ZP_PZ [Procesa puntos XYZ de un archivo o del dibujo: invertir, offset, rangos de Z, eliminar rango, Z mín/máx.]
+ID_ZP_XYZU [Une varios archivos XYZ.]
+ID_ZP_EXYZ [Exporta puntos seleccionados a XYZ.]
+ID_ZP_PIT [Convierte cifras de sondaje escritas como texto (TEXT, MTEXT, bloques) en puntos con su Z: lee -18 36, 18,36 y el decimal más chico (en el mismo MTEXT o en un texto aparte); capa, color (o tabla TCOLOR), signo de profundidad, no duplica, selecciona lo que no pudo leer y exporta a XYZ.]
+ID_ZP_PERFIL [Genera secciones transversales batimétricas con retícula y área.]
 ID_ZP_RSON [Reduce sondajes ya dibujados (puntos con su etiqueta, etiquetas solas y bloques con atributo): sin encimar etiquetas para el plano, del más somero al más profundo, o uno por celda. Los quitados van a una capa _ELIMINADOS apagada o se borran.]
+ID_ZP_TCOLOR_2 [Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda.]
+ID_ZP_COLZ_2 [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
+ID_ZP_BNP [Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.]
 ID_ZP_LNWP [Líneas planeadas de HYPACK paralelas a un eje (línea o polilínea): separación, lado, cantidad, nombres; se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.]
 ID_ZP_LNWT [Líneas planeadas de HYPACK transversales a un eje, nombradas con su cadenamiento (0+020); se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.]
 ID_ZP_RLNW [Recorta líneas planeadas ya dibujadas a un polígono (lo de adentro, o lo de afuera con un borde Outside) o las ajusta a su borde; el rótulo del nombre se mueve al nuevo inicio.]
@@ -350,18 +363,15 @@ ID_ZP_ILNW [Importa las líneas planeadas de un archivo .LNW de HYPACK, con su no
 ID_ZP_ELNW [Exporta líneas y polilíneas a un archivo .LNW de HYPACK (2 decimales, como HYPACK).]
 ID_ZP_IBRD [Importa un borde .BRD de HYPACK; Inside en la capa HYP_BORDE y Outside (islas) en HYP_BORDE_OUTSIDE.]
 ID_ZP_EBRD [Exporta una polilínea cerrada o círculo como borde .BRD de HYPACK, Inside (se quedan los puntos de adentro) u Outside (islas).]
-ID_ZP_XYZ [Menú principal de XYZ-Tools (importar, procesar, unir, exportar).]
-ID_ZP_IXYZ [Importa archivos XYZ con simbología por profundidad.]
-ID_ZP_PZ [Procesa puntos XYZ de un archivo o del dibujo: invertir, offset, rangos de Z, eliminar rango, Z mín/máx.]
-ID_ZP_P_Z [Herramientas de puntos (Procesa_Puntos).]
-ID_ZP_XYZU [Une varios archivos XYZ.]
-ID_ZP_EXYZ [Exporta puntos seleccionados a XYZ.]
-ID_ZP_IZ [Invierte el signo de Z de los puntos seleccionados.]
-ID_ZP_OZ [Suma una distancia a la Z de los puntos seleccionados.]
-ID_ZP_ZM [Muestra Z mínima y máxima de la selección.]
+ID_ZP_X_Y [Exporta las coordenadas X Y de una polilínea a TXT.]
 ID_ZP_XYZLOTES [Lista los lotes importados.]
 ID_ZP_XYZBORRAR [Borra un lote importado.]
 ID_ZP_XYZAYUDA [Ayuda de XYZ-Tools.]
+ID_ZP_XYZ [Igual que IXYZ: abre el cuadro de importar XYZ.]
+ID_ZP_P_Z [Panel de IZ, OZ y ZM (lo mismo hace PZ con Fuente Puntos del dibujo).]
+ID_ZP_IZ [Invierte el signo de Z de los puntos seleccionados.]
+ID_ZP_OZ [Suma una distancia a la Z de los puntos seleccionados.]
+ID_ZP_ZM [Muestra Z mínima y máxima de la selección.]
 ID_ZP_IBM [Copia un bloque de referencia a múltiples puntos.]
 ID_ZP_IBC [Inserta bloques en los puntos de capas *-Punto detectando la escala.]
 ID_ZP_IBCZ [Inserta bloques en capa con escalas definidas.]
@@ -428,17 +438,30 @@ TBB_MEMOPRO_5_BV [Lista y borra vistas guardadas.]
 TBB_MEMOPRO_5_CLO [Copia el layout activo N veces con prefijo.]
 TBB_MEMOPRO_5_SL [Elimina layouts seleccionados de una lista.]
 TBB_MEMOPRO_5_CFTL [Configura página de varios layouts a la vez (copiar de uno existente).]
-TBB_MEMOPRO_6_PIT [Convierte '-18 36' en '-18.36' y crea puntos en el punto de inserción.]
-TBB_MEMOPRO_6_PERFIL [Genera secciones transversales batimétricas con retícula y área.]
-TBB_MEMOPRO_7_BPOL [Borra/recorta objetos por un objeto cerrado.]
-TBB_MEMOPRO_7_ICE [Importa puntos desde TXT/CSV/XYZ con capas y etiquetas.]
-TBB_MEMOPRO_7_UPP [Une puntos con una polilínea.]
-TBB_MEMOPRO_7_PCC [Clasifica puntos y textos de CivilCAD en capas.]
+TBB_MEMOPRO_6_BPOL [Borra/recorta objetos por un objeto cerrado.]
+TBB_MEMOPRO_6_ICE [Importa puntos desde TXT/CSV/XYZ con capas y etiquetas.]
+TBB_MEMOPRO_6_UPP [Une puntos con una polilínea.]
+TBB_MEMOPRO_6_PCC [Clasifica puntos y textos de CivilCAD en capas.]
+TBB_MEMOPRO_6_COLZ [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
+TBB_MEMOPRO_6_ECN [Asigna elevación a curvas de nivel y las etiqueta (menú principal).]
+TBB_MEMOPRO_6_MALLA_PUNTOS [Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas.]
+TBB_MEMOPRO_6_CLIPIT [Recorta una imagen con una polilínea cerrada (rectángulo o polígono).]
+TBB_MEMOPRO_7_IXYZ [Importa archivos XYZ con simbología por profundidad.]
+TBB_MEMOPRO_7_PZ [Procesa puntos XYZ de un archivo o del dibujo: invertir, offset, rangos de Z, eliminar rango, Z mín/máx.]
+TBB_MEMOPRO_7_XYZU [Une varios archivos XYZ.]
+TBB_MEMOPRO_7_EXYZ [Exporta puntos seleccionados a XYZ.]
+TBB_MEMOPRO_7_PIT [Convierte cifras de sondaje escritas como texto (TEXT, MTEXT, bloques) en puntos con su Z: lee -18 36, 18,36 y el decimal más chico (en el mismo MTEXT o en un texto aparte); capa, color (o tabla TCOLOR), signo de profundidad, no duplica, selecciona lo que no pudo leer y exporta a XYZ.]
+TBB_MEMOPRO_7_PERFIL [Genera secciones transversales batimétricas con retícula y área.]
+TBB_MEMOPRO_7_RSON [Reduce sondajes ya dibujados (puntos con su etiqueta, etiquetas solas y bloques con atributo): sin encimar etiquetas para el plano, del más somero al más profundo, o uno por celda. Los quitados van a una capa _ELIMINADOS apagada o se borran.]
+TBB_MEMOPRO_7_TCOLOR [Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda.]
 TBB_MEMOPRO_7_COLZ [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
-TBB_MEMOPRO_7_ECN [Asigna elevación a curvas de nivel y las etiqueta (menú principal).]
-TBB_MEMOPRO_7_MALLA_PUNTOS [Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas.]
-TBB_MEMOPRO_7_CLIPIT [Recorta una imagen con una polilínea cerrada (rectángulo o polígono).]
-TBB_MEMOPRO_8_X_Y [Exporta las coordenadas X Y de una polilínea a TXT.]
-TBB_MEMOPRO_8_COLZ [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
-TBB_MEMOPRO_9_IBM [Copia un bloque de referencia a múltiples puntos.]
-TBB_MEMOPRO_9_IBC [Inserta bloques en los puntos de capas *-Punto detectando la escala.]
+TBB_MEMOPRO_7_BNP [Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.]
+TBB_MEMOPRO_7_LNWP [Líneas planeadas de HYPACK paralelas a un eje (línea o polilínea): separación, lado, cantidad, nombres; se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.]
+TBB_MEMOPRO_7_LNWT [Líneas planeadas de HYPACK transversales a un eje, nombradas con su cadenamiento (0+020); se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.]
+TBB_MEMOPRO_7_RLNW [Recorta líneas planeadas ya dibujadas a un polígono (lo de adentro, o lo de afuera con un borde Outside) o las ajusta a su borde; el rótulo del nombre se mueve al nuevo inicio.]
+TBB_MEMOPRO_7_ILNW [Importa las líneas planeadas de un archivo .LNW de HYPACK, con su nombre.]
+TBB_MEMOPRO_7_ELNW [Exporta líneas y polilíneas a un archivo .LNW de HYPACK (2 decimales, como HYPACK).]
+TBB_MEMOPRO_7_IBRD [Importa un borde .BRD de HYPACK; Inside en la capa HYP_BORDE y Outside (islas) en HYP_BORDE_OUTSIDE.]
+TBB_MEMOPRO_7_EBRD [Exporta una polilínea cerrada o círculo como borde .BRD de HYPACK, Inside (se quedan los puntos de adentro) u Outside (islas).]
+TBB_MEMOPRO_8_IBM [Copia un bloque de referencia a múltiples puntos.]
+TBB_MEMOPRO_8_IBC [Inserta bloques en los puntos de capas *-Punto detectando la escala.]

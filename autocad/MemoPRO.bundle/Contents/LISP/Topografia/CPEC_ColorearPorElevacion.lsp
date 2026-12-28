@@ -1,4 +1,4 @@
-;;; MemoPRO 3.2.19 - archivo generado por construir_bundle.py
+;;; MemoPRO 3.2.20 - archivo generado por construir_bundle.py
 ;;; Origen: LISP_Topografia/ColorearPorElevacion.lsp
 ;;; Parches aplicados: tabla-color
 

@@ -31,6 +31,12 @@ Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCA
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
 
+## Novedades 3.2.20
+
+* **Grupo Hidrografía.** *Nube de Puntos* y *Batimetría* se juntaron en **Hidrografía** (cinta y menú desplegable): *Importar XYZ* (`IXYZ`), *Procesar Z* (`PZ`), *Unir XYZ* (`XYZU`), *Exportar XYZ* (`EXYZ`), *PIT*, *PERFIL*, *Reducir sondajes*, *Tabla de colores*, *Color por Z*, *Bordes de nube*, las líneas `.LNW` y los bordes `.BRD`. En *Más comandos*: *Coord. polígono* (`X-Y`), los lotes de XYZ y `XYZ`, `P-Z`, `IZ`, `OZ`, `ZM`, que siguen funcionando escritos.
+* **Importar XYZ sólo importa.** `XYZ` e `IXYZ` eran el mismo comando; el cuadro ya no trae los botones de Procesar, Unir, Exportar y P-Z (cada uno tiene su botón en Hidrografía). Queda *Etiquetas...* junto a *Buscar...*. `PZ` hace lo de `IZ`, `OZ` y `ZM` con *Fuente: Puntos del dibujo*.
+* **PIT 6.0 (Punto en texto).** Cuadro con capa, color (rojo, por capa o la tabla de TCOLOR), lugar del punto (inserción o centro del texto), signo (*Profundidad: Z = −cifra*), Z de la elevación del texto o siempre de la cifra, no duplicar, borrar los textos usados y exportar a XYZ/CSV/TXT. Lee `-18 36`, `-18.36`, `-18,36`, MTEXT con el decimal más chico y **junta el entero con su decimal escrito en un texto aparte, más chico**. Bloques: la cifra del primer atributo visible, en el punto de inserción del bloque. Al final dice cuántos puntos hizo, la Z mínima y máxima, cuántos ya tenían punto, y deja seleccionados los textos sin cifra. Corrige que los textos alineados a la izquierda y los MTEXT daban el punto en 0,0.
+
 ## Novedades 3.2.19
 
 * **Tabla de colores para todos: `TCOLOR`**, *Tabla de colores* en la parte que se despliega de *Batimetría* y de *Topografía*. Eliges una tabla `.HCF` de HYPACK, le cambias el **rango** con el mismo estilo de colores si quieres (mínimo, máximo e intervalo; se guarda como otro `.HCF`), y si la Z es profundidad o cota, y con ella colorean **COLZ, XYZ-Tools (IXYZ), MALLA-PUNTOS, CPEC y ECN**. También lista las bandas y dibuja la leyenda. Detalles en [docs/TCOLOR_TablaColores.md](docs/TCOLOR_TablaColores.md).

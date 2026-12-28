@@ -32,7 +32,7 @@ import iconos
 import compat  # noqa: E402
 import copiar_tin  # noqa: E402
 
-VERSION = "3.2.19"
+VERSION = "3.2.20"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
@@ -493,6 +493,22 @@ TABLA_COLOR = {
 """, "curvas y etiquetas con la tabla de TCOLOR cuando está activa"),
 }
 
+# Parches sencillos: nombre -> (pares (viejo, nuevo) que deben salir una vez, anexo, notas)
+PARCHES_SIMPLES = {
+    # 3.2.20: el cuadro de importar queda sólo para importar; Procesar (PZ),
+    # Unir (XYZU), Exportar (EXYZ) y P-Z se abren desde el menú Hidrografía
+    "xyz-separar": ([
+        (r'XYZ_MAIN : dialog { label=\"XYZ-Tools 2.7.0 - Importar, Procesar y Unir\";:row {:button {key=\"process_button\";label=\"Procesar Z (archivo o dibujo)...\";}:button {key=\"merge_button\";label=\"Unir archivos...\";}:button {key=\"export_button\";label=\"Exportar puntos...\";}:button {key=\"labels_button\";label=\"Etiquetas...\";}:button {key=\"pointtools_button\";label=\"Operaciones en dibujo / P-Z...\";}}:row {:edit_box {key=\"file\";label=\"Archivo\";edit_width=85;edit_limit=1024;}:button {key=\"file_button\";label=\"Buscar...\";}}',
+         r'XYZ_MAIN : dialog { label=\"Importar XYZ (IXYZ) - XYZ-Tools 2.8\";:row {:edit_box {key=\"file\";label=\"Archivo\";edit_width=85;edit_limit=1024;}:button {key=\"file_button\";label=\"Buscar...\";}:button {key=\"labels_button\";label=\"Etiquetas...\";}}'),
+        ("""  (action_tile "process_button" "(xyzt:ui-exit 9)")
+  (action_tile "merge_button" "(xyzt:ui-exit 10)")
+  (action_tile "labels_button" "(xyzt:ui-exit 11)")
+  (action_tile "pointtools_button" "(xyzt:ui-exit 12)")
+  (action_tile "export_button" "(xyzt:ui-exit 13)")""",
+         """  (action_tile "labels_button" "(xyzt:ui-exit 11)")"""),
+     ], None, ["Importar XYZ: el cuadro queda sólo para importar (sin los botones Procesar, Unir, Exportar y P-Z; están en el menú Hidrografía)"]),
+}
+
 # 3.2.19: exportar la malla de MALLA-PUNTOS en XYZ (HYPACK), CSV o TXT
 MALLA_EXPORTAR = [
     (r'(write-line "        : text { label = \"Exportar CSV:\"; width = 18; fixed_width = true; }" f)',
@@ -885,6 +901,16 @@ def aplicar_parches(texto, parches, nombre, bitacora):
                 texto = texto.replace(v, w)
             texto = texto + "\r\n" + ansi_crlf(anexo)
             bitacora.append("  - " + nota)
+        elif p in PARCHES_SIMPLES:
+            pares, anexo, notas = PARCHES_SIMPLES[p]
+            for viejo, nuevo_ in pares:
+                v, w = ansi_crlf(viejo), ansi_crlf(nuevo_)
+                if texto.count(v) != 1:
+                    raise SystemExit("Parche %s fallido (%d veces): %r" % (p, texto.count(v), viejo[:70]))
+                texto = texto.replace(v, w)
+            if anexo:
+                texto = texto + "\r\n" + ansi_crlf(anexo)
+            bitacora.extend("  - " + n for n in notas)
         elif p == "malla-exportar":
             # 3.2.19: exportar la malla en XYZ (HYPACK), CSV o TXT, eligiendo carpeta
             for viejo, nuevo_ in MALLA_EXPORTAR:
@@ -2522,7 +2548,20 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.19: una tabla de colores para todos (TCOLOR) (probar primero)
+## 1. Lo nuevo en 3.2.20: grupo Hidrografía, PIT 6.0 e Importar XYZ sólo para importar (probar primero)
+
+| # | Qué hacer | Qué debe pasar | ¿Bien? |
+|---|---|---|---|
+| H1 | Ficha *MemoPRO* de la cinta y menú *MemoPRO* | Ya no están *Nube de Puntos* ni *Batimetría*: en su lugar, **Hidrografía** con *Importar XYZ*, *Procesar Z*, *Unir XYZ*, *Exportar XYZ*, *PIT*, *PERFIL*, *Reducir sondajes*, *Tabla de colores*, *Color por Z*, *Bordes de nube*, las líneas .LNW y los bordes .BRD; *Coord. polígono* (X-Y), los lotes y los comandos viejos de XYZ en *Más comandos* | |
+| H2 | `IXYZ` (o `XYZ`) | Cuadro *Importar XYZ (IXYZ)*: sólo importar; arriba quedó sólo *Etiquetas...* junto a *Buscar...* | |
+| H3 | `PZ` con *Fuente: Puntos del dibujo* → *Offset* | Cambia la Z de los puntos, sin pasar por el cuadro de importar | |
+| H4 | `PIT` → cuadro → *Signo: Profundidad* → selecciona textos de un plano de sondas | Un punto por cifra con Z negativa, en el lugar del texto (ninguno en 0,0); el reporte dice cuántos y la Z mínima y máxima | |
+| H5 | `PIT` con un entero y su decimal escrito aparte, más chico | Una sola cifra (12.5), no dos puntos | |
+| H6 | `PIT` otra vez sobre los mismos textos | *ya tenían un punto en el mismo lugar*: no duplica | |
+| H7 | `PIT` con textos que no son cifra (nombres) | Quedan seleccionados al terminar | |
+| H8 | `PIT` con *Exportar* | Pregunta dónde guardar el .xyz; HYPACK lo abre | |
+
+## 1a. Lo nuevo en 3.2.19: una tabla de colores para todos (TCOLOR)
 
 | # | Qué hacer | Qué debe pasar | ¿Bien? |
 |---|---|---|---|
@@ -2534,7 +2573,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | T7 | `TCOLOR` → *Rango* → 0, 25, 1 → guardar como *Default 0.00 a 25.00.hcf* | Dice *27 bandas de 0.00 a 25.00*; mismos colores de Default repartidos de 0 a 25; la tabla nueva se abre igual en HYPACK y la original no cambia | |
 | T6 | `TCOLOR` → *Usar* (queda No) → `CPEC` | Vuelve a preguntar la escala Topográfica/Batimétrica, como antes | |
 
-## 1a. Lo nuevo en 3.2.18: Reducir sondajes (RSON) en Batimetría
+## 1b. Lo nuevo en 3.2.18: Reducir sondajes (RSON) en Batimetría
 
 | # | Qué hacer | Qué debe pasar | ¿Bien? |
 |---|---|---|---|
@@ -2544,7 +2583,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | R4 | `RSON` → *Metodo* *Celda* → *Celda* 10 → Enter → *Si* | Queda un sondaje por celda de 10 m, el más somero | |
 | R5 | ZWCAD: menú *MemoPRO* → *Batimetría* → *Más comandos* → *Reducir sondajes* | Funciona igual que en AutoCAD | |
 
-## 1b. Lo nuevo en 3.2.17: COLZ colorea sondajes (puntos, etiquetas y bloques) con tablas de HYPACK
+## 1c. Lo nuevo en 3.2.17: COLZ colorea sondajes (puntos, etiquetas y bloques) con tablas de HYPACK
 
 | # | Qué hacer | Qué debe pasar | ¿Bien? |
 |---|---|---|---|
@@ -2554,7 +2593,7 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 | S4 | Bloques de sondaje con atributo de profundidad: `COLZ` → *Sondajes* | El bloque y sus atributos toman el color de su profundidad; un bloque sin número (norte, cuadro) no cambia | |
 | S5 | Etiquetas escritas como cota (`-2.40`): *Textos* = *Numero del texto con signo cambiado* | Se colorean como 2.40 m de profundidad | |
 
-## 1c. Lo nuevo en 3.2.16: líneas planeadas y bordes de HYPACK
+## 1d. Lo nuevo en 3.2.16: líneas planeadas y bordes de HYPACK
 
 En la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *Batimetría* → *Más comandos*) están `LNWP`, `LNWT`, `RLNW`, `ILNW`, `ELNW`, `IBRD` y `EBRD`. Es el mismo `HYP_LineasBordes.lsp` v1.2 que se probó aparte.
 
@@ -2566,7 +2605,7 @@ En la parte que se despliega del grupo *Batimetría* (en el menú desplegable, *
 | L4 | `IBRD` con un borde Outside (isla) y luego `EBRD` | Queda en la capa *HYP_BORDE_OUTSIDE*; al exportarlo propone *Fuera* y HYPACK lo abre como Outside | |
 | L5 | ZWCAD: menú *MemoPRO* → *Batimetría* → *Más comandos* → *Transversales* | Funciona igual que en AutoCAD | |
 
-## 1d. Lo nuevo en 3.2.15: COLZ, colores por Z con tablas de HYPACK
+## 1e. Lo nuevo en 3.2.15: COLZ, colores por Z con tablas de HYPACK
 
 El comando para colorear curvas, puntos y textos por elevación ahora se llama `COLZ` (el botón de *Topografía* y de *Batimetría*). `CCN` y `CCNT` siguen funcionando igual. En el cuadro hay tres cosas nuevas:
 

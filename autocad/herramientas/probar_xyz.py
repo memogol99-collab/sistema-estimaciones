@@ -530,8 +530,10 @@ def cuadro(carpeta):
         and usadas <= set(claves),
         "el DCL tiene source, pick_points y points_status, sin claves repetidas; el programa sólo usa claves del cuadro%s"
         % ("" if usadas <= set(claves) else ": faltan %s" % sorted(usadas - set(claves))))
-    chk("Procesar puntos XYZ (archivo o dibujo)" in cad.dcl and "XYZ-Tools 2.7.0 - Importar" in cad.dcl
-        and "Procesar Z (archivo o dibujo)..." in cad.dcl, "títulos y botón del menú dicen que también es del dibujo")
+    chk("Procesar puntos XYZ (archivo o dibujo)" in cad.dcl and "Importar XYZ (IXYZ)" in cad.dcl
+        and "process_button" not in cad.dcl and "merge_button" not in cad.dcl and "pointtools_button" not in cad.dcl
+        and "export_button" not in cad.dcl and "labels_button" in cad.dcl,
+        "el cuadro de Procesar dice que también es del dibujo; el de importar sólo importa (queda Etiquetas...)")
     chk(originales(cad) == antes and not cad.marcas and cad.pedidas == 0 and cad.limpio()
         and cad.var("DIMZIN") == 8 and cad.var("CMDECHO") == 1,
         "Cancelar no toca el dibujo, no pide puntos, borra el DCL temporal y deja las variables")
@@ -718,16 +720,14 @@ def puntos_dibujo(carpeta):
         and "Lotes de XYZ-Tools marcados como editados" in cad.alertas[-1],
         "H) el lote con puntos cambiados queda marcado (revisar etiquetas); el otro no; el xdata de los puntos sigue")
 
-    # I) Desde el menú principal de XYZ (botón Procesar Z) y de vuelta al menú
+    # I) PZ directo (ya no hay botón Procesar en el cuadro de importar)
     cad = dibujo(carpeta)
     antes = originales(cad)
-    cad.guion = [{"cuadro": "XYZ_MAIN", "boton": "process_button"}, cuadro_dibujo(1, amount="0.25"),
-                 {"cuadro": "XYZ_MAIN", "boton": "cancel"}]
+    cad.guion = [cuadro_dibujo(1, amount="0.25")]
     cad.selecciones = [todos]
-    chk(cad.correr("c:XYZ") == "fin" and not revisar_cambios(cad, antes, lambda z: z + 0.25)
-        and [f["cuadro"] for f in cad.vistos] == ["XYZ_MAIN", "XYZ_PROCESS", "XYZ_MAIN"] and cad.limpio(),
-        "I) XYZ > Procesar Z (archivo o dibujo): offset +0.25 en el dibujo y vuelve al menú de XYZ")
-
+    chk(cad.correr("c:PZ") == "fin" and not revisar_cambios(cad, antes, lambda z: z + 0.25)
+        and [f["cuadro"] for f in cad.vistos] == ["XYZ_PROCESS"] and cad.limpio(),
+        "I) PZ: offset +0.25 en el dibujo, sin pasar por el cuadro de importar")
 
 # ---------------------------------------------------------------------------
 # 4. Seguridad

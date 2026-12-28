@@ -6,6 +6,15 @@ bien se pasan a `fuente/` y al catálogo (`herramientas/catalogo.py`).
 
 ## En prueba
 
+### `PIT_PuntoInsTexto.lsp`: punto en texto (6.0)
+
+`PIT` abre un cuadro (capa, color o tabla TCOLOR, lugar del punto, signo de
+profundidad, no duplicar, borrar textos, exportar a XYZ) y convierte cifras
+escritas como texto en puntos con su Z. Lee `-18 36`, `18,36`, MTEXT con el
+decimal más chico y junta el entero con su decimal escrito aparte. Copia ASCII
+de `fuente/PIT_PuntoInsTexto.lsp` (`python herramientas/lsp_ascii.py`).
+Prueba sin AutoCAD: `python herramientas/probar_pit.py`.
+
 ### `TCOLOR_TablaColores.lsp`: tabla de colores (v1.1)
 
 Archivo solo para probar con `APPLOAD` (trae las funciones `memo:tc-` de

@@ -260,6 +260,14 @@ def menu_original():
         return out
     orig = renombrar(_arbol_pop(zipfile.ZipFile(os.path.join(os.path.dirname(AQUI), "originales", "MEMO_SISTEMA", "Memo.cuix")))[0])
     ver("Memo.cuix original: 9 grupos", len(orig), 9)
+    # 3.2.20 (pedido del usuario): "Nube de Puntos" y "Batimetria" se juntan en
+    # "Hidrografia", en el lugar de Batimetria; sus comandos siguen en el grupo
+    juntos = [c for n in orig if n[0] in ("Nube de Puntos", "Batimetria") for c in n[1]]
+    hidro_it, hidro_mas = next((it, m) for _t, _k, ps in cat.FICHAS for g, it, m in ps if g == "Hidrografía")
+    hidro_cmds = [c for it in hidro_it for c in (it if isinstance(it, list) else [it])]
+    ver("Hidrografía: tiene los comandos de Nube de Puntos y Batimetría del original",
+        [c for c in juntos if c not in hidro_cmds + hidro_mas], [])
+    orig = [("Hidrografia", hidro_cmds) if n[0] == "Batimetria" else n for n in orig if n[0] != "Nube de Puntos"]
 
     # catálogo: lo visible de cada grupo es lo del original
     grupos = [(g, [c for it in items for c in (it if isinstance(it, list) else [it])], mas)

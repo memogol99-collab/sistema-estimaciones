@@ -74,8 +74,8 @@ ARCHIVOS = [
     ("@fuente/TOPO_CLIPIT.lsp",                               "Topografia/CLIPIT.lsp",                      []),   # corregido (original en originales/)
     ("@fuente/ORTO_Ortofotos.lsp",                            "Topografia/ORTO_Ortofotos.lsp",              []),   # 3.2.13: IORTO, RORTO (GDAL de QGIS u OSGeo4W)
     # --- Batimetría / Nube de puntos --------------------------------------
-    ("LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp",                "Batimetria/XYZ_Tools.lsp",                   ["xyz-dibujo", "tabla-color"]),
-    ("LISP_NubePuntos/PTO-INS-TEXTO  ( PIT ).lsp",             "Batimetria/PIT_PuntoInsTexto.lsp",           []),
+    ("LISP_Batimetria/XYZ-Tools  ( IXYZ ).lsp",                "Batimetria/XYZ_Tools.lsp",                   ["xyz-dibujo", "tabla-color", "xyz-separar"]),
+    ("@fuente/PIT_PuntoInsTexto.lsp",                         "Batimetria/PIT_PuntoInsTexto.lsp",           []),   # 3.2.20: PIT 6.0
     ("LISP_NubePuntos/perfil_transversal.lsp",                 "Batimetria/PERFIL_Transversal.lsp",          ["getfiled-c"]),
     ("@fuente/BNP_BordesNube.lsp",                            "Batimetria/BNP_BordesNube.lsp",              []),   # 3.2.12 (lleva su copia de la red de MEMO_MallaTIN)
     ("@fuente/HYP_LineasBordes.lsp",                          "Batimetria/HYP_LineasBordes.lsp",            []),   # 3.2.16: líneas .LNW y bordes .BRD de HYPACK
@@ -382,7 +382,7 @@ COMANDOS = {
     "PCC":          ("Puntos a capas",   "Clasifica puntos y textos de CivilCAD en capas.", "capas", "puntos"),
     "UPP":          ("Unir puntos",      "Une puntos con una polilínea.", "poli", "puntos"),
     "UPPA":         ("Unir puntos (osnap)", "UPP con referencia a objetos automática (nodo, punto medio, intersección).", "poli", "puntos"),
-    "PIT":          ("Punto en texto",   "Convierte '-18 36' en '-18.36' y crea puntos en el punto de inserción.", "puntos", "puntos"),
+    "PIT":          ("Punto en texto",   "Convierte cifras de sondaje escritas como texto (TEXT, MTEXT, bloques) en puntos con su Z: lee -18 36, 18,36 y el decimal más chico (en el mismo MTEXT o en un texto aparte); capa, color (o tabla TCOLOR), signo de profundidad, no duplica, selecciona lo que no pudo leer y exporta a XYZ.", "puntos", "puntos"),
     "MALLA-PUNTOS": ("Malla de puntos",  "Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas.", "puntos", "puntos"),
     "MLL":          ("Malla (MLL)",      "Alias de MALLA-PUNTOS.", "puntos", "puntos"),
     "EXPORTAR-PUNTOS": ("Exportar puntos", "Exporta los puntos seleccionados (Enter = los de la malla) a XYZ con espacios para HYPACK, CSV o TXT, eligiendo la carpeta.", "export", "puntos"),
@@ -410,10 +410,10 @@ COMANDOS = {
     "ECN-DESHACER": ("Deshacer ECN",     "ECN: deshace el último coloreo.", "rotar", "curvas"),
     "ECN-LISTA":    ("Listar",           "ECN: lista curvas por capa/elevación.", "lista", "curvas"),
     # XYZ
-    "XYZ":          ("XYZ-Tools",        "Menú principal de XYZ-Tools (importar, procesar, unir, exportar).", "agua", "xyz"),
+    "XYZ":          ("XYZ-Tools",        "Igual que IXYZ: abre el cuadro de importar XYZ.", "agua", "xyz"),
     "IXYZ":         ("Importar XYZ",     "Importa archivos XYZ con simbología por profundidad.", "import", "xyz"),
     "PZ":           ("Procesar XYZ",     "Procesa puntos XYZ de un archivo o del dibujo: invertir, offset, rangos de Z, eliminar rango, Z mín/máx.", "agua", "xyz"),
-    "P-Z":          ("Puntos Z",         "Herramientas de puntos (Procesa_Puntos).", "puntos", "xyz"),
+    "P-Z":          ("Puntos Z",         "Panel de IZ, OZ y ZM (lo mismo hace PZ con Fuente Puntos del dibujo).", "puntos", "xyz"),
     "XYZU":         ("Unir XYZ",         "Une varios archivos XYZ.", "fusion", "xyz"),
     "XYZUNIR":      ("Unir XYZ",         "Igual que XYZU.", "fusion", "xyz"),
     "EXYZ":         ("Exportar XYZ",     "Exporta puntos seleccionados a XYZ.", "export", "xyz"),
@@ -500,13 +500,13 @@ FICHAS = [
         ("Bacheo", ["RS", ["BNUM", "COTB", "EXR"], ["BTR", "HR"]],
                    ["MBACHEO", "RSC", "AEC", "RC2", "RSHATCH", "RS-CONFIG", "VERLISTA", "AXD", "EXRCSV"]),
         ("Vistas / Layout", ["CV", ["GV", "AV", "BV"], ["CLO", "SL", "CFTL"]], []),
-        ("Nube de Puntos", ["PIT", "PERFIL"], []),
         ("Topografía", ["BPOL", "ICE", ["UPP", "PCC", "COLZ"], ["ECN", "MALLA-PUNTOS", "CLIPIT"]],
                        ["IORTO", "RORTO", "UPPA", "EXPORTAR-PUNTOS", "TCOLOR", "CPEC", "ECN-P", "ECN-M", "ECN-ETIQ", "ECN-ETIQM",
                         "ECN-RECOLOR", "ECN-DUPLICADOS", "ECN-CONFIG", "ECN-DESHACER", "ECN-LISTA"]),
-        ("Batimetría", ["X-Y", "COLZ"],
-                       ["TCOLOR", "BNP", "RSON", "LNWP", "LNWT", "RLNW", "ILNW", "ELNW", "IBRD", "EBRD", "XYZ", "IXYZ", "PZ", "P-Z", "XYZU", "EXYZ", "IZ", "OZ", "ZM",
-                        "XYZLOTES", "XYZBORRAR", "XYZAYUDA"]),
+        # 3.2.20: Hidrografía junta Nube de Puntos y Batimetría del menú original
+        ("Hidrografía", ["IXYZ", ["PZ", "XYZU", "EXYZ"], ["PIT", "PERFIL", "RSON"], ["TCOLOR", "COLZ", "BNP"],
+                         ["LNWP", "LNWT", "RLNW"], ["ILNW", "ELNW"], ["IBRD", "EBRD"]],
+                        ["X-Y", "XYZLOTES", "XYZBORRAR", "XYZAYUDA", "XYZ", "P-Z", "IZ", "OZ", "ZM"]),
         ("Bloques", ["IBM", "IBC"],
                     ["IBCZ", "ARBOLES", "RAP", "DES", "IBPV", "IBTM", "CFE", "VERBLOQUES", "VERCAPAS", "CONFIGESCALAS"]),
         ("MEMO", ["MEMOPRO", ["MEMO_AYUDA", "MEMO_CONFIG", "MEMO_INFO"]],
