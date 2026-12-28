@@ -803,7 +803,8 @@
 ;; ---------------------------------------------------------------------------
 ;; En CCN
 ;; ---------------------------------------------------------------------------
-(defun ccnh:ruta () (cond ((getenv "MEMO_CCN_HCF")) ("")))
+;; La tabla es la del dibujo (TCOLOR, MEMO_Lib); sin MEMO_Lib, la del registro
+(defun ccnh:ruta () (if memo:tc-ruta (memo:tc-ruta) (cond ((getenv "MEMO_CCN_HCF")) (""))))
 (setq *ccnh:trailer* nil)
 
 (defun ccnh:tabla (/ r)
@@ -942,14 +943,12 @@
 
 ;; Botón Tabla .HCF: elegir la tabla y usarla
 (defun ccnh:elegir (/ ruta r)
-  (setq ruta (getfiled "Tabla de color de HYPACK" (if (= (ccnh:ruta) "") "" (ccnh:ruta)) "hcf" 0))
+  (setq ruta (getfiled "Tabla de color de HYPACK" (if memo:tc-ultima (memo:tc-ultima) (ccnh:ruta)) "hcf" 0))
   (if ruta
     (if (= (type (setq r (ccnh:leer-archivo ruta))) 'STR)
       (alert (strcat (vl-filename-base ruta) ".HCF no es una tabla de color de HYPACK: " r "."))
       (progn
-        (setenv "MEMO_CCN_HCF" ruta)
-        (setenv "MEMO_TABLA_USAR" "Si")
-        (if memo:tc-olvidar (memo:tc-olvidar))
+        (if memo:tc-poner (memo:tc-poner ruta) (setenv "MEMO_CCN_HCF" ruta))
         (setq *ccn:ui* (ccn:put "palette" "2" *ccn:ui*))
         (princ (strcat "\n" (ccnh:resumen)))))))
 
@@ -964,9 +963,11 @@
 (defun ccnh:sincronizar (ui)
   (if (= (ccn:get "palette" ui) "2")
     (progn
-      (setenv "MEMO_TABLA_USAR" "Si")
-      (setenv "MEMO_TABLA_Z" (if (= (ccn:get "zmode" ui) "1") "Profundidad" "Cota"))
-      (if memo:tc-nuevo-p (memo:tc-nuevo-p "COLZ")))))
+      (if memo:tc-poner-usar
+        (progn
+          (memo:tc-poner-usar T)
+          (memo:tc-poner-z (= (ccn:get "zmode" ui) "1"))
+          (memo:tc-nuevo-p "COLZ"))))))
 
 ;; Botón Guardar .HCF: las clases de ahora como tabla de HYPACK
 (defun ccnh:guardar (clases / ruta f)

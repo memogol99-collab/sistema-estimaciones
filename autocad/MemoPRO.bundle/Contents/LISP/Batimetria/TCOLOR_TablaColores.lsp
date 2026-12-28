@@ -4,27 +4,34 @@
 ;;; =====================================================================
 ;;; TCOLOR - Tabla de colores de MemoPRO (formato .HCF de HYPACK)
 ;;; Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo.
-;;; La tabla que se elige aquí la usan todos los comandos que colorean por
-;;; elevación o profundidad: COLZ, XYZ-Tools (IXYZ), MALLA-PUNTOS, CPEC y ECN.
+;;; La tabla que se elige o cambia aquí es de este dibujo (se guarda en el
+;;; DWG; cada dibujo tiene la suya); los dibujos sin tabla propia usan la
+;;; tabla por defecto (botón "Asignarla por defecto"). La usan todos los comandos que colorean por
+;;; elevación o profundidad: COLZ, XYZ-Tools (IXYZ), MALLA-PUNTOS, CPEC, ECN,
+;;; PIT y ESON.
 ;;; Funciones de la tabla: MEMO_Lib (memo:tc-...).
 ;;; =====================================================================
 
+;; Nombre de la tabla por defecto (dibujos sin tabla propia)
+(defun tcolor:defecto (/ r)
+  (setq r (getenv "MEMO_CCN_HCF"))
+  (if (and r (/= r "")) (vl-filename-base r) "ninguna"))
+
 (defun tcolor:estado ()
-  (princ (strcat "\nTabla de colores: " (memo:tc-resumen)))
+  (princ (strcat "\nTabla de colores de este dibujo: " (memo:tc-resumen)))
   (if (and (/= (memo:tc-ruta) "") (null (memo:tc-bandas)))
     (princ (strcat "\n  " (memo:tc-ruta) ": " (memo:tc-leer-archivo (memo:tc-ruta)))))
+  (princ (strcat "\nPor defecto (dibujos sin tabla propia): "
+                 (tcolor:defecto)))
   (princ (strcat "\nLos comandos colorean con la tabla: " (if (memo:tc-usar-p) "Si" "No")
                  " (COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC, ECN)")))
 
 (defun tcolor:elegir (/ ruta r)
-  (setq ruta (getfiled "Tabla de colores (.HCF de HYPACK)" (memo:tc-ruta) "hcf" 0))
+  (setq ruta (getfiled "Tabla de colores de este dibujo (.HCF de HYPACK)" (memo:tc-ultima) "hcf" 0))
   (if ruta
     (if (= (type (setq r (memo:tc-leer-archivo ruta))) 'STR)
       (princ (strcat "\n" (vl-filename-base ruta) ".HCF no es una tabla de colores: " r "."))
-      (progn
-        (setenv "MEMO_CCN_HCF" ruta)
-        (setenv "MEMO_TABLA_USAR" "Si")
-        (memo:tc-olvidar)))))
+      (memo:tc-poner ruta))))
 
 ;; Lista de bandas en la ventana de texto
 ;; Una línea por banda: "  1. menos de -1.00   RGB 255,0,255"
@@ -99,9 +106,7 @@
         ((setq f (open ruta "w"))
           (foreach s (memo:tc-texto bandas v0 vm paso (memo:tc-cola (memo:tc-ruta))) (write-line s f))
           (close f)
-          (setenv "MEMO_CCN_HCF" ruta)
-          (setenv "MEMO_TABLA_USAR" "Si")
-          (memo:tc-olvidar)
+          (memo:tc-poner ruta)
           T)
         (T (princ (strcat "\nNo se pudo escribir " ruta ".")) nil)))))
 
@@ -128,7 +133,9 @@
         "    : text { key = \"tabla\"; width = 62; }"
         "    : text { key = \"ruta\"; width = 62; }"
         "    : row { : button { key = \"elegir\"; label = \"Elegir tabla .HCF...\"; }"
-        "            : spacer { width = 20; } } }"
+        "            : button { key = \"defecto\"; label = \"Asignarla por defecto\"; }"
+        "            : button { key = \"volver\"; label = \"Usar la de por defecto\"; } }"
+        "    : text { key = \"pordefecto\"; width = 62; } }"
         "  : boxed_column { label = \"Rango (el mismo estilo de colores repartido en el rango nuevo)\";"
         "    : row {"
         "      : edit_box { key = \"vmin\"; label = \"Minimo\"; edit_width = 8; }"
@@ -159,6 +166,10 @@
 (defun tcolor:llenar (zmode usar / a d)
   (set_tile "tabla" (strcat "Tabla: " (memo:tc-resumen)))
   (set_tile "ruta" (if (= (memo:tc-ruta) "") "Elija una tabla .HCF (se hace en el Editor Tabla Color de HYPACK)." (memo:tc-ruta)))
+  (set_tile "pordefecto" (strcat "Por defecto (dibujos sin tabla propia): "
+                                 (tcolor:defecto)))
+  (if (not (memo:tc-propia-p)) (mode_tile "volver" 1))
+  (if (= (memo:tc-ruta) "") (mode_tile "defecto" 1))
   (start_list "zmode") (add_list "Profundidad: Z negativa = hondo") (add_list "Cota: Z tal cual") (end_list)
   (set_tile "zmode" zmode)
   (set_tile "usar" usar)
@@ -178,7 +189,7 @@
 (defun tcolor:dialogo (/ dcl id code zmode usar r)
   (memo:tc-olvidar)
   (setq zmode (if (memo:tc-profundidad-p) "0" "1")
-        usar (if (= (getenv "MEMO_TABLA_USAR") "Si") "1" "0")
+        usar (if (= (memo:tc-usar) "Si") "1" "0")
         dcl (tcolor:dcl) code 2)
   (if (or (null dcl) (< (setq id (load_dialog dcl)) 0))
     (progn (princ "\nNo se pudo abrir el cuadro; use -TCOLOR.") (c:-TCOLOR))
@@ -193,6 +204,8 @@
             (action_tile "elegir" "(tcolor:ui)(done_dialog 2)")
             (action_tile "rango" "(tcolor:ui)(setq r (list (tcolor:num \"vmin\") (tcolor:num \"vmax\") (tcolor:num \"paso\")))(done_dialog 3)")
             (action_tile "leyenda" "(tcolor:ui)(done_dialog 4)")
+            (action_tile "defecto" "(tcolor:ui)(done_dialog 5)")
+            (action_tile "volver" "(done_dialog 6)")
             (action_tile "accept" "(tcolor:ui)(done_dialog 1)")
             (action_tile "cancel" "(done_dialog 0)")
             (setq code (start_dialog))
@@ -203,14 +216,23 @@
                   (if (tcolor:guardar-rango (car r) (cadr r) (caddr r)) (setq usar "1"))
                   (alert "Escriba números en mínimo, máximo e intervalo.")))
               ((= code 4)
-                (setenv "MEMO_TABLA_Z" (if (= zmode "1") "Cota" "Profundidad"))
-                (tcolor:leyenda))))))
+                (memo:tc-poner-z (/= zmode "1"))
+                (tcolor:leyenda))
+              ((= code 5)
+                (memo:tc-poner-z (/= zmode "1"))
+                (memo:tc-poner-usar (and (= usar "1") (memo:tc-bandas)))
+                (memo:tc-asignar-defecto)
+                (princ (strcat "\n" (memo:tc-nombre) " queda por defecto para los dibujos sin tabla propia.")))
+              ((= code 6)
+                (memo:tc-quitar-propia)
+                (setq zmode (if (memo:tc-profundidad-p) "0" "1") usar (if (= (memo:tc-usar) "Si") "1" "0"))
+                (princ "\nEste dibujo usa la tabla por defecto."))))))
       (unload_dialog id)
       (vl-file-delete dcl)
       (if (= code 1)
         (progn
-          (setenv "MEMO_TABLA_Z" (if (= zmode "1") "Cota" "Profundidad"))
-          (setenv "MEMO_TABLA_USAR" (if (and (= usar "1") (memo:tc-bandas)) "Si" "No"))
+          (memo:tc-poner-z (/= zmode "1"))
+          (memo:tc-poner-usar (and (= usar "1") (memo:tc-bandas)))
           (tcolor:estado))))))
 
 (defun c:TCOLOR () (tcolor:dialogo) (princ))
@@ -220,22 +242,27 @@
   (tcolor:estado)
   (while
     (progn
-      (initget "Tabla Rango Z Usar Lista Leyenda")
+      (initget "Tabla Rango Z Usar Lista Leyenda Defecto")
       (setq op (getkword (strcat "\n[Tabla/Rango/Z " (if (memo:tc-profundidad-p) "Profundidad" "Cota")
-                                 "/Usar " (if (= (getenv "MEMO_TABLA_USAR") "Si") "Si" "No")
-                                 "/Lista/Leyenda] <salir>: "))))
+                                 "/Usar " (memo:tc-usar)
+                                 "/Lista/Leyenda/Defecto] <salir>: "))))
     (cond
       ((= op "Tabla") (tcolor:elegir) (tcolor:estado))
+      ((= op "Defecto")
+        (initget "Asignar Volver")
+        (if (= (getkword "\n[Asignar esta tabla por defecto/Volver a la de por defecto en este dibujo] <Asignar>: ") "Volver")
+          (memo:tc-quitar-propia)
+          (if (= (memo:tc-ruta) "") (princ "\nPrimero elija la tabla (opción Tabla).") (memo:tc-asignar-defecto)))
+        (tcolor:estado))
       ((= op "Z")
         (initget "Profundidad Cota")
-        (setenv "MEMO_TABLA_Z"
-          (cond ((getkword "\nZ de los objetos [Profundidad (Z negativa = hondo)/Cota (Z tal cual)] <Profundidad>: "))
-                ("Profundidad")))
+        (memo:tc-poner-z
+          (/= (getkword "\nZ de los objetos [Profundidad (Z negativa = hondo)/Cota (Z tal cual)] <Profundidad>: ") "Cota"))
         (tcolor:estado))
       ((= op "Usar")
         (cond
-          ((= (getenv "MEMO_TABLA_USAR") "Si") (setenv "MEMO_TABLA_USAR" "No"))
-          ((memo:tc-bandas) (setenv "MEMO_TABLA_USAR" "Si"))
+          ((= (memo:tc-usar) "Si") (memo:tc-poner-usar nil))
+          ((memo:tc-bandas) (memo:tc-poner-usar T))
           (T (tcolor:elegir)))
         (tcolor:estado))
       ((null (memo:tc-bandas)) (princ "\nPrimero elija la tabla (opción Tabla)."))

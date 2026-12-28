@@ -87,6 +87,26 @@ class Atrapado:
         self.msg = msg
 
 
+class Dibujo:
+    CLAVES = {"MEMO_CCN_HCF": "RUTA", "MEMO_TABLA_USAR": "USAR", "MEMO_TABLA_Z": "Z"}
+
+    def __init__(self, cad):
+        self.cad = cad
+
+    def __setitem__(self, k, v):
+        self.cad.dibujo(self.CLAVES.get(k, k), v)
+
+    def get(self, k, defecto=None):
+        v = self.cad.dibujo(self.CLAVES.get(k, k))
+        return defecto if v is None else v
+
+    __getitem__ = get
+
+    def update(self, d):
+        for k, v in d.items():
+            self[k] = v
+
+
 class CAD:
     """Lo que usa XYZ-Tools de AutoCAD, simulado."""
 
@@ -105,6 +125,7 @@ class CAD:
         self.abiertos = []
         self.acad, self.doc, self.nod = Objeto("acad"), Objeto("doc"), Objeto("nod")
         self.raiz, self.lotes = None, {}
+        self.dics = {}                  # diccionarios hechos con DICTADD: clave del dueño -> {CLAVE: Ename}
         self.dcl = ""
         self.actual, self.tiles, self.modos, self.acciones, self.listas = None, {}, {}, {}, {}
         self.lista_actual, self.usadas = None, {}
@@ -117,7 +138,8 @@ class CAD:
             Sym("SSGET"): self.ssget, Sym("SSLENGTH"): len,
             Sym("SSNAME"): lambda ss, i: ss[int(i)] if 0 <= int(i) < len(ss) else None,
             Sym("TBLSEARCH"): self.tblsearch, Sym("NAMEDOBJDICT"): lambda: self.nod,
-            Sym("DICTSEARCH"): self.dictsearch, Sym("REGAPP"): lambda n: n, Sym("SNVALID"): lambda *a: T,
+            Sym("DICTSEARCH"): self.dictsearch, Sym("DICTADD"): self.dictadd, Sym("DICTREMOVE"): self.dictremove,
+            Sym("ENTMAKEX"): self.entmakex, Sym("REGAPP"): lambda n: n, Sym("SNVALID"): lambda *a: T,
             Sym("VLAX-GET-ACAD-OBJECT"): lambda: self.acad,
             Sym("VLA-GET-ACTIVEDOCUMENT"): lambda o: self.doc,
             Sym("VLA-STARTUNDOMARK"): lambda d: self.marcas.append("inicio"),
@@ -262,7 +284,48 @@ class CAD:
             return [dot(0, "LAYER"), dot(2, nombre), dot(70, self.capas[nombre.upper()])]
         return None
 
+    # Diccionarios y XRECORD (la tabla de colores de cada dibujo, MEMO_TCOLOR)
+    def _dic(self, d):
+        return "NOD" if d is self.nod else (d.i if isinstance(d, Ename) else None)
+
+    def entmakex(self, d):
+        if campo(d, 0) in ("DICTIONARY", "XRECORD"):
+            self.ents.append([Ename(len(self.ents)), [copia(x) for x in d], None, True])
+            return self.ents[-1][0]
+        self.entmake(d)
+        return self.ents[-1][0]
+
+    def dictadd(self, d, k, e):
+        dic = self.dics.setdefault(self._dic(d), {})
+        if k.upper() in dic:
+            return None
+        dic[k.upper()] = e
+        return e
+
+    def dictremove(self, d, k):
+        return self.dics.get(self._dic(d), {}).pop(k.upper(), None)
+
+    def dibujo(self, k, nuevo=None):
+        """Lee (o con nuevo, guarda) una clave de la tabla de colores de este dibujo."""
+        dic = self.dics.get("NOD", {}).get("MEMO_TCOLOR")
+        if nuevo is None:
+            if dic is None or k.upper() not in self.dics.get(dic.i, {}):
+                return None
+            return campo(self.ents[self.dics[dic.i][k.upper()].i][1], 1)
+        if dic is None:
+            dic = self.dictadd(self.nod, "MEMO_TCOLOR", self.entmakex([dot(0, "DICTIONARY"), dot(100, "AcDbDictionary")]))
+        self.dics.setdefault(dic.i, {}).pop(k.upper(), None)
+        self.dictadd(dic, k, self.entmakex([dot(0, "XRECORD"), dot(100, "AcDbXrecord"), dot(1, nuevo)]))
+
+    @property
+    def dib(self):
+        """La tabla de colores del dibujo como un dict con los nombres viejos (del registro)."""
+        return Dibujo(self)
+
     def dictsearch(self, d, k, *_):
+        e = self.dics.get(self._dic(d), {}).get(k.upper())
+        if e is not None:
+            return self.entget(e)
         if d is self.nod:
             return self.entget(self.raiz) if self.raiz is not None and k.upper() == "IXYZ7_LOTES" else None
         if isinstance(d, Ename) and self.raiz is not None and d.i == self.raiz.i and k in self.lotes:

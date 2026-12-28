@@ -5,6 +5,24 @@ colorean por elevación o profundidad. La tabla es un archivo `.HCF` de HYPACK
 (se hace y se edita en el *Editor Tabla Color* de HYPACK, o se guarda desde
 COLZ con *Guardar .HCF*).
 
+**Cada dibujo con su tabla (TCOLOR 1.2, MemoPRO 3.2.20).** No todos los
+archivos tienen el mismo rango de elevaciones y se puede trabajar con varios a
+la vez, así que la tabla que se **elige, edita (Rango) o cambia (Z, Usar)** en
+un dibujo se guarda **en ese dibujo** (diccionario `MEMO_TCOLOR` del DWG, con
+una copia del `.HCF` por si el archivo se mueve) y sólo ese dibujo la usa.
+Los dibujos **sin tabla propia** usan la **tabla por defecto** (la que se
+usaba antes de esta versión queda por defecto). En el cuadro:
+
+* **Asignarla por defecto**: la tabla de este dibujo pasa a ser la de por
+  defecto para los dibujos sin tabla propia (los que tienen la suya no cambian).
+* **Usar la de por defecto**: este dibujo deja su tabla y vuelve a la de por
+  defecto.
+
+El cuadro dice si la tabla es *propia de este dibujo* o *la de por defecto*,
+y cuál es la de por defecto. Abrir TCOLOR y Aceptar sin cambiar nada no le
+pone tabla propia al dibujo. En la línea de comandos: `-TCOLOR`, opción
+**Defecto** [*Asignar* / *Volver*].
+
 `TCOLOR` (en la parte que se despliega de *Batimetría* y de *Topografía*)
 abre un cuadro de diálogo: la tabla y su archivo (*Elegir tabla .HCF...*), el
 *Rango* (mínimo, máximo e intervalo; dice cuántas bandas saldrían; *Guardar

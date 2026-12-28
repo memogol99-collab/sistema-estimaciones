@@ -802,9 +802,18 @@
 ;;; Tabla de colores de MemoPRO (formato .HCF de HYPACK)
 ;;; La elige TCOLOR y la usan todos los comandos que colorean por
 ;;; elevación (COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC, ECN).
-;;;   MEMO_CCN_HCF    ruta de la tabla
-;;;   MEMO_TABLA_USAR "Si": los comandos colorean con la tabla
-;;;   MEMO_TABLA_Z    "Profundidad" (Z negativa = hondo, de fábrica) o "Cota"
+;;; La tabla es de cada dibujo (cada uno tiene su rango de elevaciones y se
+;;; puede trabajar con varios a la vez): se guarda en el dibujo, en el
+;;; diccionario MEMO_TCOLOR, y viaja con el DWG:
+;;;   RUTA  ruta del .HCF
+;;;   HCF   copia de sus renglones (si el archivo ya no está, se usa ésta)
+;;;   USAR  "Si": los comandos colorean con la tabla
+;;;   Z     "Profundidad" (Z negativa = hondo, de fábrica) o "Cota"
+;;; Un dibujo sin tabla propia usa la tabla por defecto, guardada en el
+;;; registro (MEMO_CCN_HCF, MEMO_TABLA_USAR, MEMO_TABLA_Z: los mismos
+;;; nombres de antes, así la tabla que ya se usaba queda por defecto).
+;;; Elegir, cambiar el rango, Z o Usar en TCOLOR lo guarda en el dibujo;
+;;; "Por defecto" la asigna para los dibujos sin tabla propia.
 ;;; .HCF: N, mínimo, máximo, intervalo y N renglones "valor color": el 1º
 ;;; es la banda de abajo (< valor), cada uno pinta desde el valor anterior
 ;;; hasta el suyo y el último (máximo + 0.01) es la de arriba. Color:
@@ -812,8 +821,88 @@
 ;;; ---------------------------------------------------------------------
 (setq memo:*tc-cache* nil)
 
-(defun memo:tc-ruta () (cond ((getenv "MEMO_CCN_HCF")) ("")))
-(defun memo:tc-profundidad-p () (/= (getenv "MEMO_TABLA_Z") "Cota"))
+(defun memo:tc-dic (crear / d)
+  (cond
+    ((cdr (assoc -1 (dictsearch (namedobjdict) "MEMO_TCOLOR"))))
+    ((and crear (setq d (entmakex '((0 . "DICTIONARY") (100 . "AcDbDictionary")))))
+      (dictadd (namedobjdict) "MEMO_TCOLOR" d)
+      d)))
+
+;; Renglones (grupos 1) de una clave del dibujo, o nil
+(defun memo:tc-lineas (k / d r)
+  (if (setq d (memo:tc-dic nil))
+    (foreach x (dictsearch d k) (if (= (car x) 1) (setq r (cons (cdr x) r)))))
+  (reverse r))
+;; ¿Este dibujo tiene su propia tabla?
+(defun memo:tc-propia-p (/ r) (setq r (car (memo:tc-lineas "RUTA"))) (and r (/= r "")))
+(setq memo:*tc-env* '(("RUTA" . "MEMO_CCN_HCF") ("USAR" . "MEMO_TABLA_USAR") ("Z" . "MEMO_TABLA_Z")))
+;; Ajuste de la tabla: el del dibujo si tiene la suya, si no el de por defecto
+(defun memo:tc-get (k)
+  (if (memo:tc-propia-p) (car (memo:tc-lineas k)) (getenv (cdr (assoc k memo:*tc-env*)))))
+
+;; Guarda en el dibujo una clave con un texto o una lista de textos
+(defun memo:tc-put (k v / d x)
+  (if (setq d (memo:tc-dic T))
+    (progn
+      (if (setq x (dictremove d k)) (entdel x))
+      (dictadd d k (entmakex (append '((0 . "XRECORD") (100 . "AcDbXrecord"))
+                                     (mapcar '(lambda (s) (cons 1 s)) (if (listp v) v (list v))))))
+      v)))
+
+(defun memo:tc-ruta () (cond ((memo:tc-get "RUTA")) ("")))
+(defun memo:tc-profundidad-p () (/= (memo:tc-get "Z") "Cota"))
+(defun memo:tc-usar () (cond ((memo:tc-get "USAR")) ("No")))
+;; Antes de cambiar algo en un dibujo que usa la de por defecto, la copia
+;; al dibujo: lo que se cambia queda en este dibujo, no en los demás
+(defun memo:tc-hacer-propia (/ r u z)
+  (if (and (not (memo:tc-propia-p)) (/= (memo:tc-ruta) ""))
+    (progn
+      (setq r (memo:tc-ruta) u (memo:tc-usar) z (memo:tc-profundidad-p))
+      (memo:tc-put "RUTA" r)
+      (memo:tc-put "HCF" (cond ((memo:tc-archivo r)) ("")))
+      (memo:tc-put "USAR" u)
+      (memo:tc-put "Z" (if z "Profundidad" "Cota"))
+      (memo:tc-olvidar))))
+;; Si no cambia nada, no se toca (el dibujo sigue con la de por defecto)
+(defun memo:tc-poner-usar (si)
+  (if (/= (memo:tc-usar) (if si "Si" "No"))
+    (progn (memo:tc-hacer-propia) (memo:tc-put "USAR" (if si "Si" "No")))))
+(defun memo:tc-poner-z (profundidad)
+  (if (not (eq (memo:tc-profundidad-p) (and profundidad T)))
+    (progn (memo:tc-hacer-propia) (memo:tc-put "Z" (if profundidad "Profundidad" "Cota")))))
+;; Para proponer al elegir: la de ahora, si no la de por defecto
+(defun memo:tc-ultima () (cond ((/= (memo:tc-ruta) "") (memo:tc-ruta)) ((getenv "MEMO_CCN_HCF")) ("")))
+
+;; La tabla de este dibujo (con su Z y Usar) queda por defecto para los
+;; dibujos sin tabla propia
+(defun memo:tc-asignar-defecto ()
+  (setenv "MEMO_CCN_HCF" (memo:tc-ruta))
+  (setenv "MEMO_TABLA_USAR" (memo:tc-usar))
+  (setenv "MEMO_TABLA_Z" (if (memo:tc-profundidad-p) "Profundidad" "Cota")))
+
+;; Este dibujo deja su tabla y vuelve a la de por defecto
+(defun memo:tc-quitar-propia (/ d)
+  (if (setq d (memo:tc-dic nil))
+    (foreach k '("RUTA" "HCF" "USAR" "Z")
+      (setq k (dictremove d k))
+      (if k (entdel k))))
+  (memo:tc-olvidar))
+
+;; Renglones de un archivo, o nil
+(defun memo:tc-archivo (ruta / f s r)
+  (if (and ruta (/= ruta "") (setq f (open ruta "r")))
+    (progn
+      (while (setq s (read-line f)) (setq r (cons s r)))
+      (close f)
+      (reverse r))))
+
+;; Este dibujo usa la tabla ruta (ya revisada): la guarda con su copia y la usa
+(defun memo:tc-poner (ruta)
+  (memo:tc-hacer-propia)
+  (memo:tc-put "RUTA" ruta)
+  (memo:tc-put "HCF" (memo:tc-archivo ruta))
+  (memo:tc-put "USAR" "Si")
+  (memo:tc-olvidar))
 
 ;; Renglones de un .HCF -> ((valor (r g b)) ...), o un texto con el problema
 (defun memo:tc-leer (renglones / n l p v c bandas ant)
@@ -832,25 +921,23 @@
           (setq n 0)))
       (if (= n 0) "un renglón de color no es \"valor color\" o no va de menor a mayor" (reverse bandas)))))
 
-(defun memo:tc-leer-archivo (ruta / f s r)
-  (if (and ruta (/= ruta "") (setq f (open ruta "r")))
-    (progn
-      (while (setq s (read-line f)) (setq r (cons s r)))
-      (close f)
-      (memo:tc-leer (reverse r)))
-    "no se pudo abrir"))
+(defun memo:tc-leer-archivo (ruta / l)
+  (if (setq l (memo:tc-archivo ruta)) (memo:tc-leer l) "no se pudo abrir"))
 
-;; Bandas de la tabla elegida (se leen una vez por ruta), o nil
-(defun memo:tc-bandas (/ r)
-  (if (/= (car memo:*tc-cache*) (memo:tc-ruta))
-    (setq r (memo:tc-leer-archivo (memo:tc-ruta))
-          memo:*tc-cache* (list (memo:tc-ruta) (if (listp r) r))))
+;; Bandas de la tabla de este dibujo (se leen una vez por dibujo y ruta), o
+;; nil. Si el .HCF ya no está, la copia guardada en el dibujo.
+(defun memo:tc-bandas (/ r k)
+  (setq k (list (getvar "DWGPREFIX") (getvar "DWGNAME") (memo:tc-ruta)))
+  (if (not (equal (car memo:*tc-cache*) k))
+    (setq r (if (= (caddr k) "") "" (memo:tc-leer-archivo (caddr k)))
+          r (if (and (= (type r) 'STR) (memo:tc-lineas "HCF")) (memo:tc-leer (memo:tc-lineas "HCF")) r)
+          memo:*tc-cache* (list k (if (listp r) r))))
   (cadr memo:*tc-cache*))
 
 (defun memo:tc-olvidar () (setq memo:*tc-cache* nil))
 
 ;; ¿Los comandos colorean con la tabla?
-(defun memo:tc-usar-p () (and (= (getenv "MEMO_TABLA_USAR") "Si") (memo:tc-bandas)))
+(defun memo:tc-usar-p () (and (= (memo:tc-usar) "Si") (memo:tc-bandas)))
 
 (defun memo:tc-nombre () (vl-filename-base (memo:tc-ruta)))
 
@@ -928,7 +1015,7 @@
 ;; abrir su cuadro sólo si se eligió o cambió desde la última vez, para no
 ;; deshacer lo que el usuario escogió en ese cuadro.
 (setq memo:*tc-vistos* nil)
-(defun memo:tc-estado () (list (memo:tc-ruta) (getenv "MEMO_TABLA_USAR") (getenv "MEMO_TABLA_Z")))
+(defun memo:tc-estado () (list (getvar "DWGPREFIX") (getvar "DWGNAME") (memo:tc-ruta) (memo:tc-usar) (memo:tc-get "Z")))
 (defun memo:tc-nuevo-p (quien / a)
   (setq a (assoc quien memo:*tc-vistos*))
   (if (equal (cdr a) (memo:tc-estado))
@@ -1007,7 +1094,8 @@
 (defun memo:tc-resumen (/ b)
   (if (setq b (memo:tc-bandas))
     (strcat (memo:tc-nombre) " (" (itoa (length b)) " bandas de " (rtos (caar b) 2 2) " a "
-            (rtos (car (nth (- (length b) 2) b)) 2 2) ", " (if (memo:tc-profundidad-p) "profundidad" "cota") ")")
+            (rtos (car (nth (- (length b) 2) b)) 2 2) ", " (if (memo:tc-profundidad-p) "profundidad" "cota") ")"
+            (if (memo:tc-propia-p) " - propia de este dibujo" " - la de por defecto"))
     "ninguna"))
 
 (princ)

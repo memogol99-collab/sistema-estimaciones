@@ -129,16 +129,16 @@ def lib(carpeta):
     cad = sim(carpeta)
     ruta, bandas = escribir_tabla(carpeta, "Default", -1.0, 6.0, 0.2)
     chk(f(cad, "memo:tc-bandas") is None and not f(cad, "memo:tc-usar-p"), "sin tabla elegida: no hay bandas y no se usa")
-    cad.env["MEMO_CCN_HCF"] = ruta
+    cad.dib["MEMO_CCN_HCF"] = ruta
     b = py(f(cad, "memo:tc-bandas"))
     chk(len(b) == 37 and all(abs(x[0] - y[0]) < 1e-9 and tuple(x[1]) == y[1] for x, y in zip(b, bandas)),
         "lee las 37 bandas de -1 a 6 con sus colores (r g b)")
     chk(not f(cad, "memo:tc-usar-p"), "elegida pero sin Usar = Si: los comandos no la usan")
-    cad.env["MEMO_TABLA_USAR"] = "Si"
+    cad.dib["MEMO_TABLA_USAR"] = "Si"
     chk(f(cad, "memo:tc-usar-p"), "con Usar = Si: la usan")
     rnd = random.Random(3)
     for modo, prof in (("Profundidad", True), ("Cota", False)):
-        cad.env["MEMO_TABLA_Z"] = modo
+        cad.dib["MEMO_TABLA_Z"] = modo
         malos = [z for z in zs_prueba(bandas, rnd)
                  if f(cad, "memo:tc-banda", z) != banda_py(bandas, z, prof)
                  or tuple(py(f(cad, "memo:tc-rgb", z))) != bandas[banda_py(bandas, z, prof) - 1][1]]
@@ -153,16 +153,16 @@ def lib(carpeta):
     chk(f(cad, "memo:tc-420", [1, 2, 3]) == 65536 + 512 + 3, "color verdadero = rojo*65536 + verde*256 + azul")
     # cambios
     chk(f(cad, "memo:tc-nuevo-p", "XYZ") and not f(cad, "memo:tc-nuevo-p", "XYZ"), "un comando ve la tabla nueva una sola vez")
-    cad.env["MEMO_TABLA_Z"] = "Profundidad"
+    cad.dib["MEMO_TABLA_Z"] = "Profundidad"
     chk(f(cad, "memo:tc-nuevo-p", "XYZ"), "y otra vez si cambia la Z")
     malo = os.path.join(carpeta, "malo.hcf")
     open(malo, "w").write("hola\n")
-    cad.env["MEMO_CCN_HCF"] = malo
+    cad.dib["MEMO_CCN_HCF"] = malo
     chk(f(cad, "memo:tc-bandas") is None and not f(cad, "memo:tc-usar-p") and "número de bandas" in f(cad, "memo:tc-leer-archivo", malo),
         "un archivo que no es tabla: no se usa y dice por qué")
     s = f(cad, "memo:tc-resumen")
-    cad.env["MEMO_CCN_HCF"] = ruta
-    chk(s == "ninguna" and f(cad, "memo:tc-resumen") == "Default (37 bandas de -1.00 a 6.00, profundidad)", "resumen: " + f(cad, "memo:tc-resumen"))
+    cad.dib["MEMO_CCN_HCF"] = ruta
+    chk(s == "ninguna" and f(cad, "memo:tc-resumen") == "Default (37 bandas de -1.00 a 6.00, profundidad) - propia de este dibujo", "resumen: " + f(cad, "memo:tc-resumen"))
 
 
 # ----------------------------------------------------------------------- 2
@@ -172,7 +172,7 @@ def tcolor(carpeta):
     cad = sim(carpeta, "TCOLOR")
     cad.responder("Usar", ruta, "Z", "Cota", "Lista", "Leyenda", [0.0, 0.0, 0.0], 2.0, None)
     cad.comando("-TCOLOR")
-    chk(cad.env.get("MEMO_CCN_HCF") == ruta and cad.env.get("MEMO_TABLA_USAR") == "Si" and cad.env.get("MEMO_TABLA_Z") == "Cota",
+    chk(cad.dib.get("MEMO_CCN_HCF") == ruta and cad.dib.get("MEMO_TABLA_USAR") == "Si" and cad.dib.get("MEMO_TABLA_Z") == "Cota",
         "Usar sin tabla pide el .HCF; queda elegida, en uso y con Z = Cota")
     salida = "".join(s for s in cad.salida if isinstance(s, str))
     chk("26 bandas" in salida and "24.00 a 25.00" in salida and "25.00 o más" in salida and "menos de 1.00" in salida, "Lista: las 26 bandas con su rango")
@@ -183,7 +183,7 @@ def tcolor(carpeta):
     chk(any(campo(e[1], 1) == "TABLA PUERTO (COTA)" for e in ley) and any(campo(e[1], 1) == ">= 25.00" for e in ley), "con título y rangos")
     cad.responder("Usar", None)
     cad.comando("-TCOLOR")
-    chk(cad.env.get("MEMO_TABLA_USAR") == "No", "Usar otra vez: los comandos dejan de usarla")
+    chk(cad.dib.get("MEMO_TABLA_USAR") == "No", "Usar otra vez: los comandos dejan de usarla")
 
 
 def estirar_py(bandas, valores):
@@ -216,7 +216,7 @@ def rango(carpeta):
     cola = leer_hcf(ruta)[2]
     nueva = os.path.join(carpeta, "Puerto 0 a 25.hcf")
     cad = sim(carpeta, "TCOLOR")
-    cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
+    cad.dib.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
     cad.responder("Rango", 0.0, 25.0, 1.0, nueva, None)
     cad.comando("-TCOLOR")
     cab, nb, cola2 = leer_hcf(nueva)
@@ -227,13 +227,13 @@ def rango(carpeta):
     chk([c for _, c in nb] == [c for _, c in ref] and nb[0][1] == bandas[0][1] and nb[-1][1] == bandas[-1][1],
         "los colores de la tabla se reparten: el primero y el último iguales, los de en medio pasan igual que en la original")
     chk(cola2 == cola, "las 5 zonas y los colores personales de HYPACK se conservan")
-    chk(cad.env.get("MEMO_CCN_HCF") == nueva and len(py(f(cad, "memo:tc-bandas"))) == 27,
+    chk(cad.dib.get("MEMO_CCN_HCF") == nueva and len(py(f(cad, "memo:tc-bandas"))) == 27,
         "la tabla nueva queda en uso para todos los comandos")
     chk(cad.archivos[-1][1].endswith("Default 0.00 a 25.00.hcf") and cad.archivos[-1][3] == 1,
         "propone guardarla junto a la original como 'Default 0.00 a 25.00.hcf'")
     # mismo rango: misma tabla
     cad = sim(carpeta, "TCOLOR")
-    cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
+    cad.dib.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
     igual = os.path.join(carpeta, "igual.hcf")
     cad.responder("Rango", None, None, None, igual, None)
     cad.comando("-TCOLOR")
@@ -243,7 +243,7 @@ def rango(carpeta):
     chk(open(igual).read() == open(ruta).read(), "Enter a todo (mismo rango): sale la misma tabla, idéntica")
     # máximo que no es múltiplo; intervalo con más decimales
     cad = sim(carpeta, "TCOLOR")
-    cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
+    cad.dib.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
     otra = os.path.join(carpeta, "otra.hcf")
     cad.responder("Rango", 2.0, 10.1, 0.25, otra, None)
     cad.comando("-TCOLOR")
@@ -253,11 +253,11 @@ def rango(carpeta):
         "máximo 10.1 cada 0.25: queda en 10.00 y avisa; 34 bandas")
     # errores y cancelar
     cad = sim(carpeta, "TCOLOR")
-    cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
+    cad.dib.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si"})
     cad.responder("Rango", 0.0, 100.0, 0.1, "Rango", 5.0, 1.0, 0.5, "Rango", 0.0, 10.0, 1.0, None, None)
     cad.comando("-TCOLOR")
     salida = "".join(x for x in cad.salida if isinstance(x, str))
-    chk("más de 256 bandas" in salida and "máximo debe ser mayor" in salida and cad.env.get("MEMO_CCN_HCF") == ruta,
+    chk("más de 256 bandas" in salida and "máximo debe ser mayor" in salida and cad.dib.get("MEMO_CCN_HCF") == ruta,
         "más de 256 bandas o máximo menor: no cambia nada y dice por qué; cancelar al guardar tampoco")
 
 
@@ -282,24 +282,89 @@ def cuadro(carpeta):
         and v[1]["tiles"].get("usar") == "1",
         "con Default: 37 bandas en la lista, rango -1.00 a 6.00 cada 0.20, y Usar marcado")
     chk(v[1]["despues"]["tiles"].get("info") == "27 bandas de 0.00 a 25.00 cada 1.00", "al escribir el rango dice cuántas bandas saldrían")
-    chk(cad.env.get("MEMO_CCN_HCF") == nueva and len(v[2]["listas"]["bandas"]) == 27
+    chk(cad.dib.get("MEMO_CCN_HCF") == nueva and len(v[2]["listas"]["bandas"]) == 27
         and leer_hcf(nueva)[1][-1][1] == bandas[-1][1], "Guardar como tabla nueva: queda en uso y la lista muestra sus 27 bandas")
     chk(sum(1 for e in cad.ents if campo(e[1], 8) == "LEYENDA_TABLA" and campo(e[1], 0) == "LWPOLYLINE") == 27, "Leyenda: 27 cuadros")
-    chk(cad.env.get("MEMO_TABLA_Z") == "Cota" and cad.env.get("MEMO_TABLA_USAR") == "Si", "Aceptar guarda Z = Cota y Usar = Si")
+    chk(cad.dib.get("MEMO_TABLA_Z") == "Cota" and cad.dib.get("MEMO_TABLA_USAR") == "Si", "Aceptar guarda Z = Cota y Usar = Si")
     # Cancelar no cambia Z ni Usar
     cad.guion.append({"cuadro": "tcolor", "tiles": {"zmode": "0", "usar": "0"}, "boton": "cancel"})
     cad.correr("c:TCOLOR")
-    chk(cad.env.get("MEMO_TABLA_Z") == "Cota" and cad.env.get("MEMO_TABLA_USAR") == "Si", "Cancelar no cambia Z ni Usar")
+    chk(cad.dib.get("MEMO_TABLA_Z") == "Cota" and cad.dib.get("MEMO_TABLA_USAR") == "Si", "Cancelar no cambia Z ni Usar")
     cad.guion.append({"cuadro": "tcolor", "tiles": {"vmin": "5", "vmax": "1"}, "acciones": ["vmax"], "boton": "accept"})
     cad.correr("c:TCOLOR")
     chk("máximo debe ser mayor" in cad.vistos[-1]["despues"]["tiles"].get("info", ""), "un rango malo: el cuadro dice por qué")
+
+
+def por_dibujo(carpeta):
+    print("\n2c. Cada dibujo con su tabla; los que no tienen, la de por defecto")
+    defecto, _b = escribir_tabla(carpeta, "Default", -1.0, 6.0, 0.2)
+    otra, _b = escribir_tabla(carpeta, "Bahia", 0.0, 12.0, 1.0)
+    puerto = os.path.join(carpeta, "Puerto 0 a 25.hcf")
+    reg = {"MEMO_CCN_HCF": defecto, "MEMO_TABLA_USAR": "Si", "MEMO_TABLA_Z": "Profundidad"}
+
+    def dibujo():
+        cad = sim(carpeta, "TCOLOR")
+        cad.env.update(reg)
+        return cad
+
+    def leer(cad):
+        reg.update({k: v for k, v in cad.env.items() if k in reg})
+    a, b = dibujo(), dibujo()
+    chk(f(a, "memo:tc-ruta") == defecto and f(a, "memo:tc-propia-p") is None and len(py(f(a, "memo:tc-bandas"))) == 37
+        and "la de por defecto" in f(a, "memo:tc-resumen"), "un dibujo sin tabla propia usa la de por defecto")
+    # en A se edita el rango y se guarda: es de A, no de B ni del registro
+    a.responder("Rango", 0.0, 25.0, 1.0, puerto, None)
+    a.comando("-TCOLOR")
+    leer(a)
+    chk(a.dib.get("MEMO_CCN_HCF") == puerto and f(a, "memo:tc-propia-p") and a.env.get("MEMO_CCN_HCF") == defecto
+        and "propia de este dibujo" in f(a, "memo:tc-resumen"), "la tabla editada y guardada queda en ese dibujo; la de por defecto no cambia")
+    b = dibujo()
+    chk(f(b, "memo:tc-ruta") == defecto and len(py(f(b, "memo:tc-bandas"))) == 37, "otro dibujo abierto sigue con la de por defecto")
+    # A reconoce su tabla aunque el .HCF ya no esté (copia en el dibujo)
+    os.rename(puerto, puerto + ".x")
+    f(a, "memo:tc-olvidar")
+    chk(len(py(f(a, "memo:tc-bandas"))) == 27, "si el .HCF ya no está, el dibujo usa la copia que guardó")
+    os.rename(puerto + ".x", puerto)
+    # B: abrir TCOLOR y Aceptar sin cambiar nada no le pone tabla propia
+    b.guion.append({"cuadro": "tcolor", "boton": "accept"})
+    b.correr("c:TCOLOR")
+    chk(f(b, "memo:tc-propia-p") is None and "Por defecto (dibujos sin tabla propia): Default" in b.vistos[0]["tiles"].get("pordefecto", "")
+        and b.vistos[0]["modos"].get("volver") == 1, "Aceptar sin cambios: sigue con la de por defecto (y lo dice)")
+    # B: cambiar Z sólo cambia B
+    b.responder("Z", "Cota", None)
+    b.comando("-TCOLOR")
+    leer(b)
+    chk(f(b, "memo:tc-propia-p") and f(b, "memo:tc-ruta") == defecto and b.dib.get("MEMO_TABLA_Z") == "Cota"
+        and reg["MEMO_TABLA_Z"] == "Profundidad", "cambiar Z en un dibujo: queda en ese dibujo, con la misma tabla")
+    # A: Asignar por defecto (cuadro)
+    a.guion.append({"cuadro": "tcolor", "boton": "defecto"})
+    a.guion.append({"cuadro": "tcolor", "boton": "accept"})
+    a.correr("c:TCOLOR")
+    leer(a)
+    c = dibujo()
+    b.env.update(reg)
+    chk(reg["MEMO_CCN_HCF"] == puerto and f(c, "memo:tc-ruta") == puerto and f(b, "memo:tc-ruta") == defecto,
+        "Asignarla por defecto: los dibujos sin tabla propia usan la de A; B conserva la suya")
+    # C elige otra tabla; luego vuelve a la de por defecto
+    c.responder("Tabla", otra, None)
+    c.comando("-TCOLOR")
+    chk(f(c, "memo:tc-ruta") == otra and c.env.get("MEMO_CCN_HCF") == puerto, "elegir otra tabla en C: sólo C")
+    c.guion.append({"cuadro": "tcolor", "boton": "volver"})
+    c.guion.append({"cuadro": "tcolor", "boton": "accept"})
+    c.correr("c:TCOLOR")
+    chk(f(c, "memo:tc-propia-p") is None and f(c, "memo:tc-ruta") == puerto and "usa la tabla por defecto" in c.texto(),
+        "Usar la de por defecto: C deja su tabla")
+    b.env.update(reg)                   # el registro es uno para todos los dibujos
+    b.responder("Defecto", "Volver", None)
+    b.comando("-TCOLOR")
+    chk(f(b, "memo:tc-propia-p") is None and f(b, "memo:tc-ruta") == puerto, "-TCOLOR Defecto Volver: igual")
 
 
 # ----------------------------------------------------------------------- 3
 def preparar(carpeta, *archivos, z="Profundidad"):
     ruta, bandas = escribir_tabla(carpeta, "Default", -1.0, 6.0, 0.2)
     cad = sim(carpeta, *archivos)
-    cad.env.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si", "MEMO_TABLA_Z": z})
+    cad.dib.update({"MEMO_CCN_HCF": ruta, "MEMO_TABLA_USAR": "Si", "MEMO_TABLA_Z": z})
     return cad, bandas
 
 
@@ -321,7 +386,7 @@ def comandos(carpeta):
         chk(nombres[0] == "XYZ_L01_BAJO" and nombres[1] == "XYZ_L01_01" and nombres[-1] == "XYZ_L01_ALTO" and len(nombres) == 37,
             "XYZ-Tools: 37 clases, capas XYZ_L01_BAJO, _01... _ALTO de la Z menor a la mayor")
     cad, bandas = preparar(carpeta, "XYZ")
-    cad.env["MEMO_TABLA_USAR"] = "No"
+    cad.dib["MEMO_TABLA_USAR"] = "No"
     cfg = f(cad, "xyzt:put", "palette", "0", f(cad, "xyzt:defaults"))
     # MALLA-PUNTOS
     cad, bandas = preparar(carpeta, "MALLA")
@@ -331,7 +396,7 @@ def comandos(carpeta):
              for z in [rnd.uniform(-7, 2) for _ in range(200)])
     chk(len(capas) == 37 and ok and -1e9 < capas[0][1] <= -4.0 and -0.5 <= capas[-1][2] < 1e9,
         "MALLA-PUNTOS: 37 rangos de la tabla; cada Z con el color de su banda; la leyenda dentro del rango de los puntos")
-    cad.env["MEMO_TABLA_USAR"] = "No"
+    cad.dib["MEMO_TABLA_USAR"] = "No"
     chk(len(py(f(cad, "mp-generar-capas", -4.0, -0.5, 10, None, "MALLA"))[0]) == 10, "sin tabla: los 10 rangos de siempre")
     # CPEC
     cad, bandas = preparar(carpeta, "CPEC")
@@ -355,7 +420,7 @@ def comandos(carpeta):
         "ECN: una etiqueta nueva toma el color verdadero de su curva")
     f(cad, "c:ECN-LIMPIA")
     chk(campo(cad.ents[curva.i][1], 62) == 3 and campo(cad.ents[curva.i][1], 420) is None, "ECN-LIMPIA le regresa su color 3, sin color verdadero")
-    cad.env["MEMO_TABLA_USAR"] = "No"
+    cad.dib["MEMO_TABLA_USAR"] = "No"
     chk(f(cad, "elev-to-color", 2.3, 0.0, 5.0) == 4, "sin tabla: los colores de siempre de ECN")
     # COLZ
     cad, bandas = preparar(carpeta, "COLZ")
@@ -364,7 +429,7 @@ def comandos(carpeta):
     ui2 = f(cad, "ccn:put", "palette", "0", ui)
     chk(f(cad, "ccnh:con-tabla", ui2) == ui2, "si el usuario escoge otra paleta en COLZ, no se le cambia mientras la tabla siga igual")
     f(cad, "ccnh:sincronizar", f(cad, "ccn:put", "zmode", "0", ui))
-    chk(cad.env.get("MEMO_TABLA_Z") == "Cota" and cad.env.get("MEMO_TABLA_USAR") == "Si",
+    chk(cad.dib.get("MEMO_TABLA_Z") == "Cota" and cad.dib.get("MEMO_TABLA_USAR") == "Si",
         "colorear en COLZ con la tabla y Z = cota: los demás comandos usan la misma Z")
 
 
@@ -400,6 +465,7 @@ def main():
         tcolor(carpeta)
         rango(carpeta)
         cuadro(carpeta)
+        por_dibujo(carpeta)
         comandos(carpeta)
     finally:
         shutil.rmtree(carpeta, ignore_errors=True)

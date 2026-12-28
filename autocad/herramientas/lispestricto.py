@@ -44,7 +44,7 @@ ARIDAD = {
     "angle": (2, 2), "append": (0, N), "apply": (2, 2), "assoc": (2, 2), "atan": (1, 2), "atof": (1, 1),
     "atoi": (1, 1), "atom": (1, 1), "boundp": (1, 1), "caar": (1, 1), "cadar": (1, 1), "cadddr": (1, 1), "cdddr": (1, 1), "set": (2, 2), "textbox": (1, 1),
     "caddr": (1, 1), "cadr": (1, 1), "car": (1, 1), "cdar": (1, 1), "cddr": (1, 1), "cdr": (1, 1), "chr": (1, 1),
-    "close": (1, 1), "command": (0, N), "distof": (1, 2), "regapp": (1, 1), "cons": (2, 2), "cos": (1, 1), "dictsearch": (2, 3), "distance": (2, 2),
+    "close": (1, 1), "command": (0, N), "distof": (1, 2), "regapp": (1, 1), "cons": (2, 2), "cos": (1, 1), "dictsearch": (2, 3), "dictadd": (3, 3), "dictremove": (2, 2), "entmakex": (0, 1), "distance": (2, 2),
     "entdel": (1, 1), "entget": (1, 2), "entlast": (0, 0), "entmake": (0, 1), "entmod": (1, 1), "entnext": (0, 1),
     "entsel": (0, 1), "entupd": (1, 1), "eq": (2, 2), "equal": (2, 3), "eval": (1, 1), "exp": (1, 1),
     "expt": (2, 2), "findfile": (1, 1), "fix": (1, 1), "float": (1, 1), "getangle": (0, 2), "getcorner": (1, 2),

@@ -9,7 +9,7 @@ import os
 import re
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = "1.1"
+VERSION = "1.2"
 
 
 def defun(texto, nombre):
