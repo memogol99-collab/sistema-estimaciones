@@ -6,7 +6,23 @@ bien se pasan a `fuente/` y al catálogo (`herramientas/catalogo.py`).
 
 ## En prueba
 
-(Ninguno por ahora.)
+### `TCOLOR_TablaColores.lsp`: tabla de colores (v1.0)
+
+Archivo solo para probar con `APPLOAD` (trae las funciones `memo:tc-` de
+MEMO_Lib; funciona con o sin MemoPRO). Al cargarse dice *TCOLOR v1.0
+(prueba) cargado*. Si al escribir `TCOLOR` AutoCAD corre `COUNTCOLOR`, es
+que TCOLOR no está cargado (AutoCAD busca un comando que contenga
+"TCOLOR").
+
+`TCOLOR` [Tabla/Rango/Z/Usar/Lista/Leyenda]: elige la tabla `.HCF`, cambia su
+rango con el mismo estilo de colores (guarda otro `.HCF`), Z profundidad o
+cota, Usar Si/No, lista las bandas y dibuja la leyenda. Detalles en
+`docs/TCOLOR_TablaColores.md`.
+
+Los cambios en COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN para usar la tabla se
+prueban después, uno por uno.
+
+Prueba sin AutoCAD: `python herramientas/probar_tcolor.py` (sección 0).
 
 ## Ya pasaron a MemoPRO
 

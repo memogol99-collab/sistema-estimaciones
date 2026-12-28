@@ -334,9 +334,33 @@ def comandos(carpeta):
         "colorear en COLZ con la tabla y Z = cota: los demás comandos usan la misma Z")
 
 
+def solo(carpeta):
+    """El archivo de prueba en_prueba/TCOLOR_TablaColores.lsp, cargado solo (sin MEMO_Lib)."""
+    global LIB
+    print("\n0. TCOLOR solo (en_prueba, con APPLOAD y sin MemoPRO)")
+    fuente = os.path.join(RAIZ, "en_prueba", "TCOLOR_TablaColores.lsp")
+    if not os.path.exists(fuente):
+        print("   (no está en en_prueba)")
+        return
+    copia = os.path.join(carpeta, "TCOLOR_solo.lsp")
+    open(copia, "wb").write(open(fuente, encoding="utf-8").read().replace("\n", "\r\n").encode("cp1252"))
+    t = open(fuente, encoding="utf-8").read()
+    chk(E.estructura(t) == [] and E.llamadas(t) == [], "paréntesis y llamadas: no le falta ninguna función")
+    lib0, arch0 = LIB, ARCH["TCOLOR"]
+    LIB, ARCH["TCOLOR"] = copia, copia
+    try:
+        cad = sim(carpeta)
+        chk(cad.L.get(Sym("C:TCOLOR")) is not None, "TCOLOR definido con sólo este archivo")
+        tcolor(carpeta)
+        rango(carpeta)
+    finally:
+        LIB, ARCH["TCOLOR"] = lib0, arch0
+
+
 def main():
     carpeta = tempfile.mkdtemp(prefix="tcolor_")
     try:
+        solo(carpeta)
         lib(carpeta)
         tcolor(carpeta)
         rango(carpeta)
