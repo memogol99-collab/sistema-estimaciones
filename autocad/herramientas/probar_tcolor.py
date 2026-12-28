@@ -385,6 +385,23 @@ def comandos(carpeta):
         nombres = [c[0] for c in py(clases)]
         chk(nombres[0] == "XYZ_L01_BAJO" and nombres[1] == "XYZ_L01_01" and nombres[-1] == "XYZ_L01_ALTO" and len(nombres) == 37,
             "XYZ-Tools: 37 clases, capas XYZ_L01_BAJO, _01... _ALTO de la Z menor a la mayor")
+    # profundidad en positivo con la tabla en Z = Profundidad: todo en la banda de arriba -> avisa
+    for modo, zs, aviso in [("Profundidad", [2.0, 3.5, 4.0, 5.5], True), ("Profundidad", [-0.8, -2.5, -4.0, -5.5], False),
+                            ("Cota", [-2.0, -3.5, -4.0, -5.5], True)]:
+        cad, bandas = preparar(carpeta, "XYZ", z=modo)
+        cfg = f(cad, "xyzt:put", "palette", "2", f(cad, "xyzt:put", "prefix", "XYZ", f(cad, "xyzt:defaults")))
+        clases = f(cad, "xyzt:classes", cfg, None, "L01")
+        cuenta = {}
+        for z in zs:
+            k = py(f(cad, "xyzt:class-index", z, clases, "0"))
+            cuenta[k] = cuenta.get(k, 0) + 1
+        nombres = [py(c)[0] for c in py(clases)]
+        cad.L.glob[Sym("*XYZT:IMPORTED*")] = len(zs)
+        cad.L.glob[Sym("*XYZT:CLASSCOUNTS*")] = cad.L.leer("(%s)" % " ".join('("%s" . %d)' % (nombres[k], n) for k, n in cuenta.items()))[0]
+        cad.alertas.clear()
+        f(cad, "xyzt:revisar-tabla", clases)
+        ok = (bool(cad.alertas) == aviso) and (not aviso or ("Cota (Z tal cual)" if modo == "Profundidad" else "= Profundidad") in cad.alertas[0])
+        chk(ok, "IXYZ con la tabla en %s y Z %s: %s" % (modo, zs[:2], "avisa que la Z no cae en la tabla y qué cambiar" if aviso else "sin aviso"))
     cad, bandas = preparar(carpeta, "XYZ")
     cad.dib["MEMO_TABLA_USAR"] = "No"
     cfg = f(cad, "xyzt:put", "palette", "0", f(cad, "xyzt:defaults"))

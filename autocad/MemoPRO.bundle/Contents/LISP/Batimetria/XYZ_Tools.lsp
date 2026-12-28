@@ -600,7 +600,8 @@
     (foreach key (reverse keys)
       (setq val (xyzt:dict-get grid key)) (xyzt:emit (car val) (cadr val) lot classes cfg)))
   (setq *xyzt:counts* (xyzt:put "LINEAS" ln *xyzt:counts*)
-        *xyzt:counts* (xyzt:put "IMPORTADOS" *xyzt:imported* *xyzt:counts*)))
+        *xyzt:counts* (xyzt:put "IMPORTADOS" *xyzt:imported* *xyzt:counts*))
+  (xyzt:revisar-tabla classes))
 
 ;;; Leyenda: bloque 2D en plano WCS XY a Z=0; punto de insercion del UCS a WCS.
 ;;; SOLID relleno y texto neutro para legibilidad. Todo etiquetado por lote.
@@ -1958,3 +1959,30 @@
     ((not *xyzt:tabla*) (xyzt:classes-base cfg stats lot))
     ((and memo:tc-bandas (memo:tc-bandas)) (memo:tc-clases (strcat (xyzt:get "prefix" cfg) "_" lot)))
     (T (xyzt:fail "Colores = Tabla de colores, pero no hay tabla elegida o no se puede leer. Elijala con TCOLOR."))))
+
+;;; MemoPRO 3.2.20: si casi todos los puntos caen en la banda abierta de abajo
+;;; o de arriba, la Z del archivo no está en el rango de la tabla: casi
+;;; siempre es la profundidad en positivo con Z = Profundidad (o al revés).
+(defun xyzt:revisar-tabla (classes / ext n pct)
+  (if (and *xyzt:tabla* classes (> *xyzt:imported* 0))
+    (foreach ext (list (car classes) (last classes))
+      (setq n (cond ((xyzt:get (car ext) *xyzt:classcounts*)) (0)) pct (xyzt:percent n *xyzt:imported*))
+      (if (>= pct 90.0)
+        (progn
+          (princ (strcat "
+  AVISO: " (rtos pct 2 0) "% de los puntos quedó en la banda " (xyzt:class-label ext)
+                         ": la Z del archivo no cae en el rango de la tabla."))
+          (alert (strcat "El " (rtos pct 2 0) "% de los puntos quedó en una sola banda (" (xyzt:class-label ext) "):
+"
+                         "la Z del archivo no cae en el rango de la tabla " (memo:tc-nombre) ".
+
+"
+                         (if (memo:tc-profundidad-p)
+                           "La tabla está en Z = Profundidad (Z negativa = hondo).
+Si el archivo trae la profundidad en positivo, en TCOLOR ponga
+Z de los objetos = Cota (Z tal cual) y vuelva a importar."
+                           "La tabla está en Z = Cota (Z tal cual).
+Si el archivo trae la profundidad en negativo, en TCOLOR ponga
+Z de los objetos = Profundidad y vuelva a importar.")
+                         "
+O ajuste el Rango de la tabla a las Z del archivo.")))))))
