@@ -174,10 +174,24 @@
 
 ;; El rango de Z de la referencia, para ver en el cuadro si el signo es el
 ;; correcto (por ejemplo, profundidades positivas para una tabla de HYPACK)
+;; Con la tabla HYPACK las bandas son las de la tabla: Método, Clases,
+;; Intervalo, Desde y Hasta no se usan (se apagan)
+(defun ccnh:modos (/ m)
+  (if (not *ccn:shared*)
+    (progn
+      (setq m (if (= (get_tile "palette") "2") 1 0))
+      (foreach k '("classmode" "classes" "step" "base" "top") (mode_tile k m)))))
+
+;; Al cambiar Z de los objetos o Textos: el rango del cuadro con lo nuevo
+(defun ccnh:recalcular (stats / r)
+  (setq r (ccn:try 'ccn:validate (list *ccn:ui*)))
+  (if (vl-catch-all-error-p r) (progn (alert (ccn:errmsg r)) stats) (ccn:reference-stats r)))
+
 (defun ccnh:rango (stats / s)
   (setq s (cdr (assoc 'eligible stats)))
   (if (and s (cadr s))
-    (strcat " Z de " (rtos (cadr s) 2 2) " a " (rtos (caddr s) 2 2) ".")
+    (strcat (if (= (ccn:get "zmode" *ccn:ui*) "1") " Profundidad de " " Z de ")
+            (rtos (cadr s) 2 2) " a " (rtos (caddr s) 2 2) ".")
     ""))
 
 ;; ---------------------------------------------------------------------------

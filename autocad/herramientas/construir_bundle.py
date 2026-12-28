@@ -568,7 +568,7 @@ XYZ_DIBUJO = [
 CCN_HCF = [
     ('(setq *ccn:ui* *ccn:lastcfg*)\n', '(setq *ccn:ui* (ccnh:con-tabla *ccn:lastcfg*))\n'),
     ('(setq *ccn:lastcfg* *ccn:ui*)', '(setq *ccn:lastcfg* *ccn:ui*) (ccnh:sincronizar *ccn:ui*)'),
-    ('(setq *ccn:version* "3.1.1")', '(setq *ccn:version* "3.3.0")'),
+    ('(setq *ccn:version* "3.1.1")', '(setq *ccn:version* "3.3.1")'),
     ('("prefix" . "CCN")))', '("prefix" . "CCN") ("zmode" . "0")))'),
     ('"textmode" "tol" "csv" "zoom"))', '"textmode" "tol" "csv" "zoom" "zmode"))'),
     ('(defun ccn:elevation (en cfg /', '(defun ccn:elevation-z (en cfg /'),
@@ -585,10 +585,14 @@ CCN_HCF = [
     ('(action_tile "accept" "(ccn:save-ui)(done_dialog 1)")',
      '(if (and (not *ccn:shared*) (= (ccn:get "palette" *ccn:ui*) "2"))\n'
      '    (set_tile "stats" (strcat (get_tile "stats") " " (ccnh:resumen))))\n'
+     '  (ccnh:modos)\n'
+     '  (action_tile "palette" "(ccnh:modos)")\n'
+     '  (action_tile "zmode" "(ccn:save-ui)(done_dialog 6)")\n'
+     '  (action_tile "textmode" "(ccn:save-ui)(done_dialog 6)")\n'
      '  (action_tile "hcf" "(ccn:save-ui)(done_dialog 4)")\n'
      '  (action_tile "savehcf" "(ccn:save-ui)(done_dialog 5)")\n'
      '  (action_tile "accept" "(ccn:save-ui)(done_dialog 1)")'),
-    ("((member code '(1 2))", "((= code 4) (ccnh:elegir))\n          ((member code '(1 2 5))"),
+    ("((member code '(1 2))", "((= code 4) (ccnh:elegir))\n          ((= code 6) (setq stats (ccnh:recalcular stats)))\n          ((member code '(1 2 5))"),
     ('(progn (setq classes result) (if (= code 2) (ccn:preview classes)))',
      '(progn (setq classes result) (cond ((= code 2) (ccn:preview classes)) ((= code 5) (ccnh:guardar classes))))'),
     ('(if (= (ccn:get "palette" cfg) "1") "BATIMETRICO" "TOPOGRAFICO")', '(ccnh:nombre-paleta cfg)'),
@@ -734,7 +738,8 @@ def aplicar_parches(texto, parches, nombre, bitacora):
             texto = texto + "\r\n" + anexo
             bitacora.append("  - comando COLZ (CCN y CCNT siguen funcionando): paleta Tabla HYPACK (.HCF), botones Tabla .HCF y Guardar .HCF, y Z de los objetos como cota o profundidad (Z negativa = hondo)")
             bitacora.append("  - sondajes: opción Sondajes (puntos, textos y bloques con atributo), base Mismos (el rango de los objetos a colorear), textos con el número tal cual o con el signo cambiado, y el rango de Z en el cuadro")
-            bitacora.append("  - CCN 3.3.0")
+            bitacora.append("  - al cambiar Z de los objetos o Textos, el cuadro vuelve a calcular el rango; con la tabla HYPACK se apagan Método, Clases, Intervalo, Desde y Hasta")
+            bitacora.append("  - CCN 3.3.1")
         elif p == "tabla-color":
             # 3.2.19: la tabla de colores de MemoPRO (TCOLOR, funciones memo:tc- de MEMO_Lib)
             pares, anexo, nota = TABLA_COLOR[nombre]

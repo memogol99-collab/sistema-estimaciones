@@ -150,7 +150,7 @@ def sondajes(carpeta, tab):
         "el cuadro trae Z de los objetos y textos tal cual / Z / con signo cambiado")
     chk("Z de -9.00 a 9.00" in foto["tiles"].get("stats", ""),
         "el cuadro dice el rango de Z; como cota, puntos y etiquetas no cuadran: de -9.00 a 9.00 (%s)" % foto["tiles"].get("stats"))
-    chk("Z de -1.50 a 9.00" in cad.vistos[1]["tiles"].get("stats", ""),
+    chk("Profundidad de -1.50 a 9.00" in cad.vistos[1]["tiles"].get("stats", ""),
         "con Profundidad y Ver intervalos: de -1.50 a 9.00, puntos y etiquetas iguales (%s)" % cad.vistos[1]["tiles"].get("stats"))
     chk(all(color(cad, e) == rgb_de(p) for e, p in pts), "cada punto (Z negativa) con el color de HYPACK para su profundidad")
     chk(all(color(cad, e) == rgb_de(p) for e, p in etq), "cada etiqueta (profundidad escrita) con el mismo color que su punto")
@@ -161,6 +161,28 @@ def sondajes(carpeta, tab):
         "con Sondajes no toca curvas; un bloque sin atributo de número no se colorea")
     chk(cad.env.get("MEMO_CCN_BASE") == "Mismos" and cad.env.get("MEMO_CCN_OBJETOS") == "Sondajes", "recuerda Mismos y Sondajes")
     chk(cad.marcas.count("inicio") == cad.marcas.count("fin") == 1, "un solo deshacer")
+
+    # el caso de los puntos de XYZ-Tools (Z de -6.26 a -0.63): al pasar a
+    # Profundidad el cuadro vuelve a calcular el rango, y todos con su color
+    cad4 = sim(carpeta)
+    cad4.env["MEMO_CCN_HCF"] = ruta
+    zs = [-0.63 - k * (6.26 - 0.63) / 49 for k in range(50)]
+    p4 = [cad4.punto("SONDAJES", float(k), 0.0, z) for k, z in enumerate(zs)]
+    cad4.responder("Puntos", "Sondajes")
+    cad4.selecciones.append(lambda e: True)
+    cad4.selecciones.append(lambda e: True)
+    cad4.guion.append({"cuadro": "CCN_MAIN", "tiles": {"palette": "2", "zmode": "0", "zoom": "0", "legend": "0", "csv": "0"},
+                       "acciones": ["palette"], "boton": "textmode"})
+    cad4.guion.append({"cuadro": "CCN_MAIN", "tiles": {"zmode": "1"}, "boton": "zmode"})
+    cad4.guion.append({"cuadro": "CCN_MAIN", "boton": "accept"})
+    chk(cad4.correr("c:COLZ") == "fin", "COLZ con base Puntos: cambiar Textos y Z de los objetos vuelve a abrir el cuadro")
+    v = cad4.vistos
+    chk("Z de -6.26 a -0.63" in v[1]["tiles"].get("stats", "") and "Profundidad de 0.63 a 6.26" in v[2]["tiles"].get("stats", ""),
+        "el rango del cuadro: Z de -6.26 a -0.63, y al pasar a Profundidad: de 0.63 a 6.26")
+    chk(all(v[0]["despues"]["modos"].get(k) == 1 for k in ("classmode", "classes", "step", "base", "top")),
+        "con la tabla HYPACK se apagan Metodo, Clases, Intervalo, Desde y Hasta")
+    chk(all(color(cad4, e) == rgb_de(-z) for e, z in zip(p4, zs)) and len({tuple(color(cad4, e)) for e in p4}) > 15,
+        "los 50 puntos con el color de su profundidad (no todos magenta)")
 
     # etiquetas escritas con signo (cota) y signo cambiado
     cad2 = sim(carpeta)
@@ -196,7 +218,7 @@ def main():
         chk(cad.L.get(Sym(c)) is not None, c + " definida")
     chk('key=\\"zmode\\"' in texto and 'key=\\"hcf\\"' in texto and 'key=\\"savehcf\\"' in texto,
         "el cuadro trae Z de los objetos, Tabla .HCF y Guardar .HCF")
-    chk('"Tabla HYPACK (.HCF)"' in texto and '*ccn:version* "3.3.0"' in texto, "paleta Tabla HYPACK, CCN 3.3.0")
+    chk('"Tabla HYPACK (.HCF)"' in texto and '*ccn:version* "3.3.1"' in texto, "paleta Tabla HYPACK, CCN 3.3.1")
 
     print("\n2. Leer .HCF")
     zonas = [(255, 0, 255), (0, 0, 255), (0, 255, 0), (255, 255, 0), (255, 0, 0)]
