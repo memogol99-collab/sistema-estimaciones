@@ -57,6 +57,10 @@ class CAD(PH.CAD):
         B[Sym("EVAL")] = lambda x: self.L.ev(x)
         B[Sym("SSADD")] = lambda e=None, ss=None: (ss.append(e) or ss) if ss is not None else ([e] if e else [])
         self.marcados = None
+        self.previa = None                 # objetos seleccionados antes de escribir PIT
+        base = B[Sym("SSGET")]
+        B[Sym("SSGET")] = lambda *a: (list(self.previa) if self.previa else None) \
+            if a and isinstance(a[0], str) and a[0].upper() == "_I" else base(*a)
         B[Sym("SSSETFIRST")] = lambda a, b=None: setattr(self, "marcados", list(b or [])) or [a, b]
 
     @staticmethod
@@ -224,6 +228,34 @@ def comando(carpeta):
         "sin No duplicar también hace el de 100,200; por capa (sin color propio)")
     chk(not cad.vivo(e["izq"]) and not cad.vivo(e["mt"]) and cad.vivo(e["mal"]),
         "borra los textos usados; el que no tiene cifra se queda")
+
+    # seleccionados antes de escribir PIT (el cuadro los quitaba): los usa sin preguntar
+    cad, e = escena(carpeta)
+    cad.previa = [e["ent"], e["dec"], e["solo"]]
+    cad.guion = [cuadro(signo="1")]
+    chk(cad.correr("c:PIT") == "fin" and cad.pedidas == 0
+        and sorted(xyz_de(d) for d in cad.puntos()) == [(400.0, 200.0, -12.5), (500.0, 200.0, -9.0)]
+        and "3 objetos ya seleccionados" in cad.texto(),
+        "usa lo que estaba seleccionado antes de escribir PIT, sin volver a pedirlo")
+    chk("Capa de los puntos nuevos:" in cad.dcl, "la casilla dice que la capa es la de los puntos nuevos")
+
+    # sólo cosas que no son texto: dice qué se seleccionó
+    cad, e = escena(carpeta)
+    cad.guion = [cuadro()]
+    cad.selecciones = [lambda r: campo(r[1], 0) == "POINT"]
+    cad.correr("c:PIT")
+    chk("Ninguno de los 1 objetos seleccionados es texto, MTEXT ni bloque: son 1 POINT" in cad.texto() and not cad.puntos()
+        and not cad.marcas, "si no hay textos, dice qué se seleccionó (aquí, un POINT) y no hace nada")
+    cad, e = escena(carpeta)
+    cad.guion = [cuadro()]
+    cad.selecciones = [lambda r: r[0] == e["solo"] or campo(r[1], 0) == "POINT"]
+    cad.correr("c:PIT")
+    chk("Se ignoran 1 POINT." in cad.texto() and len(cad.puntos()) == 1, "con textos y otras cosas: usa los textos y dice qué ignoró")
+    cad, e = escena(carpeta)
+    cad.guion = [cuadro()]
+    cad.selecciones = [None]
+    cad.correr("c:PIT")
+    chk("No se seleccionó nada. (Los objetos en capas bloqueadas" in cad.texto(), "nada seleccionado: avisa de las capas bloqueadas")
 
     # Cancelar
     cad, e = escena(carpeta)

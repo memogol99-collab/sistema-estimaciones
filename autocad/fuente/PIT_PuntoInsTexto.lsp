@@ -250,7 +250,7 @@
   (foreach l
     '("pit : dialog { label = \"Punto en texto (PIT) 6.0\";"
       " : boxed_column { label = \"Puntos\";"
-      "  : edit_box { key = \"capa\"; label = \"Capa:\"; edit_width = 24; }"
+      "  : edit_box { key = \"capa\"; label = \"Capa de los puntos nuevos:\"; edit_width = 24; }"
       "  : popup_list { key = \"color\"; label = \"Color:\"; width = 44; }"
       "  : popup_list { key = \"posicion\"; label = \"Lugar del punto:\"; width = 44; }"
       "  : toggle { key = \"duplicados\"; label = \"No crear si ya hay un punto en el mismo lugar\"; }"
@@ -296,20 +296,22 @@
   (if pit:*marca* (progn (vla-EndUndoMark (vla-get-ActiveDocument (vlax-get-acad-object))) (setq pit:*marca* nil))))
 
 (defun c:PIT (/ *error* cfg ss i e tipo items bloques pares it p z cifra dup malos ss-malos
-                 usados hechos pts doc nj x)
+                 usados hechos pts doc nj x pre)
   (defun *error* (m)
     (pit:fin)
     (if (not (wcmatch (strcase (cond (m) (""))) "*CANCEL*,*QUIT*,*EXIT*"))
       (princ (strcat "\nPIT: " m)))
     (princ))
+  ;; lo que estaba seleccionado antes de escribir PIT (el cuadro lo quita)
+  (setq pre (ssget "_I"))
   (setq cfg (pit:dialogo (pit:ajustes)))
   (if cfg
     (progn
       (pit:guardar cfg)
       (if (and (= (pit:a "color" cfg) "2") (not (pit:tabla-p)))
         (princ "\nNo hay tabla de colores en uso (TCOLOR, Usar): los puntos van por capa."))
-      (prompt "\nSeleccione textos, MTEXT o bloques con la cifra: ")
-      (if (setq ss (ssget '((0 . "TEXT,MTEXT,INSERT"))))
+      (setq ss (pit:seleccion pre))
+      (if ss
         (progn
           (setq i 0)
           (repeat (sslength ss)
@@ -367,8 +369,41 @@
           (setq pit:*marca* nil)
           (pit:reporte (reverse pts) nj malos hechos dup cfg)
           (pit:limpiar-claves))
-        (princ "\nNo se seleccionó nada."))))
+        nil)))
   (princ))
+
+;; Selección: la previa (si había) o la que se pide. Se queda con TEXT, MTEXT e
+;; INSERT; si no hay ninguno, dice qué se seleccionó.
+(defun pit:seleccion (pre / ss r i tipo n tipos txt)
+  (if pre
+    (progn (setq ss pre) (princ (strcat "\nPIT: " (itoa (sslength pre)) " objetos ya seleccionados.")))
+    (progn
+      (prompt "\nSeleccione los textos (TEXT, MTEXT) o bloques con la cifra: ")
+      (setq ss (ssget))))
+  (cond
+    ((null ss)
+      (princ "\nNo se seleccionó nada. (Los objetos en capas bloqueadas no se pueden seleccionar.)")
+      nil)
+    (T
+      (setq r (ssadd) i 0)
+      (repeat (sslength ss)
+        (setq tipo (cdr (assoc 0 (entget (ssname ss i)))))
+        (if (member tipo '("TEXT" "MTEXT" "INSERT"))
+          (ssadd (ssname ss i) r)
+          (setq tipos (if (assoc tipo tipos)
+                        (subst (cons tipo (1+ (cdr (assoc tipo tipos)))) (assoc tipo tipos) tipos)
+                        (cons (cons tipo 1) tipos))))
+        (setq i (1+ i)))
+      (setq n (sslength r) txt "")
+      (foreach x (reverse tipos) (setq txt (strcat txt (if (= txt "") "" ", ") (itoa (cdr x)) " " (car x))))
+      (cond
+        ((= n 0)
+          (princ (strcat "\nNinguno de los " (itoa (sslength ss)) " objetos seleccionados es texto, MTEXT ni bloque: son "
+                         txt ". Use LIST en una cifra para ver qué es."))
+          nil)
+        (T
+          (if tipos (princ (strcat "\n  Se ignoran " txt ".")))
+          r)))))
 
 ;; Crea el punto si no hay otro en el mismo lugar (con No duplicar).
 ;; Devuelve T si lo creó, nil si ya había uno.
