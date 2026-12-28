@@ -31,7 +31,7 @@ from probar_xyz import Ename, campo, dot  # noqa: E402
 RAIZ = os.path.dirname(AQUI)
 FUENTE = os.path.join(RAIZ, "fuente", "PIT_PuntoInsTexto.lsp")
 BUNDLE = os.path.join(RAIZ, "MemoPRO.bundle", "Contents", "LISP", "Batimetria", "PIT_PuntoInsTexto.lsp")
-LSP = BUNDLE if os.path.exists(BUNDLE) and "PIT 6.0" in open(BUNDLE, encoding="cp1252").read() else FUENTE
+LSP = BUNDLE if os.path.exists(BUNDLE) and "PIT 6.1" in open(BUNDLE, encoding="cp1252").read() else FUENTE
 FALLAS = []
 ANCHO = 0.8          # ancho de cada letra / altura, en el textbox simulado
 
@@ -257,6 +257,46 @@ def comando(carpeta):
     cad.correr("c:PIT")
     chk("No se seleccionó nada. (Los objetos en capas bloqueadas" in cad.texto(), "nada seleccionado: avisa de las capas bloqueadas")
 
+    # Etiquetas como IXYZ: "Etiquetas..." cierra el cuadro, abre el de etiquetas y lo vuelve a abrir
+    cad, e = escena(carpeta)
+    cad.guion = [{"cuadro": "pit", "tiles": {"signo": "1"}, "boton": "etq_boton"},
+                 {"cuadro": "pit_etq", "tiles": {"etiquetas": "1", "e_altura": "0"}, "acciones": ["accept"], "boton": "cancel"},
+                 {"cuadro": "pit", "boton": "etq_boton"},
+                 {"cuadro": "pit_etq", "tiles": {"etiquetas": "1"}, "boton": "accept"},
+                 cuadro()]
+    cad.selecciones = [lambda r: r[0] in (e["ent"], e["dec"], e["solo"])]
+    chk(cad.correr("c:PIT") == "fin", "con etiquetas: corre completo")
+    v = cad.vistos
+    chk([f["cuadro"] for f in v] == ["pit", "pit_etq", "pit", "pit_etq", "pit"], "Etiquetas... abre su cuadro y vuelve al de PIT")
+    chk(v[1]["tiles"].get("e_altura") == "0.6" and v[1]["tiles"].get("e_ancho") == "0.7" and v[1]["tiles"].get("e_sep") == "1.2"
+        and v[1]["tiles"].get("e_dec") == "2" and v[1]["tiles"].get("e_estilo") == "MONOTXT4" and v[1]["tiles"].get("e_capa") == "ETIQUETAS_Z",
+        "el cuadro de etiquetas trae los mismos valores de inicio que el de IXYZ")
+    chk("altura debe ser mayor" in v[1]["despues"]["tiles"].get("aviso", "") and v[2]["tiles"].get("etiquetas") == "0",
+        "altura 0: avisa y no cierra; Cancelar no cambia nada")
+    chk(v[2]["tiles"].get("signo") == "1" and v[4]["tiles"].get("etiquetas") == "1",
+        "al volver, el cuadro de PIT conserva lo que ya se había cambiado y la casilla Anotar queda marcada")
+    et = [d for _e, d, _x, vivo in cad.ents if vivo and campo(d, 0) == "TEXT" and campo(d, 8) == "ETIQUETAS_Z"]
+    pts = {xyz_de(d)[:2]: d for d in cad.puntos()}
+    bien = len(et) == 2 and all(
+        campo(t, 11)[0] in (400.0, 500.0) and abs(campo(t, 11)[1] - 198.8) < 1e-9 and campo(t, 11)[2] == 0.0
+        and campo(t, 40) == 0.6 and campo(t, 41) == 0.7 and campo(t, 72) == 1 and campo(t, 73) == 0
+        and campo(t, 7) == "Standard" and campo(t, 62) == 1 for t in et)
+    chk(bien and sorted(campo(t, 1) for t in et) == ["-12.50", "-9.00"],
+        "una etiqueta por punto nuevo, como IXYZ: 1.2 abajo, Z 0, altura 0.6, ancho 0.7, 2 decimales, color del punto, capa ETIQUETAS_Z")
+    chk("Estilo de etiqueta MONOTXT4 no encontrado; se utilizara Standard." in cad.texto()
+        and "Cada punto nuevo con su etiqueta en la capa ETIQUETAS_Z." in cad.texto(),
+        "si falta el estilo usa Standard y lo dice; el reporte dice la capa de las etiquetas")
+    cad2, e2 = escena(carpeta)
+    cad2.env.update(cad.env)
+    cad2.guion = [{"cuadro": "pit", "boton": "etq_boton"},
+                  {"cuadro": "pit_etq", "tiles": {"e_abs": "1", "e_z": "1", "e_una": "0", "e_dec": "1"}, "boton": "accept"},
+                  cuadro()]
+    cad2.selecciones = [lambda r: r[0] == e2["solo"]]
+    cad2.correr("c:PIT")
+    et = [d for _e, d, _x, vivo in cad2.ents if vivo and campo(d, 0) == "TEXT" and campo(d, 8) == "PIT_PUNTOS"]
+    chk(cad2.vistos[0]["tiles"].get("etiquetas") == "1" and len(et) == 1 and campo(et[0], 1) == "9.0" and campo(et[0], 11)[2] == -9.0,
+        "recuerda Anotar; valor absoluto, a la elevación del punto, 1 decimal, en la capa de los puntos")
+
     # Cancelar
     cad, e = escena(carpeta)
     cad.guion = [{"cuadro": "pit", "boton": "cancel"}]
@@ -306,7 +346,7 @@ def costo(carpeta):
 def main():
     carpeta = tempfile.mkdtemp(prefix="pit_")
     try:
-        print("PIT 6.0: %s" % os.path.relpath(LSP, RAIZ))
+        print("PIT 6.1: %s" % os.path.relpath(LSP, RAIZ))
         archivo(carpeta)
         cifras(carpeta)
         comando(carpeta)

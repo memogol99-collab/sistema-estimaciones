@@ -1,7 +1,7 @@
 ;;; MemoPRO 3.2.20 - archivo generado por construir_bundle.py
 ;;; Origen: @fuente/PIT_PuntoInsTexto.lsp
 
-;;; PIT_PuntoInsTexto.lsp - Punto en texto (PIT) 6.0 para MemoPRO
+;;; PIT_PuntoInsTexto.lsp - Punto en texto (PIT) 6.1 para MemoPRO
 ;;;
 ;;; Convierte cifras de sondaje escritas como texto en puntos (POINT) con su Z:
 ;;; TEXT, MTEXT y bloques con atributo. Lee "-18 36", "-18.36", "-18,36",
@@ -11,7 +11,11 @@
 ;;; Cuadro: capa y color de los puntos (rojo, por capa o tabla TCOLOR), lugar
 ;;; del punto (inserción o centro del texto), signo (como dice el texto o
 ;;; profundidad -> Z negativa), no duplicar puntos, borrar los textos usados
-;;; y exportar a XYZ (HYPACK) o CSV. Al final dice cuántos puntos hizo y deja
+;;; y exportar a XYZ (HYPACK) o CSV. Con "Anotar", cada punto nuevo lleva su
+;;; etiqueta, con los mismos ajustes que las Etiquetas de IXYZ (altura, factor
+;;; de ancho, separación en Y, decimales, estilo, valor absoluto, elevación y
+;;; capa), del color del punto. La etiqueta guarda el punto (MEMO_ESON): ESON
+;;; la reemplaza si después se vuelven a etiquetar. Al final dice cuántos puntos hizo y deja
 ;;; seleccionados los textos que no pudo leer.
 ;;;
 ;;; Ajustes en MEMO_PIT_* (getenv). Un solo deshacer (U).
@@ -25,12 +29,23 @@
 (setq pit:*claves-cfg*
   '(("capa" "CAPA" "PIT_PUNTOS") ("color" "COLOR" "0") ("posicion" "POSICION" "0")
     ("duplicados" "DUPLICADOS" "1") ("signo" "SIGNO" "0") ("zfuente" "ZFUENTE" "0")
-    ("juntar" "JUNTAR" "1") ("textos" "TEXTOS" "0") ("exportar" "EXPORTAR" "0")))
+    ("juntar" "JUNTAR" "1") ("textos" "TEXTOS" "0") ("exportar" "EXPORTAR" "0")
+    ("etiquetas" "ETIQUETAS" "0")))
+;; Etiquetas: los mismos ajustes y valores de inicio que las de IXYZ
+(setq pit:*claves-etq*
+  '(("e_altura" "E_ALTURA" "0.6") ("e_ancho" "E_ANCHO" "0.7") ("e_sep" "E_SEP" "1.2") ("e_dec" "E_DEC" "2")
+    ("e_estilo" "E_ESTILO" "MONOTXT4") ("e_abs" "E_ABS" "0") ("e_z" "E_Z" "0") ("e_una" "E_UNA" "1")
+    ("e_capa" "E_CAPA" "ETIQUETAS_Z")))
 
 (defun pit:ajustes (/ r)
-  (foreach c pit:*claves-cfg* (setq r (cons (cons (car c) (pit:env (cadr c) (caddr c))) r)))
+  (foreach c (append pit:*claves-cfg* pit:*claves-etq*) (setq r (cons (cons (car c) (pit:env (cadr c) (caddr c))) r)))
   (reverse r))
-(defun pit:guardar (cfg) (foreach c pit:*claves-cfg* (setenv (strcat "MEMO_PIT_" (cadr c)) (cdr (assoc (car c) cfg)))))
+(defun pit:guardar (cfg)
+  (foreach c (append pit:*claves-cfg* pit:*claves-etq*) (setenv (strcat "MEMO_PIT_" (cadr c)) (cdr (assoc (car c) cfg)))))
+;; Cambia en cfg los valores de las teclas leídas del cuadro
+(defun pit:mezclar (cfg nuevos)
+  (foreach n nuevos (setq cfg (subst n (assoc (car n) cfg) cfg)))
+  cfg)
 (defun pit:a (k cfg) (cdr (assoc k cfg)))
 
 ;;; ------------------------------------------------------------- cifras
@@ -189,12 +204,40 @@
   (reverse res))
 
 ;;; ------------------------------------------------------------- puntos
-(defun pit:capa (nombre)
+;; Crea la capa si no existe, con el color c (1 rojo para los puntos, 7 para etiquetas)
+(defun pit:capa (nombre c)
   (if (not (tblsearch "LAYER" nombre))
     (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLayerTableRecord")
-                   (cons 2 nombre) '(70 . 0) '(62 . 1) '(6 . "Continuous")))))
+                   (cons 2 nombre) '(70 . 0) (cons 62 c) '(6 . "Continuous")))))
 
 (defun pit:tabla-p () (and memo:tc-usar-p memo:tc-rgb (memo:tc-usar-p)))
+
+;; Cadena de la cifra con dec decimales, sin "-0.00" (con ceros aunque DIMZIN los quite)
+(defun pit:cadena (v dec / s)
+  (setq s (rtos v 2 dec))
+  (if (and (= (substr s 1 1) "-") (equal (distof s 2) 0.0 1e-12)) (setq s (substr s 2)))
+  (if (> dec 0)
+    (progn
+      (if (not (vl-string-search "." s)) (setq s (strcat s ".")))
+      (while (< (- (strlen s) (vl-string-search "." s) 1) dec) (setq s (strcat s "0")))))
+  s)
+
+;; Etiqueta del punto ep (en p), como las de IXYZ: centrada, a "Separación
+;; en Y" abajo del punto, del color del punto
+(defun pit:etiqueta (ep p cfg / dp pos capa d)
+  (setq dp (entget ep)
+        pos (list (car p) (- (cadr p) (distof (pit:a "e_sep" cfg) 2)) (if (= (pit:a "e_z" cfg) "1") (caddr p) 0.0))
+        capa (if (= (pit:a "e_una" cfg) "1") (vl-string-trim " " (pit:a "e_capa" cfg)) (pit:a "capa" cfg)))
+  (pit:capa capa 7)
+  (setq d (append
+            (list '(0 . "TEXT") '(100 . "AcDbEntity") (cons 8 capa) '(100 . "AcDbText")
+                  (cons 10 pos) (cons 11 pos) '(72 . 1) '(73 . 0)
+                  (cons 40 (distof (pit:a "e_altura" cfg) 2)) (cons 41 (distof (pit:a "e_ancho" cfg) 2))
+                  (cons 7 (pit:a "e_estilo" cfg))
+                  (cons 1 (pit:cadena (if (= (pit:a "e_abs" cfg) "1") (abs (caddr p)) (caddr p)) (atoi (pit:a "e_dec" cfg)))))
+            (vl-remove nil (list (assoc 62 dp) (assoc 420 dp)))
+            (if (cdr (assoc 5 dp)) (list (list -3 (list "MEMO_ESON" (cons 1005 (cdr (assoc 5 dp)))))))))
+  (entmake d))
 
 (defun pit:punto (p cfg / d rgb)
   (setq d (list '(0 . "POINT") (cons 8 (pit:a "capa" cfg)) (cons 10 p)))
@@ -248,10 +291,21 @@
     ("zfuente" "Elevacion del texto; si es 0, la cifra" "Siempre la cifra del texto")
     ("textos" "Conservar" "Borrar los textos usados (no los bloques)")))
 
+;; Revisa las etiquetas; devuelve un mensaje o nil
+(defun pit:error-etq (r / v)
+  (cond
+    ((or (null (setq v (distof (pit:a "e_altura" r) 2))) (<= v 0)) "La altura debe ser mayor que cero.")
+    ((or (null (setq v (distof (pit:a "e_ancho" r) 2))) (<= v 0)) "El factor de ancho debe ser mayor que cero.")
+    ((or (null (setq v (distof (pit:a "e_sep" r) 2))) (< v 0)) "La separacion no puede ser negativa.")
+    ((not (member (pit:a "e_dec" r) '("0" "1" "2" "3" "4" "5" "6"))) "Decimales: un entero de 0 a 6.")
+    ((and (= (pit:a "e_una" r) "1")
+          (or (= (vl-string-trim " " (pit:a "e_capa" r)) "") (not (snvalid (vl-string-trim " " (pit:a "e_capa" r))))))
+      "Nombre de capa de etiquetas no valido.")))
+
 (defun pit:dcl (/ ruta f)
   (setq ruta (vl-filename-mktemp "pit.dcl") f (open ruta "w"))
   (foreach l
-    '("pit : dialog { label = \"Punto en texto (PIT) 6.0\";"
+    '("pit : dialog { label = \"Punto en texto (PIT) 6.1\";"
       " : boxed_column { label = \"Puntos\";"
       "  : edit_box { key = \"capa\"; label = \"Capa de los puntos nuevos:\"; edit_width = 24; }"
       "  : popup_list { key = \"color\"; label = \"Color:\"; width = 44; }"
@@ -267,31 +321,74 @@
       " : boxed_column { label = \"Despues\";"
       "  : popup_list { key = \"textos\"; label = \"Textos usados:\"; width = 44; }"
       "  : toggle { key = \"exportar\"; label = \"Exportar a XYZ (HYPACK), CSV o TXT\"; }"
+      "  : row { : toggle { key = \"etiquetas\"; label = \"Anotar la Z de cada punto nuevo (como IXYZ)\"; }"
+      "          : button { key = \"etq_boton\"; label = \"Etiquetas...\"; } }"
       " }"
       " ok_cancel;"
+      "}"
+      "pit_etq : dialog { label = \"PIT - Etiquetas de elevacion\";"
+      " : toggle { key = \"etiquetas\"; label = \"Anotar Z de cada punto nuevo\"; }"
+      " : row { : edit_box { key = \"e_altura\"; label = \"Altura\"; edit_width = 8; }"
+      "         : edit_box { key = \"e_ancho\"; label = \"Factor de ancho\"; edit_width = 8; } }"
+      " : row { : edit_box { key = \"e_sep\"; label = \"Separacion en Y\"; edit_width = 8; }"
+      "         : edit_box { key = \"e_dec\"; label = \"Decimales\"; edit_width = 8; } }"
+      " : edit_box { key = \"e_estilo\"; label = \"Estilo (si falta se usa Standard)\"; edit_width = 20; }"
+      " : toggle { key = \"e_abs\"; label = \"Mostrar valor absoluto de Z (solo texto)\"; }"
+      " : toggle { key = \"e_z\"; label = \"Texto en elevacion del punto (desactivado = Z 0)\"; }"
+      " : toggle { key = \"e_una\"; label = \"Todas las etiquetas en una capa\"; }"
+      " : edit_box { key = \"e_capa\"; label = \"Capa de etiquetas\"; edit_width = 25; }"
+      " : text { label = \"El texto lleva el color del punto.\"; }"
+      " : text { key = \"aviso\"; width = 50; }"
+      " : row { : button { key = \"accept\"; label = \"Guardar\"; is_default = true; }"
+      "         : button { key = \"cancel\"; label = \"Cancelar\"; is_cancel = true; } }"
       "}")
     (write-line l f))
   (close f)
   ruta)
 
-(defun pit:dialogo (cfg / ruta id r k)
-  (setq ruta (pit:dcl) id (load_dialog ruta))
-  (if (and (>= id 0) (new_dialog "pit" id))
+(defun pit:leer-tiles (claves) (mapcar '(lambda (c) (cons (car c) (get_tile (car c)))) claves))
+
+;; Cuadro de las etiquetas; devuelve cfg con lo guardado
+(defun pit:dialogo-etq (cfg id / k r)
+  (if (new_dialog "pit_etq" id)
     (progn
-      (foreach p pit:*popups*
-        (start_list (car p)) (foreach s (cdr p) (add_list s)) (end_list))
-      (foreach c pit:*claves-cfg* (set_tile (car c) (pit:a (car c) cfg)))
+      (foreach c (cons '("etiquetas") pit:*claves-etq*) (set_tile (car c) (pit:a (car c) cfg)))
+      (mode_tile "e_capa" (if (= (get_tile "e_una") "1") 0 1))
+      (action_tile "e_una" "(mode_tile \"e_capa\" (if (= (get_tile \"e_una\") \"1\") 0 1))")
       (action_tile "accept"
-        "(setq r (mapcar '(lambda (c) (cons (car c) (get_tile (car c)))) pit:*claves-cfg*)) (done_dialog 1)")
+        "(setq r (pit:leer-tiles (cons '(\"etiquetas\") pit:*claves-etq*)))
+         (if (pit:error-etq r) (set_tile \"aviso\" (pit:error-etq r)) (done_dialog 1))")
       (action_tile "cancel" "(done_dialog 0)")
       (setq k (start_dialog))
-      (unload_dialog id))
-    (alert "No se pudo abrir el cuadro de PIT."))
+      (if (= k 1) (pit:mezclar cfg r) cfg))
+    cfg))
+
+;; Cuadro principal; "Etiquetas..." lo cierra, abre el de etiquetas y lo
+;; vuelve a abrir con lo que ya se había cambiado
+(defun pit:dialogo (cfg / ruta id r k)
+  (setq ruta (pit:dcl) id (load_dialog ruta) k 2)
+  (if (< id 0) (progn (alert "No se pudo abrir el cuadro de PIT.") (setq k 0)))
+  (while (= k 2)
+    (if (new_dialog "pit" id)
+      (progn
+        (foreach p pit:*popups*
+          (start_list (car p)) (foreach s (cdr p) (add_list s)) (end_list))
+        (foreach c pit:*claves-cfg* (set_tile (car c) (pit:a (car c) cfg)))
+        (action_tile "accept" "(setq r (pit:leer-tiles pit:*claves-cfg*)) (done_dialog 1)")
+        (action_tile "etq_boton" "(setq r (pit:leer-tiles pit:*claves-cfg*)) (done_dialog 2)")
+        (action_tile "cancel" "(done_dialog 0)")
+        (setq k (start_dialog))
+        (if (member k '(1 2)) (setq cfg (pit:mezclar cfg r)))
+        (if (= k 2) (setq cfg (pit:dialogo-etq cfg id))))
+      (progn (alert "No se pudo abrir el cuadro de PIT.") (setq k 0))))
+  (if (>= id 0) (unload_dialog id))
   (if (findfile ruta) (vl-file-delete ruta))
   (if (= k 1)
     (progn
-      (if (= (vl-string-trim " " (pit:a "capa" r)) "") (setq r (subst (cons "capa" "PIT_PUNTOS") (assoc "capa" r) r)))
-      r)))
+      (if (= (vl-string-trim " " (pit:a "capa" cfg)) "") (setq cfg (subst (cons "capa" "PIT_PUNTOS") (assoc "capa" cfg) cfg)))
+      (if (and (= (pit:a "etiquetas" cfg) "1") (pit:error-etq cfg))
+        (progn (princ (strcat "\nEtiquetas: " (pit:error-etq cfg) " No se anotan.")) (setq cfg (subst '("etiquetas" . "0") (assoc "etiquetas" cfg) cfg))))
+      cfg)))
 
 ;;; ------------------------------------------------------------- comando
 (defun pit:fin ()
@@ -311,6 +408,13 @@
   (if cfg
     (progn
       (pit:guardar cfg)
+      (if (= (pit:a "etiquetas" cfg) "1")
+        (progn
+          (regapp "MEMO_ESON")
+          (if (not (tblsearch "STYLE" (vl-string-trim " " (pit:a "e_estilo" cfg))))
+            (progn
+              (princ (strcat "\nEstilo de etiqueta " (pit:a "e_estilo" cfg) " no encontrado; se utilizara Standard."))
+              (setq cfg (subst '("e_estilo" . "Standard") (assoc "e_estilo" cfg) cfg))))))
       (if (and (= (pit:a "color" cfg) "2") (not (pit:tabla-p)))
         (princ "\nNo hay tabla de colores en uso (TCOLOR, Usar): los puntos van por capa."))
       (setq ss (pit:seleccion pre))
@@ -336,7 +440,7 @@
           (setq doc (vla-get-ActiveDocument (vlax-get-acad-object)))
           (vla-StartUndoMark doc)
           (setq pit:*marca* T)
-          (pit:capa (pit:a "capa" cfg))
+          (pit:capa (pit:a "capa" cfg) 1)
           (setq hechos 0 dup 0)
           ;; cada cifra: (entero-o-texto decimal-o-nil cadena)
           (foreach x (append pares
@@ -410,11 +514,15 @@
 
 ;; Crea el punto si no hay otro en el mismo lugar (con No duplicar).
 ;; Devuelve T si lo creó, nil si ya había uno.
-(defun pit:hacer (p cfg / k)
+(defun pit:hacer (p cfg / k e)
   (setq k (pit:clave-xy p))
   (if (and (= (pit:a "duplicados" cfg) "1") (eval k))
     nil
-    (progn (pit:poner k T) (pit:punto p cfg) T)))
+    (progn
+      (pit:poner k T)
+      (pit:punto p cfg)
+      (if (and (= (pit:a "etiquetas" cfg) "1") (setq e (entlast))) (pit:etiqueta e p cfg))
+      T)))
 
 (defun pit:reporte (pts nj malos hechos dup cfg / zmin zmax ss)
   (foreach p pts
@@ -424,6 +532,9 @@
   (if (> nj 0) (princ (strcat "\n  " (itoa nj) " cifras con el decimal en texto aparte (juntadas).")))
   (if (> dup 0) (princ (strcat "\n  " (itoa dup) " ya tenían un punto en el mismo lugar (no se duplicaron).")))
   (if (= (pit:a "textos" cfg) "1") (princ "\n  Se borraron los textos usados."))
+  (if (and (> hechos 0) (= (pit:a "etiquetas" cfg) "1"))
+    (princ (strcat "\n  Cada punto nuevo con su etiqueta"
+                   (if (= (pit:a "e_una" cfg) "1") (strcat " en la capa " (pit:a "e_capa" cfg)) "") ".")))
   (if malos
     (progn
       (setq ss (ssadd))
@@ -432,5 +543,5 @@
       (princ (strcat "\n  " (itoa (length malos)) " sin cifra que se pueda leer: quedan seleccionados para revisarlos."))))
   (if (and pts (= (pit:a "exportar" cfg) "1")) (pit:exportar pts)))
 
-(princ "\nPIT 6.0 (Punto en texto) cargado.")
+(princ "\nPIT 6.1 (Punto en texto) cargado.")
 (princ)

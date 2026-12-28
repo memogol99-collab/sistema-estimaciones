@@ -6,10 +6,12 @@ bien se pasan a `fuente/` y al catálogo (`herramientas/catalogo.py`).
 
 ## En prueba
 
-### `ESON_EtiquetarSondajes.lsp`: etiquetar sondajes (1.0)
+### `ESON_EtiquetarSondajes.lsp`: etiquetar sondajes (1.1)
 
 `ESON` pone a cada punto seleccionado la etiqueta de su sondaje, como en un
-plano de sondas: profundidad sin signo (o la Z), 0 a 3 decimales, formato
+plano de sondas, con los mismos ajustes que las Etiquetas de IXYZ (altura 0.6,
+factor de ancho 0.7, separación en Y 1.2, decimales, estilo MONOTXT4, texto en
+Z 0 o a la elevación del punto) y además: profundidad sin signo (o la Z), 0 a 3 decimales, formato
 normal, decimal más chico con punto o sin punto y abajo (carta); centrada,
 debajo o con el punto decimal sobre el punto; rotación; una capa, por
 intervalo de profundidad o por banda de la tabla TCOLOR; color por capa, de la
@@ -17,7 +19,12 @@ tabla o del punto. Cada etiqueta guarda el handle de su punto (MEMO_ESON): al
 volver a etiquetar se reemplazan. RSON (desde esta versión) y PIT leen estas
 etiquetas. Prueba sin AutoCAD: `python herramientas/probar_eson.py`.
 
-### `PIT_PuntoInsTexto.lsp`: punto en texto (6.0)
+### `PIT_PuntoInsTexto.lsp`: punto en texto (6.1)
+
+6.1: botón **Etiquetas...** con el mismo cuadro que las Etiquetas de IXYZ
+(Anotar Z, altura, factor de ancho, separación en Y, decimales, estilo, valor
+absoluto, elevación, una capa con su nombre): cada punto nuevo lleva su
+etiqueta, del color del punto. ESON las reemplaza si se vuelven a etiquetar.
 
 `PIT` abre un cuadro (capa, color o tabla TCOLOR, lugar del punto, signo de
 profundidad, no duplicar, borrar textos, exportar a XYZ) y convierte cifras

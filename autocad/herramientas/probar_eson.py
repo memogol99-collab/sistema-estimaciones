@@ -119,10 +119,12 @@ def cifra(carpeta):
     mal = [(z, d, cad.f("eson:cadena", cad.f("eson:valor", z, cfg), d), v) for z, d, v in casos
            if cad.f("eson:cadena", cad.f("eson:valor", z, cfg), d) != v]
     chk(not mal, "profundidad sin signo en lo hondo, sin -0.00, con los decimales pedidos%s" % ("" if not mal else ": %s" % mal))
-    f = [("0", "18.36"), ("1", "18.{\\H0.7x;36}"), ("2", "18{\\H0.7x;\\A0;36}")]
-    mal = [(k, cad.f("eson:contenido", "18.36", con(formato=k)), v) for k, v in f if cad.f("eson:contenido", "18.36", con(formato=k)) != v]
+    f = [("0", "1", "18.36"), ("1", "1", "18.{\\H0.7x;36}"), ("2", "1.0", "18{\\H0.7x;\\A0;36}"),
+         ("1", "0.7", "\\W0.7;18.{\\H0.7x;36}"), ("2", "0.7", "\\W0.7;18{\\H0.7x;\\A0;36}")]
+    mal = [(k, cad.f("eson:contenido", "18.36", con(formato=k, ancho=w)), v) for k, w, v in f
+           if cad.f("eson:contenido", "18.36", con(formato=k, ancho=w)) != v]
     chk(not mal and cad.f("eson:contenido", "7", con(formato="2")) == "7",
-        "formatos: normal, decimal más chico con punto y sin punto (carta)%s" % ("" if not mal else ": %s" % mal))
+        "formatos: normal, decimal más chico con punto y sin punto (carta); factor de ancho con \\W%s" % ("" if not mal else ": %s" % mal))
     capas = [(cad.f("eson:nombre-capa", z, con(capas="1", intervalo=iv)), v) for z, iv, v in
              [(-18.36, "1.0", "ESON_SONDAS_18_a_19"), (-0.2, "0.5", "ESON_SONDAS_0.0_a_0.5"), (0.4, "1.0", "ESON_SONDAS_-1_a_0")]]
     chk(all(a == b for a, b in capas), "capas por intervalo de profundidad: %s" % [a for a, _b in capas])
@@ -138,16 +140,21 @@ def cifra(carpeta):
 def comando(carpeta):
     print("\n3. ESON de punta a punta")
     cad, pts = escena(carpeta)
-    cad.guion = [cuadro()]
+    cad.guion = [cuadro(posicion="0", elev="1")]
     cad.selecciones = [lambda r: campo(r[1], 0) == "POINT"]
     chk(cad.correr("c:ESON") == "fin", "corre completo")
+    foto = cad.vistos[0]["tiles"]
+    chk((foto.get("altura"), foto.get("ancho"), foto.get("sep"), foto.get("dec"), foto.get("estilo"), foto.get("elev"), foto.get("posicion"))
+        == ("0.6", "0.7", "1.2", "2", "MONOTXT4", "0", "1"),
+        "valores de inicio como las Etiquetas de IXYZ (0.6, 0.7, 1.2, 2, MONOTXT4, Z 0, debajo)")
     et = cad.etiquetas("ESON_SONDAS")
     textos = sorted(campo(r[1], 1) for r in et)
     chk(textos == sorted(["18.36", "5.20", "0.40", "-0.40", "12.00"]) and all(campo(r[1], 0) == "TEXT" for r in et),
         "una etiqueta por punto, profundidad con 2 decimales: %s" % textos)
     lugar = all(campo(r[1], 11)[:2] == campo(cad.ents[pts[k].i][1], 10)[:2] and campo(r[1], 72) == 1 and campo(r[1], 73) == 2
                 for k, r in enumerate(et))
-    chk(lugar and all(campo(r[1], 11)[2] == campo(cad.ents[pts[k].i][1], 10)[2] for k, r in enumerate(et)),
+    chk(lugar and all(campo(r[1], 40) == 0.6 and campo(r[1], 41) == 0.7 and campo(r[1], 7) == "Standard" for r in et)
+        and "MONOTXT4 no encontrado; se utilizara Standard" in cad.texto() and all(campo(r[1], 11)[2] == campo(cad.ents[pts[k].i][1], 10)[2] for k, r in enumerate(et)),
         "centrada sobre el punto, a la elevación del punto")
     chk(all(r[2] and r[2][1][0] == "MEMO_ESON" and r[2][1][1] == (1005, campo(cad.ents[pts[k].i][1], 5))
             or (isinstance(r[2][1][1], tuple) and r[2][1][1][2] == campo(cad.ents[pts[k].i][1], 5))
@@ -162,20 +169,20 @@ def comando(carpeta):
     # otra vez, sobre los mismos puntos: reemplaza; carta, debajo, girada, por intervalo
     env = dict(cad.env)
     cad.env.update(env)
-    cad.guion = [cuadro(formato="2", posicion="1", rotacion="90", capas="1", intervalo="5", dec="1")]
+    cad.guion = [cuadro(formato="2", posicion="1", rotacion="90", capas="1", intervalo="5", dec="1", elev="0")]
     cad.selecciones = [lambda r: campo(r[1], 0) == "POINT" and r[0] in pts[:3]]
     cad.correr("c:ESON")
     vivas = cad.etiquetas()
     nuevas = [r for r in vivas if campo(r[1], 0) == "MTEXT"]
     chk(len(vivas) == 5 and len(nuevas) == 3 and "Se reemplazaron 3 etiquetas anteriores" in cad.texto(),
         "reemplaza sólo las de los puntos seleccionados (3 nuevas, 2 viejas quedan)")
-    chk(sorted(campo(r[1], 1) for r in nuevas) == sorted(["18{\\H0.7x;\\A0;4}", "5{\\H0.7x;\\A0;2}", "0{\\H0.7x;\\A0;4}"]),
+    chk(sorted(campo(r[1], 1) for r in nuevas) == sorted(["\\W0.7;18{\\H0.7x;\\A0;4}", "\\W0.7;5{\\H0.7x;\\A0;2}", "\\W0.7;0{\\H0.7x;\\A0;4}"]),
         "formato de carta: decimal más chico abajo, sin punto, 1 decimal")
     p0 = campo(cad.ents[pts[0].i][1], 10)
-    e0 = next(r for r in nuevas if campo(r[1], 1).startswith("18"))
-    chk(abs(campo(e0[1], 10)[0] - (p0[0] + 1.0)) < 1e-9 and abs(campo(e0[1], 10)[1] - p0[1]) < 1e-9
-        and abs(campo(e0[1], 50) - math.pi / 2) < 1e-9 and campo(e0[1], 71) == 5,
-        "debajo del punto (girada 90°: a la derecha), centrada")
+    e0 = next(r for r in nuevas if "18{" in campo(r[1], 1))
+    chk(abs(campo(e0[1], 10)[0] - (p0[0] + 1.2)) < 1e-9 and abs(campo(e0[1], 10)[1] - p0[1]) < 1e-9
+        and campo(e0[1], 10)[2] == 0.0 and abs(campo(e0[1], 50) - math.pi / 2) < 1e-9 and campo(e0[1], 71) == 8,
+        "debajo del punto a la separación 1.2 (girada 90°: a la derecha), centrada abajo, en Z 0")
     chk(sorted({campo(r[1], 8) for r in nuevas}) == ["ESON_SONDAS_0_a_5", "ESON_SONDAS_15_a_20", "ESON_SONDAS_5_a_10"],
         "una capa por intervalo de 5 m")
 
@@ -187,7 +194,7 @@ def comando(carpeta):
     chk(cad.correr("c:ESON") == "fin" and cad.pedidas == 0, "usa lo que estaba seleccionado antes de escribir ESON")
     et = cad.etiquetas()
     e0 = next(r for r in et if campo(r[1], 1) == "18.36")
-    w = PP.ANCHO * 1.0 * len("18.")
+    w = PP.ANCHO * 0.6 * 0.7 * len("18.")
     chk(len(et) == 2 and abs(campo(e0[1], 11)[0] - (0.0 - w)) < 1e-9 and campo(e0[1], 72) == 0 and campo(e0[1], 73) == 2,
         "el punto decimal queda sobre el punto (la etiqueta empieza un '18.' antes)")
     chk(campo(e0[1], 62) == 3 and campo(next(r for r in et if r is not e0)[1], 62) is None, "color del punto (o por capa)")
