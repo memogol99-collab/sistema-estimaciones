@@ -1,0 +1,541 @@
+//  GeoMar_ZWCAD.mnu - GeoMar 4.0.0 para ZWCAD (menú clásico)
+//  Archivo generado por construir_bundle.py: no editar a mano.
+//  Se carga con MEMO_MENU (o con GeoMar_Instalar.lsp).
+***MENUGROUP=GeoMar_ZW
+
+***POP1
+**MEMOPRO_POP
+ID_ZW_MEMOPRO [Geo&Mar]
+ID_ZP_MEMOPRO [Todos los comandos... (GEOMAR)]^C^CGEOMAR;
+              [--]
+ID_ZW_M0 [->Textos]
+ID_ZP_CTB [Copiar texto (GMTX)]^C^CGMTX;
+ID_ZP_CTX [Cambiar texto (GMCT)]^C^CGMCT;
+ID_ZP_CTE [Copia + estilo (GMCE)]^C^CGMCE;
+ID_ZP_CTP [Copia + prop. (GMCP)]^C^CGMCP;
+ID_ZP_CTN [Copia numerada (GMNU)]^C^CGMNU;
+ID_ZP_IPT [Igualar prop. (GMIG)]^C^CGMIG;
+ID_ZP_ALIT [Alinear (GMAL)]^C^CGMAL;
+ID_ZP_RTT [Rotar texto (GMRT)]^C^CGMRT;
+ID_ZP_UL [May/Min (GMMM)]^C^CGMMM;
+ID_ZP_CTAF [Alto/Ancho (GMAA)]^C^CGMAA;
+ID_ZP_PS [Prefijo/Sufijo (GMPS)]^C^CGMPS;
+ID_ZP_ST [Sumar textos (GMST)]^C^CGMST;
+ID_ZP_STV [Sumar valor (GMSV)]^C^CGMSV;
+ID_ZW_M14 [->Más comandos]
+ID_ZP_CTAF2 [Alto/Ancho + (GMAO)]^C^CGMAO;
+ID_ZP_CTF [Factor ancho (GMFA)]^C^CGMFA;
+ID_ZP_PREFSUFIND [Pref/Suf indiv. (GMPI)]^C^CGMPI;
+ID_ZP_SETPREFSUF [Config. Pref/Suf (GMPG)]^C^CGMPG;
+ID_ZP_VERPREFSUF [Ver Pref/Suf (GMPV)]^C^CGMPV;
+ID_ZP_LIMPIARPREFSUF [<-<-Limpiar Pref/Suf (GMPL)]^C^CGMPL;
+ID_ZW_M21 [->Secciones y áreas]
+ID_ZP_MAREA [Áreas (GMAR)]^C^CGMAR;
+ID_ZP_HA [Área a texto (GMAT)]^C^CGMAT;
+ID_ZP_AC [Áreas contorno (GMAS)]^C^CGMAS;
+ID_ZP_AS [Área terreno-corte (GMAC)]^C^CGMAC;
+ID_ZP_AH [Hatches a texto (GMAH)]^C^CGMAH;
+ID_ZP_EA [Exportar áreas (GMAE)]^C^CGMAE;
+ID_ZP_ELTN [Elevación T.N. (GMET)]^C^CGMET;
+ID_ZP_R00 [Números 00.00 (GMRN)]^C^CGMRN;
+ID_ZP_CAS [Figuras con fórmula (GMFG)]^C^CGMFG;
+ID_ZW_M31 [->Más comandos]
+ID_ZP_HAEA_EXPORT [<-<-Sólo exportar (GMAX)]^C^CGMAX;
+ID_ZW_M33 [->Hatch]
+ID_ZP_FH [Fusionar (GMHF)]^C^CGMHF;
+ID_ZP_SPH [Separar (GMHS)]^C^CGMHS;
+ID_ZP_CHS [<-Hatch similar (GMHI)]^C^CGMHI;
+ID_ZW_M37 [->Estimaciones]
+ID_ZP_MTABLA [Tabla Excel (GMTA)]^C^CGMTA;
+ID_ZP_COP [Obras Públicas (GMTO)]^C^CGMTO;
+ID_ZP_ASI [Asipona (GMTP)]^C^CGMTP;
+ID_ZP_CSSA [SSA (GMTS)]^C^CGMTS;
+ID_ZP_LCO [Limpiar conceptos (GMQC)]^C^CGMQC;
+ID_ZP_LIMPIARTABLA [Limpiar tabla (GMQT)]^C^CGMQT;
+ID_ZP_LIMPIARCSSA [<-Limpiar SSA (GMQS)]^C^CGMQS;
+ID_ZW_M45 [->Bacheo]
+ID_ZP_MBACHEO [Flujo bacheo (GMBF)]^C^CGMBF;
+ID_ZP_RS [Rectángulo (GMBD)]^C^CGMBD;
+ID_ZP_BNUM [Renumerar (GMBN)]^C^CGMBN;
+ID_ZP_COTB [Cotar baches (GMBC)]^C^CGMBC;
+ID_ZP_HR [Sombrear baches (GMBS)]^C^CGMBS;
+ID_ZP_BTR [Borrar textos (GMBB)]^C^CGMBB;
+ID_ZP_EXR [Generador Excel (GMBE)]^C^CGMBE;
+ID_ZP_EXRCSV [Exportar CSV (GMBX)]^C^CGMBX;
+ID_ZW_M54 [->Más comandos]
+ID_ZP_RSHATCH [Re-hatch (GMBR)]^C^CGMBR;
+ID_ZP_RS_CONFIG [Config. RS (GMBG)]^C^CGMBG;
+ID_ZP_VERLISTA [Ver lista (GMBL)]^C^CGMBL;
+ID_ZP_VERXDATA [Ver XDATA (GMBI)]^C^CGMBI;
+ID_ZP_AXD [Asignar XDATA (GMBA)]^C^CGMBA;
+ID_ZP_RSC [Cotas 2 dec. (GMCD)]^C^CGMCD;
+ID_ZP_AEC [Estilo cota (GMEC)]^C^CGMEC;
+ID_ZP_RC2 [<-<-Redondear cotas (GMRD)]^C^CGMRD;
+ID_ZW_M63 [->Vistas / Layout]
+ID_ZP_CV [Crear vistas (GMVC)]^C^CGMVC;
+ID_ZP_GV [Guardar vista (GMVG)]^C^CGMVG;
+ID_ZP_AV [Activar vista (GMVA)]^C^CGMVA;
+ID_ZP_BV [Borrar vistas (GMVB)]^C^CGMVB;
+ID_ZP_CLO [Clonar layout (GMYC)]^C^CGMYC;
+ID_ZP_SL [Suprimir layouts (GMYB)]^C^CGMYB;
+ID_ZP_CFTL [Config. layouts (GMYP)]^C^CGMYP;
+ID_ZP_IJPG [CAD a JPG (GMJP)]^C^CGMJP;
+ID_ZP_IJPG_EMF [CAD a EMF (GMEM)]^C^CGMEM;
+ID_ZP_IJPG_PC3 [<-Trazador JPG (GMJC)]^C^CGMJC;
+ID_ZW_M74 [->Topografía]
+ID_ZP_ICE [Importar puntos (GMIP)]^C^CGMIP;
+ID_ZP_UPP [Unir puntos (GMUP)]^C^CGMUP;
+ID_ZP_PCC [Puntos a capas (GMPC)]^C^CGMPC;
+ID_ZP_BPOL [Borra por pol. (GMBP)]^C^CGMBP;
+ID_ZP_MALLA_PUNTOS [Malla de puntos (GMMA)]^C^CGMMA;
+ID_ZP_EXPORTAR_PUNTOS [Exportar puntos (GMEP)]^C^CGMEP;
+ID_ZP_X_Y [Coord. polígono (GMCY)]^C^CGMCY;
+ID_ZP_COR [Coord. punto (GMCO)]^C^CGMCO;
+ID_ZP_CORM [Coordenadas (GMCM)]^C^CGMCM;
+ID_ZP_PTE [Pendiente (GMPE)]^C^CGMPE;
+ID_ZP_IORTO [Importar ortofoto (GMOI)]^C^CGMOI;
+ID_ZP_RORTO [Recortar ortofoto (GMOR)]^C^CGMOR;
+ID_ZP_CLIPIT [CLIPIT (GMOC)]^C^CGMOC;
+ID_ZW_M88 [->Más comandos]
+ID_ZP_UPPA [Unir puntos (osnap) (GMUR)]^C^CGMUR;
+ID_ZP_COR2 [<-<-Coord. rápida (GMCR)]^C^CGMCR;
+ID_ZW_M91 [->Curvas de nivel]
+ID_ZP_ECN [Elevar curvas (GMCN)]^C^CGMCN;
+ID_ZP_ECN_P [Propagar (GMNP)]^C^CGMNP;
+ID_ZP_ECN_M [Manual (GMNM)]^C^CGMNM;
+ID_ZP_ECN_ETIQ [Etiquetas auto (GMNE)]^C^CGMNE;
+ID_ZP_ECN_ETIQM [Etiqueta manual (GMNI)]^C^CGMNI;
+ID_ZP_ECN_RECOLOR [Recolorear (GMNC)]^C^CGMNC;
+ID_ZP_ECN_DUPLICADOS [Duplicados (GMND)]^C^CGMND;
+ID_ZW_M99 [->Más comandos]
+ID_ZP_ECN_QUITAR [Quitar (GMNQ)]^C^CGMNQ;
+ID_ZP_ECN_LIMPIA [Limpiar color (GMNS)]^C^CGMNS;
+ID_ZP_ECN_DESHACER [Deshacer ECN (GMNH)]^C^CGMNH;
+ID_ZP_ECN_LISTA [Listar (GMNL)]^C^CGMNL;
+ID_ZP_ECN_CONFIG [<-<-Config. ECN (GMNG)]^C^CGMNG;
+ID_ZW_M105 [->Colores]
+ID_ZP_TCOLOR [Tabla de colores (GMTC)]^C^CGMTC;
+ID_ZP_COLZ [Color por Z (GMCZ)]^C^CGMCZ;
+ID_ZP_CPEC [Puntos por Z (GMPZ)]^C^CGMPZ;
+ID_ZP_CCNAYUDA [Ayuda CCN (GMCA)]^C^CGMCA;
+ID_ZW_M110 [->Más comandos]
+ID_ZP__TCOLOR [<-<-Tabla de colores (línea de comandos) (-GMTC)]^C^C-GMTC;
+ID_ZW_M112 [->Hidrografía]
+ID_ZP_IXYZ [Importar XYZ (GMXI)]^C^CGMXI;
+ID_ZP_PZ [Procesar XYZ (GMXP)]^C^CGMXP;
+ID_ZP_XYZU [Unir XYZ (GMXU)]^C^CGMXU;
+ID_ZP_EXYZ [Exportar XYZ (GMXE)]^C^CGMXE;
+ID_ZP_PIT [Punto en texto (GMSP)]^C^CGMSP;
+ID_ZP_ESON [Etiquetar sondajes (GMSE)]^C^CGMSE;
+ID_ZP_RSON [Reducir sondajes (GMSR)]^C^CGMSR;
+ID_ZP_PERFIL [Perfil transv. (GMPF)]^C^CGMPF;
+ID_ZW_M121 [->Más comandos]
+ID_ZP_XYZLOTES [Lotes (GMXL)]^C^CGMXL;
+ID_ZP_XYZBORRAR [Borrar lote (GMXB)]^C^CGMXB;
+ID_ZP_XYZRESTAURAR [Restaurar capas (GMXR)]^C^CGMXR;
+ID_ZP_XYZAYUDA [Ayuda XYZ (GMXA)]^C^CGMXA;
+ID_ZP_IZ [Invertir Z (GMZI)]^C^CGMZI;
+ID_ZP_OZ [Offset Z (GMZO)]^C^CGMZO;
+ID_ZP_ZM [<-<-Z mín/máx (GMZM)]^C^CGMZM;
+ID_ZW_M129 [->HYPACK]
+ID_ZP_LNWP [Líneas paralelas (GMLP)]^C^CGMLP;
+ID_ZP_LNWT [Transversales (GMLT)]^C^CGMLT;
+ID_ZP_RLNW [Recortar líneas (GMLR)]^C^CGMLR;
+ID_ZP_ILNW [Importar .LNW (GMLI)]^C^CGMLI;
+ID_ZP_ELNW [Exportar .LNW (GMLE)]^C^CGMLE;
+ID_ZP_IBRD [Importar borde (GMDI)]^C^CGMDI;
+ID_ZP_EBRD [Exportar borde (GMDE)]^C^CGMDE;
+ID_ZP_BNP [<-Bordes de nube (GMDN)]^C^CGMDN;
+ID_ZW_M138 [->Bloques]
+ID_ZP_IBM [Bloques múltiples (GMIM)]^C^CGMIM;
+ID_ZP_IBC [Bloques en capa (GMIC)]^C^CGMIC;
+ID_ZP_IBCZ [Bloques escala (GMIE)]^C^CGMIE;
+ID_ZP_VERBLOQUES [Ver bloques (GMMB)]^C^CGMMB;
+ID_ZP_CONFIGESCALAS [Ver escalas (GMME)]^C^CGMME;
+ID_ZW_M144 [->Más comandos]
+ID_ZP_ARBOLES [Árboles (GMIA)]^C^CGMIA;
+ID_ZP_RAP [RAP (GMIR)]^C^CGMIR;
+ID_ZP_DES [Descarga (GMID)]^C^CGMID;
+ID_ZP_IBPV [PV existente (GMIV)]^C^CGMIV;
+ID_ZP_IBTM [Poste TM (GMIT)]^C^CGMIT;
+ID_ZP_CFE [Poste CFE (GMIF)]^C^CGMIF;
+ID_ZP_VERCAPAS [<-<-Ver capas (GMMC)]^C^CGMMC;
+ID_ZW_M152 [->GeoMar]
+ID_ZP_MEMOPRO_2 [Todos los comandos (GEOMAR)]^C^CGEOMAR;
+ID_ZP_MEMO_AYUDA [Ayuda (GMAY)]^C^CGMAY;
+ID_ZP_MEMO_CONFIG [Configurar (GMCF)]^C^CGMCF;
+ID_ZP_MEMO_INFO [Info (GMIN)]^C^CGMIN;
+ID_ZW_M157 [->Más comandos]
+ID_ZP_MEMO_VERIFICAR [Verificar (GMVR)]^C^CGMVR;
+ID_ZP_MEMO_COMPILAR [Compilar (GMFS)]^C^CGMFS;
+ID_ZP_MEMO_QUITAR_ANTERIOR [Quitar menú viejo (GMQM)]^C^CGMQM;
+ID_ZP_MEMO_MENU [<-<-Mostrar menú (GMMN)]^C^CGMMN;
+
+***TOOLBARS
+**TB_MEMOPRO
+TB_MEMOPRO [_Toolbar("GeoMar", _Floating, _Show, 200, 120, 1)]
+TBB_MEMOPRO_MEMOPRO [_Button("Todos los comandos (GEOMAR)", "MEMO_MEMOPRO_16.bmp", "MEMO_MEMOPRO_32.bmp")]^C^CGEOMAR;
+TBB_MEMOPRO_MEMO_AYUDA [_Button("Ayuda (GMAY)", "MEMO_MEMO_AYUDA_16.bmp", "MEMO_MEMO_AYUDA_32.bmp")]^C^CGMAY;
+TBB_MEMOPRO_MEMO_CONFIG [_Button("Configurar (GMCF)", "MEMO_MEMO_CONFIG_16.bmp", "MEMO_MEMO_CONFIG_32.bmp")]^C^CGMCF;
+TBB_MEMOPRO_MEMO_INFO [_Button("Info (GMIN)", "MEMO_MEMO_INFO_16.bmp", "MEMO_MEMO_INFO_32.bmp")]^C^CGMIN;
+**TB_MEMOPRO_0
+TB_MEMOPRO_0 [_Toolbar("GeoMar Textos", _Floating, _Hide, 200, 160, 1)]
+TBB_MEMOPRO_0_CTB [_Button("Copiar texto (GMTX)", "MEMO_CTB_16.bmp", "MEMO_CTB_32.bmp")]^C^CGMTX;
+TBB_MEMOPRO_0_CTX [_Button("Cambiar texto (GMCT)", "MEMO_CTX_16.bmp", "MEMO_CTX_32.bmp")]^C^CGMCT;
+TBB_MEMOPRO_0_CTE [_Button("Copia + estilo (GMCE)", "MEMO_CTE_16.bmp", "MEMO_CTE_32.bmp")]^C^CGMCE;
+TBB_MEMOPRO_0_CTP [_Button("Copia + prop. (GMCP)", "MEMO_CTP_16.bmp", "MEMO_CTP_32.bmp")]^C^CGMCP;
+TBB_MEMOPRO_0_CTN [_Button("Copia numerada (GMNU)", "MEMO_CTN_16.bmp", "MEMO_CTN_32.bmp")]^C^CGMNU;
+TBB_MEMOPRO_0_IPT [_Button("Igualar prop. (GMIG)", "MEMO_IPT_16.bmp", "MEMO_IPT_32.bmp")]^C^CGMIG;
+TBB_MEMOPRO_0_ALIT [_Button("Alinear (GMAL)", "MEMO_ALIT_16.bmp", "MEMO_ALIT_32.bmp")]^C^CGMAL;
+TBB_MEMOPRO_0_RTT [_Button("Rotar texto (GMRT)", "MEMO_RTT_16.bmp", "MEMO_RTT_32.bmp")]^C^CGMRT;
+TBB_MEMOPRO_0_UL [_Button("May/Min (GMMM)", "MEMO_UL_16.bmp", "MEMO_UL_32.bmp")]^C^CGMMM;
+TBB_MEMOPRO_0_CTAF [_Button("Alto/Ancho (GMAA)", "MEMO_CTAF_16.bmp", "MEMO_CTAF_32.bmp")]^C^CGMAA;
+TBB_MEMOPRO_0_PS [_Button("Prefijo/Sufijo (GMPS)", "MEMO_PS_16.bmp", "MEMO_PS_32.bmp")]^C^CGMPS;
+TBB_MEMOPRO_0_ST [_Button("Sumar textos (GMST)", "MEMO_ST_16.bmp", "MEMO_ST_32.bmp")]^C^CGMST;
+TBB_MEMOPRO_0_STV [_Button("Sumar valor (GMSV)", "MEMO_STV_16.bmp", "MEMO_STV_32.bmp")]^C^CGMSV;
+**TB_MEMOPRO_1
+TB_MEMOPRO_1 [_Toolbar("GeoMar Secciones y áreas", _Floating, _Hide, 200, 190, 1)]
+TBB_MEMOPRO_1_MAREA [_Button("Áreas (GMAR)", "MEMO_MAREA_16.bmp", "MEMO_MAREA_32.bmp")]^C^CGMAR;
+TBB_MEMOPRO_1_HA [_Button("Área a texto (GMAT)", "MEMO_HA_16.bmp", "MEMO_HA_32.bmp")]^C^CGMAT;
+TBB_MEMOPRO_1_AC [_Button("Áreas contorno (GMAS)", "MEMO_AC_16.bmp", "MEMO_AC_32.bmp")]^C^CGMAS;
+TBB_MEMOPRO_1_AS [_Button("Área terreno-corte (GMAC)", "MEMO_AS_16.bmp", "MEMO_AS_32.bmp")]^C^CGMAC;
+TBB_MEMOPRO_1_AH [_Button("Hatches a texto (GMAH)", "MEMO_AH_16.bmp", "MEMO_AH_32.bmp")]^C^CGMAH;
+TBB_MEMOPRO_1_EA [_Button("Exportar áreas (GMAE)", "MEMO_EA_16.bmp", "MEMO_EA_32.bmp")]^C^CGMAE;
+TBB_MEMOPRO_1_ELTN [_Button("Elevación T.N. (GMET)", "MEMO_ELTN_16.bmp", "MEMO_ELTN_32.bmp")]^C^CGMET;
+TBB_MEMOPRO_1_R00 [_Button("Números 00.00 (GMRN)", "MEMO_R00_16.bmp", "MEMO_R00_32.bmp")]^C^CGMRN;
+TBB_MEMOPRO_1_CAS [_Button("Figuras con fórmula (GMFG)", "MEMO_CAS_16.bmp", "MEMO_CAS_32.bmp")]^C^CGMFG;
+**TB_MEMOPRO_2
+TB_MEMOPRO_2 [_Toolbar("GeoMar Hatch", _Floating, _Hide, 200, 220, 1)]
+TBB_MEMOPRO_2_FH [_Button("Fusionar (GMHF)", "MEMO_FH_16.bmp", "MEMO_FH_32.bmp")]^C^CGMHF;
+TBB_MEMOPRO_2_SPH [_Button("Separar (GMHS)", "MEMO_SPH_16.bmp", "MEMO_SPH_32.bmp")]^C^CGMHS;
+TBB_MEMOPRO_2_CHS [_Button("Hatch similar (GMHI)", "MEMO_CHS_16.bmp", "MEMO_CHS_32.bmp")]^C^CGMHI;
+**TB_MEMOPRO_3
+TB_MEMOPRO_3 [_Toolbar("GeoMar Estimaciones", _Floating, _Hide, 200, 250, 1)]
+TBB_MEMOPRO_3_MTABLA [_Button("Tabla Excel (GMTA)", "MEMO_MTABLA_16.bmp", "MEMO_MTABLA_32.bmp")]^C^CGMTA;
+TBB_MEMOPRO_3_COP [_Button("Obras Públicas (GMTO)", "MEMO_COP_16.bmp", "MEMO_COP_32.bmp")]^C^CGMTO;
+TBB_MEMOPRO_3_ASI [_Button("Asipona (GMTP)", "MEMO_ASI_16.bmp", "MEMO_ASI_32.bmp")]^C^CGMTP;
+TBB_MEMOPRO_3_CSSA [_Button("SSA (GMTS)", "MEMO_CSSA_16.bmp", "MEMO_CSSA_32.bmp")]^C^CGMTS;
+TBB_MEMOPRO_3_LCO [_Button("Limpiar conceptos (GMQC)", "MEMO_LCO_16.bmp", "MEMO_LCO_32.bmp")]^C^CGMQC;
+TBB_MEMOPRO_3_LIMPIARTABLA [_Button("Limpiar tabla (GMQT)", "MEMO_LIMPIARTABLA_16.bmp", "MEMO_LIMPIARTABLA_32.bmp")]^C^CGMQT;
+TBB_MEMOPRO_3_LIMPIARCSSA [_Button("Limpiar SSA (GMQS)", "MEMO_LIMPIARCSSA_16.bmp", "MEMO_LIMPIARCSSA_32.bmp")]^C^CGMQS;
+**TB_MEMOPRO_4
+TB_MEMOPRO_4 [_Toolbar("GeoMar Bacheo", _Floating, _Hide, 200, 280, 1)]
+TBB_MEMOPRO_4_MBACHEO [_Button("Flujo bacheo (GMBF)", "MEMO_MBACHEO_16.bmp", "MEMO_MBACHEO_32.bmp")]^C^CGMBF;
+TBB_MEMOPRO_4_RS [_Button("Rectángulo (GMBD)", "MEMO_RS_16.bmp", "MEMO_RS_32.bmp")]^C^CGMBD;
+TBB_MEMOPRO_4_BNUM [_Button("Renumerar (GMBN)", "MEMO_BNUM_16.bmp", "MEMO_BNUM_32.bmp")]^C^CGMBN;
+TBB_MEMOPRO_4_COTB [_Button("Cotar baches (GMBC)", "MEMO_COTB_16.bmp", "MEMO_COTB_32.bmp")]^C^CGMBC;
+TBB_MEMOPRO_4_HR [_Button("Sombrear baches (GMBS)", "MEMO_HR_16.bmp", "MEMO_HR_32.bmp")]^C^CGMBS;
+TBB_MEMOPRO_4_BTR [_Button("Borrar textos (GMBB)", "MEMO_BTR_16.bmp", "MEMO_BTR_32.bmp")]^C^CGMBB;
+TBB_MEMOPRO_4_EXR [_Button("Generador Excel (GMBE)", "MEMO_EXR_16.bmp", "MEMO_EXR_32.bmp")]^C^CGMBE;
+TBB_MEMOPRO_4_EXRCSV [_Button("Exportar CSV (GMBX)", "MEMO_EXRCSV_16.bmp", "MEMO_EXRCSV_32.bmp")]^C^CGMBX;
+**TB_MEMOPRO_5
+TB_MEMOPRO_5 [_Toolbar("GeoMar Vistas / Layout", _Floating, _Hide, 200, 310, 1)]
+TBB_MEMOPRO_5_CV [_Button("Crear vistas (GMVC)", "MEMO_CV_16.bmp", "MEMO_CV_32.bmp")]^C^CGMVC;
+TBB_MEMOPRO_5_GV [_Button("Guardar vista (GMVG)", "MEMO_GV_16.bmp", "MEMO_GV_32.bmp")]^C^CGMVG;
+TBB_MEMOPRO_5_AV [_Button("Activar vista (GMVA)", "MEMO_AV_16.bmp", "MEMO_AV_32.bmp")]^C^CGMVA;
+TBB_MEMOPRO_5_BV [_Button("Borrar vistas (GMVB)", "MEMO_BV_16.bmp", "MEMO_BV_32.bmp")]^C^CGMVB;
+TBB_MEMOPRO_5_CLO [_Button("Clonar layout (GMYC)", "MEMO_CLO_16.bmp", "MEMO_CLO_32.bmp")]^C^CGMYC;
+TBB_MEMOPRO_5_SL [_Button("Suprimir layouts (GMYB)", "MEMO_SL_16.bmp", "MEMO_SL_32.bmp")]^C^CGMYB;
+TBB_MEMOPRO_5_CFTL [_Button("Config. layouts (GMYP)", "MEMO_CFTL_16.bmp", "MEMO_CFTL_32.bmp")]^C^CGMYP;
+TBB_MEMOPRO_5_IJPG [_Button("CAD a JPG (GMJP)", "MEMO_IJPG_16.bmp", "MEMO_IJPG_32.bmp")]^C^CGMJP;
+TBB_MEMOPRO_5_IJPG_EMF [_Button("CAD a EMF (GMEM)", "MEMO_IJPG_EMF_16.bmp", "MEMO_IJPG_EMF_32.bmp")]^C^CGMEM;
+TBB_MEMOPRO_5_IJPG_PC3 [_Button("Trazador JPG (GMJC)", "MEMO_IJPG_PC3_16.bmp", "MEMO_IJPG_PC3_32.bmp")]^C^CGMJC;
+**TB_MEMOPRO_6
+TB_MEMOPRO_6 [_Toolbar("GeoMar Topografía", _Floating, _Hide, 200, 340, 1)]
+TBB_MEMOPRO_6_ICE [_Button("Importar puntos (GMIP)", "MEMO_ICE_16.bmp", "MEMO_ICE_32.bmp")]^C^CGMIP;
+TBB_MEMOPRO_6_UPP [_Button("Unir puntos (GMUP)", "MEMO_UPP_16.bmp", "MEMO_UPP_32.bmp")]^C^CGMUP;
+TBB_MEMOPRO_6_PCC [_Button("Puntos a capas (GMPC)", "MEMO_PCC_16.bmp", "MEMO_PCC_32.bmp")]^C^CGMPC;
+TBB_MEMOPRO_6_BPOL [_Button("Borra por pol. (GMBP)", "MEMO_BPOL_16.bmp", "MEMO_BPOL_32.bmp")]^C^CGMBP;
+TBB_MEMOPRO_6_MALLA_PUNTOS [_Button("Malla de puntos (GMMA)", "MEMO_MALLA_PUNTOS_16.bmp", "MEMO_MALLA_PUNTOS_32.bmp")]^C^CGMMA;
+TBB_MEMOPRO_6_EXPORTAR_PUNTOS [_Button("Exportar puntos (GMEP)", "MEMO_EXPORTAR_PUNTOS_16.bmp", "MEMO_EXPORTAR_PUNTOS_32.bmp")]^C^CGMEP;
+TBB_MEMOPRO_6_X_Y [_Button("Coord. polígono (GMCY)", "MEMO_X_Y_16.bmp", "MEMO_X_Y_32.bmp")]^C^CGMCY;
+TBB_MEMOPRO_6_COR [_Button("Coord. punto (GMCO)", "MEMO_COR_16.bmp", "MEMO_COR_32.bmp")]^C^CGMCO;
+TBB_MEMOPRO_6_CORM [_Button("Coordenadas (GMCM)", "MEMO_CORM_16.bmp", "MEMO_CORM_32.bmp")]^C^CGMCM;
+TBB_MEMOPRO_6_PTE [_Button("Pendiente (GMPE)", "MEMO_PTE_16.bmp", "MEMO_PTE_32.bmp")]^C^CGMPE;
+TBB_MEMOPRO_6_IORTO [_Button("Importar ortofoto (GMOI)", "MEMO_IORTO_16.bmp", "MEMO_IORTO_32.bmp")]^C^CGMOI;
+TBB_MEMOPRO_6_RORTO [_Button("Recortar ortofoto (GMOR)", "MEMO_RORTO_16.bmp", "MEMO_RORTO_32.bmp")]^C^CGMOR;
+TBB_MEMOPRO_6_CLIPIT [_Button("CLIPIT (GMOC)", "MEMO_CLIPIT_16.bmp", "MEMO_CLIPIT_32.bmp")]^C^CGMOC;
+**TB_MEMOPRO_7
+TB_MEMOPRO_7 [_Toolbar("GeoMar Curvas de nivel", _Floating, _Hide, 200, 370, 1)]
+TBB_MEMOPRO_7_ECN [_Button("Elevar curvas (GMCN)", "MEMO_ECN_16.bmp", "MEMO_ECN_32.bmp")]^C^CGMCN;
+TBB_MEMOPRO_7_ECN_P [_Button("Propagar (GMNP)", "MEMO_ECN_P_16.bmp", "MEMO_ECN_P_32.bmp")]^C^CGMNP;
+TBB_MEMOPRO_7_ECN_M [_Button("Manual (GMNM)", "MEMO_ECN_M_16.bmp", "MEMO_ECN_M_32.bmp")]^C^CGMNM;
+TBB_MEMOPRO_7_ECN_ETIQ [_Button("Etiquetas auto (GMNE)", "MEMO_ECN_ETIQ_16.bmp", "MEMO_ECN_ETIQ_32.bmp")]^C^CGMNE;
+TBB_MEMOPRO_7_ECN_ETIQM [_Button("Etiqueta manual (GMNI)", "MEMO_ECN_ETIQM_16.bmp", "MEMO_ECN_ETIQM_32.bmp")]^C^CGMNI;
+TBB_MEMOPRO_7_ECN_RECOLOR [_Button("Recolorear (GMNC)", "MEMO_ECN_RECOLOR_16.bmp", "MEMO_ECN_RECOLOR_32.bmp")]^C^CGMNC;
+TBB_MEMOPRO_7_ECN_DUPLICADOS [_Button("Duplicados (GMND)", "MEMO_ECN_DUPLICADOS_16.bmp", "MEMO_ECN_DUPLICADOS_32.bmp")]^C^CGMND;
+**TB_MEMOPRO_8
+TB_MEMOPRO_8 [_Toolbar("GeoMar Colores", _Floating, _Hide, 200, 400, 1)]
+TBB_MEMOPRO_8_TCOLOR [_Button("Tabla de colores (GMTC)", "MEMO_TCOLOR_16.bmp", "MEMO_TCOLOR_32.bmp")]^C^CGMTC;
+TBB_MEMOPRO_8_COLZ [_Button("Color por Z (GMCZ)", "MEMO_COLZ_16.bmp", "MEMO_COLZ_32.bmp")]^C^CGMCZ;
+TBB_MEMOPRO_8_CPEC [_Button("Puntos por Z (GMPZ)", "MEMO_CPEC_16.bmp", "MEMO_CPEC_32.bmp")]^C^CGMPZ;
+TBB_MEMOPRO_8_CCNAYUDA [_Button("Ayuda CCN (GMCA)", "MEMO_CCNAYUDA_16.bmp", "MEMO_CCNAYUDA_32.bmp")]^C^CGMCA;
+**TB_MEMOPRO_9
+TB_MEMOPRO_9 [_Toolbar("GeoMar Hidrografía", _Floating, _Hide, 200, 430, 1)]
+TBB_MEMOPRO_9_IXYZ [_Button("Importar XYZ (GMXI)", "MEMO_IXYZ_16.bmp", "MEMO_IXYZ_32.bmp")]^C^CGMXI;
+TBB_MEMOPRO_9_PZ [_Button("Procesar XYZ (GMXP)", "MEMO_PZ_16.bmp", "MEMO_PZ_32.bmp")]^C^CGMXP;
+TBB_MEMOPRO_9_XYZU [_Button("Unir XYZ (GMXU)", "MEMO_XYZU_16.bmp", "MEMO_XYZU_32.bmp")]^C^CGMXU;
+TBB_MEMOPRO_9_EXYZ [_Button("Exportar XYZ (GMXE)", "MEMO_EXYZ_16.bmp", "MEMO_EXYZ_32.bmp")]^C^CGMXE;
+TBB_MEMOPRO_9_PIT [_Button("Punto en texto (GMSP)", "MEMO_PIT_16.bmp", "MEMO_PIT_32.bmp")]^C^CGMSP;
+TBB_MEMOPRO_9_ESON [_Button("Etiquetar sondajes (GMSE)", "MEMO_ESON_16.bmp", "MEMO_ESON_32.bmp")]^C^CGMSE;
+TBB_MEMOPRO_9_RSON [_Button("Reducir sondajes (GMSR)", "MEMO_RSON_16.bmp", "MEMO_RSON_32.bmp")]^C^CGMSR;
+TBB_MEMOPRO_9_PERFIL [_Button("Perfil transv. (GMPF)", "MEMO_PERFIL_16.bmp", "MEMO_PERFIL_32.bmp")]^C^CGMPF;
+**TB_MEMOPRO_10
+TB_MEMOPRO_10 [_Toolbar("GeoMar HYPACK", _Floating, _Hide, 200, 460, 1)]
+TBB_MEMOPRO_10_LNWP [_Button("Líneas paralelas (GMLP)", "MEMO_LNWP_16.bmp", "MEMO_LNWP_32.bmp")]^C^CGMLP;
+TBB_MEMOPRO_10_LNWT [_Button("Transversales (GMLT)", "MEMO_LNWT_16.bmp", "MEMO_LNWT_32.bmp")]^C^CGMLT;
+TBB_MEMOPRO_10_RLNW [_Button("Recortar líneas (GMLR)", "MEMO_RLNW_16.bmp", "MEMO_RLNW_32.bmp")]^C^CGMLR;
+TBB_MEMOPRO_10_ILNW [_Button("Importar .LNW (GMLI)", "MEMO_ILNW_16.bmp", "MEMO_ILNW_32.bmp")]^C^CGMLI;
+TBB_MEMOPRO_10_ELNW [_Button("Exportar .LNW (GMLE)", "MEMO_ELNW_16.bmp", "MEMO_ELNW_32.bmp")]^C^CGMLE;
+TBB_MEMOPRO_10_IBRD [_Button("Importar borde (GMDI)", "MEMO_IBRD_16.bmp", "MEMO_IBRD_32.bmp")]^C^CGMDI;
+TBB_MEMOPRO_10_EBRD [_Button("Exportar borde (GMDE)", "MEMO_EBRD_16.bmp", "MEMO_EBRD_32.bmp")]^C^CGMDE;
+TBB_MEMOPRO_10_BNP [_Button("Bordes de nube (GMDN)", "MEMO_BNP_16.bmp", "MEMO_BNP_32.bmp")]^C^CGMDN;
+**TB_MEMOPRO_11
+TB_MEMOPRO_11 [_Toolbar("GeoMar Bloques", _Floating, _Hide, 200, 490, 1)]
+TBB_MEMOPRO_11_IBM [_Button("Bloques múltiples (GMIM)", "MEMO_IBM_16.bmp", "MEMO_IBM_32.bmp")]^C^CGMIM;
+TBB_MEMOPRO_11_IBC [_Button("Bloques en capa (GMIC)", "MEMO_IBC_16.bmp", "MEMO_IBC_32.bmp")]^C^CGMIC;
+TBB_MEMOPRO_11_IBCZ [_Button("Bloques escala (GMIE)", "MEMO_IBCZ_16.bmp", "MEMO_IBCZ_32.bmp")]^C^CGMIE;
+TBB_MEMOPRO_11_VERBLOQUES [_Button("Ver bloques (GMMB)", "MEMO_VERBLOQUES_16.bmp", "MEMO_VERBLOQUES_32.bmp")]^C^CGMMB;
+TBB_MEMOPRO_11_CONFIGESCALAS [_Button("Ver escalas (GMME)", "MEMO_CONFIGESCALAS_16.bmp", "MEMO_CONFIGESCALAS_32.bmp")]^C^CGMME;
+
+***HELPSTRINGS
+ID_ZP_MEMOPRO [Cuadro con todos los comandos por grupo y con buscador: elige uno y se ejecuta (útil en ZWCAD, que no tiene las fichas).]
+ID_ZP_CTB [Caja de herramientas de texto (diálogo con 6 herramientas).]
+ID_ZP_CTX [Cambia los textos seleccionados por un texto tecleado (Enter = usar el texto copiado).]
+ID_ZP_CTE [Copia texto con opción de estilo.]
+ID_ZP_CTP [Copia texto con propiedades (texto / todo / sólo rotación).]
+ID_ZP_CTN [Copia texto con numeración automática (V-1, V-2, V-3...).]
+ID_ZP_IPT [Iguala propiedades de texto.]
+ID_ZP_ALIT [Alinea textos (TEXT/MTEXT) en vertical u horizontal.]
+ID_ZP_RTT [Rota textos sobre su punto medio.]
+ID_ZP_UL [Cambia entre mayúsculas y minúsculas.]
+ID_ZP_CTAF [Cambia altura y factor de ancho de textos.]
+ID_ZP_PS [Agrega prefijo y/o sufijo a varios textos.]
+ID_ZP_ST [Suma los valores numéricos de los textos seleccionados.]
+ID_ZP_STV [Suma o resta un valor a textos numéricos.]
+ID_ZP_CTAF2 [Cambia altura y factor de ancho con opciones.]
+ID_ZP_CTF [Cambia sólo el factor de ancho de textos.]
+ID_ZP_PREFSUFIND [Agrega prefijo/sufijo texto por texto.]
+ID_ZP_SETPREFSUF [Establece los valores por defecto de PS.]
+ID_ZP_VERPREFSUF [Muestra los valores guardados de PS.]
+ID_ZP_LIMPIARPREFSUF [Limpia los valores guardados de PS.]
+ID_ZP_MAREA [Cuadro de diálogo de áreas: elige la herramienta y cómo escribir el área.]
+ID_ZP_HA [Hatch o área cerrada -> su texto, uno tras otro (Enter = terminar). Formato según MAREA.]
+ID_ZP_AC [Tocar dentro de los contornos y sumar por tipo (AC=, ACA=, AB=, ASR=, AT=); respeta tus capas.]
+ID_ZP_AS [Área entre la línea de terreno y la de corte, con su fórmula por trapecios.]
+ID_ZP_AH [Hatches seleccionados -> su texto del mismo tipo (motor de EA, por recuadro de sección).]
+ID_ZP_EA [Secciones: etiquetar por capa y exportar a Excel con hoja RESUMEN (cuadro de diálogo).]
+ID_ZP_ELTN [Coloca elevaciones de terreno natural en secciones (escala vertical 1:1000 o 1:100).]
+ID_ZP_R00 [Cambia números de los textos por 00.00 (conserva 'M2').]
+ID_ZP_CAS [Generador: triángulos, trapecios, rectángulos, círculos con su fórmula y el área total.]
+ID_ZP_HAEA_EXPORT [Sólo exporta las áreas a Excel/CSV.]
+ID_ZP_FH [Fusiona varios hatches en uno solo con el patrón de referencia.]
+ID_ZP_SPH [Separa un hatch compuesto en un hatch por frontera.]
+ID_ZP_CHS [Crea un hatch con las propiedades de otro.]
+ID_ZP_MTABLA [Tabla de conceptos desde el portapapeles: detecta el formato (5 col. Obras Públicas, 7 Asipona, 4 SSA) y llama a COP/ASI/CSSA.]
+ID_ZP_COP [Tabla de conceptos de 5 columnas (No. | Código | Concepto | Unidad | Precio). Lee lo copiado en Excel (portapapeles).]
+ID_ZP_ASI [Tabla de conceptos de 7 columnas (No. | Código | Descripción | Unidad | P.U. | Cantidad | Importe) con total. Lee el portapapeles.]
+ID_ZP_CSSA [Tabla de conceptos formato SSA (No. | Concepto | Unidad | Cantidad) con recuadros. Lee el portapapeles.]
+ID_ZP_LCO [Borra TEXT y MTEXT de la capa CONCEPTOS.]
+ID_ZP_LIMPIARTABLA [Borra textos de las capas CONCEPTOS y ENCABEZADOS (tablas COP/ASI).]
+ID_ZP_LIMPIARCSSA [Borra los elementos creados por CSSA.]
+ID_ZP_MBACHEO [Bacheo paso a paso: Dibujar > Numerar > Cotar > Hatch > Exportar.]
+ID_ZP_RS [Dibuja rectángulos (baches) de cualquier medida, con cotas por fuera y hatch individual en capa Hatch_Bache.]
+ID_ZP_BNUM [Renumera los rectángulos seleccionados por vecino más cercano.]
+ID_ZP_COTB [Anota largo y ancho de cada rectángulo en la capa GEOMETRIA_RECTANGULOS.]
+ID_ZP_HR [Sin preguntas: sombreado SÓLIDO al 70% de transparencia en todos los baches (reemplaza los anteriores).]
+ID_ZP_BTR [Borra los textos que quedan dentro de los rectángulos seleccionados.]
+ID_ZP_EXR [Llena el formato Generador de Bacheo (Excel): No., largo y ancho en bloques de 5 columnas x 22; área, volumen y acumulados por fórmula.]
+ID_ZP_EXRCSV [Exportación anterior a CSV: número, largo, ancho, área, volumen y acumulado.]
+ID_ZP_RSHATCH [Vuelve a aplicar el hatch a polilíneas existentes.]
+ID_ZP_RS_CONFIG [Configura patrón, escala, ángulo, color y capa del hatch de RS.]
+ID_ZP_VERLISTA [Muestra la lista de rectángulos en memoria.]
+ID_ZP_VERXDATA [Muestra el XDATA de los rectángulos.]
+ID_ZP_AXD [Asigna XDATA (número, largo, ancho) a rectángulos existentes.]
+ID_ZP_RSC [Crea cotas con 2 decimales (estilo de RS).]
+ID_ZP_AEC [Actualiza el estilo de cota usado por RS.]
+ID_ZP_RC2 [Redondea cotas existentes a 2 decimales.]
+ID_ZP_CV [Crea vistas en capa VISTAS a partir de puntos.]
+ID_ZP_GV [Guarda la vista actual con número o nombre.]
+ID_ZP_AV [Restaura una vista guardada.]
+ID_ZP_BV [Lista y borra vistas guardadas.]
+ID_ZP_CLO [Copia el layout activo N veces con prefijo.]
+ID_ZP_SL [Elimina layouts seleccionados de una lista.]
+ID_ZP_CFTL [Configura página de varios layouts a la vez (copiar de uno existente).]
+ID_ZP_IJPG [Exporta el área seleccionada a imagen JPG/PNG con recorte exacto.]
+ID_ZP_IJPG_EMF [Exporta el área seleccionada a EMF vectorial sin bordes.]
+ID_ZP_IJPG_PC3 [Configura el trazador PC3 para JPG/PNG.]
+ID_ZP_ICE [Importa puntos desde TXT/CSV/XYZ con capas y etiquetas.]
+ID_ZP_UPP [Une puntos con una polilínea.]
+ID_ZP_PCC [Clasifica puntos y textos de CivilCAD en capas.]
+ID_ZP_BPOL [Borra/recorta objetos por un objeto cerrado.]
+ID_ZP_MALLA_PUNTOS [Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas.]
+ID_ZP_EXPORTAR_PUNTOS [Exporta los puntos seleccionados (Enter = los de la malla) a XYZ con espacios para HYPACK, CSV o TXT, eligiendo la carpeta.]
+ID_ZP_X_Y [Exporta las coordenadas X Y de una polilínea a TXT.]
+ID_ZP_COR [Actualiza textos con coordenadas (decimales y prefijo).]
+ID_ZP_CORM [Actualiza textos E/N/Z con las coordenadas de varios puntos.]
+ID_ZP_PTE [Rotula la pendiente entre dos puntos.]
+ID_ZP_IORTO [Inserta una ortofoto (JP2, TIF, ECW, SID, JPG, PNG) en su lugar y a su escala, con su archivo de mundo o su georreferencia interna, en la capa ORTOFOTO y al fondo.]
+ID_ZP_RORTO [Recorta una ortofoto del dibujo con un polígono y guarda un archivo nuevo sólo con lo recortado, sin perder calidad (TIF, JP2, PNG o JPG); la original no se modifica. Usa GDAL (QGIS u OSGeo4W).]
+ID_ZP_CLIPIT [Recorta una imagen con una polilínea cerrada (rectángulo o polígono).]
+ID_ZP_UPPA [UPP con referencia a objetos automática (nodo, punto medio, intersección).]
+ID_ZP_COR2 [Coordenadas rápido (3 decimales, con prefijo).]
+ID_ZP_ECN [Asigna elevación a curvas de nivel y las etiqueta (menú principal).]
+ID_ZP_ECN_P [ECN: propagación de elevación por clic.]
+ID_ZP_ECN_M [ECN: método manual.]
+ID_ZP_ECN_ETIQ [ECN: etiquetas automáticas con intervalo.]
+ID_ZP_ECN_ETIQM [ECN: etiqueta manual con intervalo.]
+ID_ZP_ECN_RECOLOR [ECN: colorear por elevación.]
+ID_ZP_ECN_DUPLICADOS [ECN: limpia etiquetas duplicadas.]
+ID_ZP_ECN_QUITAR [ECN: quitar elevación/etiquetas de lo seleccionado.]
+ID_ZP_ECN_LIMPIA [ECN: restaura colores originales.]
+ID_ZP_ECN_DESHACER [ECN: deshace el último coloreo.]
+ID_ZP_ECN_LISTA [ECN: lista curvas por capa/elevación.]
+ID_ZP_ECN_CONFIG [ECN: configurar parámetros.]
+ID_ZP_TCOLOR [Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda.]
+ID_ZP_COLZ [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de GeoMar o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
+ID_ZP_CPEC [Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa).]
+ID_ZP_CCNAYUDA [Ayuda de CCN.]
+ID_ZP__TCOLOR [TCOLOR en la línea de comandos: Tabla, Rango, Z, Usar, Lista y Leyenda.]
+ID_ZP_IXYZ [Importa archivos XYZ con simbología por profundidad.]
+ID_ZP_PZ [Procesa puntos XYZ de un archivo o del dibujo: invertir, offset, rangos de Z, eliminar rango, Z mín/máx.]
+ID_ZP_XYZU [Une varios archivos XYZ.]
+ID_ZP_EXYZ [Exporta puntos seleccionados a XYZ.]
+ID_ZP_PIT [Convierte cifras de sondaje escritas como texto (TEXT, MTEXT, bloques) en puntos con su Z: lee -18 36, 18,36 y el decimal más chico (en el mismo MTEXT o en un texto aparte); capa, color (o tabla TCOLOR), signo de profundidad, no duplica, selecciona lo que no pudo leer y exporta a XYZ.]
+ID_ZP_ESON [Pone a cada punto la etiqueta de su sondaje, como en un plano de sondas: profundidad o Z, decimales, decimal más chico (con punto o de carta), lugar, rotación, capas por intervalo o por banda de la tabla de colores, color; al volver a etiquetar reemplaza las anteriores.]
+ID_ZP_RSON [Reduce sondajes ya dibujados (puntos con su etiqueta, etiquetas solas y bloques con atributo): sin encimar etiquetas para el plano, del más somero al más profundo, o uno por celda. Los quitados van a una capa _ELIMINADOS apagada o se borran.]
+ID_ZP_PERFIL [Genera secciones transversales batimétricas con retícula y área.]
+ID_ZP_XYZLOTES [Lista los lotes importados.]
+ID_ZP_XYZBORRAR [Borra un lote importado.]
+ID_ZP_XYZRESTAURAR [Restaura la visibilidad de capas.]
+ID_ZP_XYZAYUDA [Ayuda de XYZ-Tools.]
+ID_ZP_IZ [Invierte el signo de Z de los puntos seleccionados.]
+ID_ZP_OZ [Suma una distancia a la Z de los puntos seleccionados.]
+ID_ZP_ZM [Muestra Z mínima y máxima de la selección.]
+ID_ZP_LNWP [Líneas planeadas de HYPACK paralelas a un eje (línea o polilínea): separación, lado, cantidad, nombres; se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.]
+ID_ZP_LNWT [Líneas planeadas de HYPACK transversales a un eje, nombradas con su cadenamiento (0+020); se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.]
+ID_ZP_RLNW [Recorta líneas planeadas ya dibujadas a un polígono (lo de adentro, o lo de afuera con un borde Outside) o las ajusta a su borde; el rótulo del nombre se mueve al nuevo inicio.]
+ID_ZP_ILNW [Importa las líneas planeadas de un archivo .LNW de HYPACK, con su nombre.]
+ID_ZP_ELNW [Exporta líneas y polilíneas a un archivo .LNW de HYPACK (2 decimales, como HYPACK).]
+ID_ZP_IBRD [Importa un borde .BRD de HYPACK; Inside en la capa HYP_BORDE y Outside (islas) en HYP_BORDE_OUTSIDE.]
+ID_ZP_EBRD [Exporta una polilínea cerrada o círculo como borde .BRD de HYPACK, Inside (se quedan los puntos de adentro) u Outside (islas).]
+ID_ZP_BNP [Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.]
+ID_ZP_IBM [Copia un bloque de referencia a múltiples puntos.]
+ID_ZP_IBC [Inserta bloques en los puntos de capas *-Punto detectando la escala.]
+ID_ZP_IBCZ [Inserta bloques en capa con escalas definidas.]
+ID_ZP_VERBLOQUES [Muestra los bloques existentes en el dibujo.]
+ID_ZP_CONFIGESCALAS [Muestra las escalas configuradas.]
+ID_ZP_ARBOLES [Inserta 'Arbol' (escala 760.32).]
+ID_ZP_RAP [Inserta 'RAP'.]
+ID_ZP_DES [Inserta 'Descarga'.]
+ID_ZP_IBPV [Inserta 'PV Existente'.]
+ID_ZP_IBTM [Inserta 'Poste de TM'.]
+ID_ZP_CFE [Inserta 'Poste de CFE'.]
+ID_ZP_VERCAPAS [Muestra las capas finales requeridas.]
+ID_ZP_MEMOPRO_2 [Cuadro con todos los comandos por grupo y con buscador: elige uno y se ejecuta (útil en ZWCAD, que no tiene las fichas).]
+ID_ZP_MEMO_AYUDA [Lista todos los comandos de GeoMar por categoría.]
+ID_ZP_MEMO_CONFIG [Anchos de tablas, espesor de bacheo, uso del portapapeles, etc.]
+ID_ZP_MEMO_INFO [Muestra versión, carpeta y archivos cargados de GeoMar.]
+ID_ZP_MEMO_VERIFICAR [Carga todos los archivos y comprueba que cada comando exista (usar en un dibujo nuevo).]
+ID_ZP_MEMO_COMPILAR [Sólo AutoCAD: compila los LISP a FAS en %APPDATA%\MEMO_SISTEMA\FAS para cargar más rápido.]
+ID_ZP_MEMO_QUITAR_ANTERIOR [Descarga el menú anterior 'MEMO' (Memo.cuix) para que no se duplique.]
+ID_ZP_MEMO_MENU [Carga el menú GeoMar si no está cargado: fichas en AutoCAD; menú y barras de herramientas en ZWCAD.]
+TBB_MEMOPRO_MEMOPRO [Cuadro con todos los comandos por grupo y con buscador: elige uno y se ejecuta (útil en ZWCAD, que no tiene las fichas).]
+TBB_MEMOPRO_MEMO_AYUDA [Lista todos los comandos de GeoMar por categoría.]
+TBB_MEMOPRO_MEMO_CONFIG [Anchos de tablas, espesor de bacheo, uso del portapapeles, etc.]
+TBB_MEMOPRO_MEMO_INFO [Muestra versión, carpeta y archivos cargados de GeoMar.]
+TBB_MEMOPRO_0_CTB [Caja de herramientas de texto (diálogo con 6 herramientas).]
+TBB_MEMOPRO_0_CTX [Cambia los textos seleccionados por un texto tecleado (Enter = usar el texto copiado).]
+TBB_MEMOPRO_0_CTE [Copia texto con opción de estilo.]
+TBB_MEMOPRO_0_CTP [Copia texto con propiedades (texto / todo / sólo rotación).]
+TBB_MEMOPRO_0_CTN [Copia texto con numeración automática (V-1, V-2, V-3...).]
+TBB_MEMOPRO_0_IPT [Iguala propiedades de texto.]
+TBB_MEMOPRO_0_ALIT [Alinea textos (TEXT/MTEXT) en vertical u horizontal.]
+TBB_MEMOPRO_0_RTT [Rota textos sobre su punto medio.]
+TBB_MEMOPRO_0_UL [Cambia entre mayúsculas y minúsculas.]
+TBB_MEMOPRO_0_CTAF [Cambia altura y factor de ancho de textos.]
+TBB_MEMOPRO_0_PS [Agrega prefijo y/o sufijo a varios textos.]
+TBB_MEMOPRO_0_ST [Suma los valores numéricos de los textos seleccionados.]
+TBB_MEMOPRO_0_STV [Suma o resta un valor a textos numéricos.]
+TBB_MEMOPRO_1_MAREA [Cuadro de diálogo de áreas: elige la herramienta y cómo escribir el área.]
+TBB_MEMOPRO_1_HA [Hatch o área cerrada -> su texto, uno tras otro (Enter = terminar). Formato según MAREA.]
+TBB_MEMOPRO_1_AC [Tocar dentro de los contornos y sumar por tipo (AC=, ACA=, AB=, ASR=, AT=); respeta tus capas.]
+TBB_MEMOPRO_1_AS [Área entre la línea de terreno y la de corte, con su fórmula por trapecios.]
+TBB_MEMOPRO_1_AH [Hatches seleccionados -> su texto del mismo tipo (motor de EA, por recuadro de sección).]
+TBB_MEMOPRO_1_EA [Secciones: etiquetar por capa y exportar a Excel con hoja RESUMEN (cuadro de diálogo).]
+TBB_MEMOPRO_1_ELTN [Coloca elevaciones de terreno natural en secciones (escala vertical 1:1000 o 1:100).]
+TBB_MEMOPRO_1_R00 [Cambia números de los textos por 00.00 (conserva 'M2').]
+TBB_MEMOPRO_1_CAS [Generador: triángulos, trapecios, rectángulos, círculos con su fórmula y el área total.]
+TBB_MEMOPRO_2_FH [Fusiona varios hatches en uno solo con el patrón de referencia.]
+TBB_MEMOPRO_2_SPH [Separa un hatch compuesto en un hatch por frontera.]
+TBB_MEMOPRO_2_CHS [Crea un hatch con las propiedades de otro.]
+TBB_MEMOPRO_3_MTABLA [Tabla de conceptos desde el portapapeles: detecta el formato (5 col. Obras Públicas, 7 Asipona, 4 SSA) y llama a COP/ASI/CSSA.]
+TBB_MEMOPRO_3_COP [Tabla de conceptos de 5 columnas (No. | Código | Concepto | Unidad | Precio). Lee lo copiado en Excel (portapapeles).]
+TBB_MEMOPRO_3_ASI [Tabla de conceptos de 7 columnas (No. | Código | Descripción | Unidad | P.U. | Cantidad | Importe) con total. Lee el portapapeles.]
+TBB_MEMOPRO_3_CSSA [Tabla de conceptos formato SSA (No. | Concepto | Unidad | Cantidad) con recuadros. Lee el portapapeles.]
+TBB_MEMOPRO_3_LCO [Borra TEXT y MTEXT de la capa CONCEPTOS.]
+TBB_MEMOPRO_3_LIMPIARTABLA [Borra textos de las capas CONCEPTOS y ENCABEZADOS (tablas COP/ASI).]
+TBB_MEMOPRO_3_LIMPIARCSSA [Borra los elementos creados por CSSA.]
+TBB_MEMOPRO_4_MBACHEO [Bacheo paso a paso: Dibujar > Numerar > Cotar > Hatch > Exportar.]
+TBB_MEMOPRO_4_RS [Dibuja rectángulos (baches) de cualquier medida, con cotas por fuera y hatch individual en capa Hatch_Bache.]
+TBB_MEMOPRO_4_BNUM [Renumera los rectángulos seleccionados por vecino más cercano.]
+TBB_MEMOPRO_4_COTB [Anota largo y ancho de cada rectángulo en la capa GEOMETRIA_RECTANGULOS.]
+TBB_MEMOPRO_4_HR [Sin preguntas: sombreado SÓLIDO al 70% de transparencia en todos los baches (reemplaza los anteriores).]
+TBB_MEMOPRO_4_BTR [Borra los textos que quedan dentro de los rectángulos seleccionados.]
+TBB_MEMOPRO_4_EXR [Llena el formato Generador de Bacheo (Excel): No., largo y ancho en bloques de 5 columnas x 22; área, volumen y acumulados por fórmula.]
+TBB_MEMOPRO_4_EXRCSV [Exportación anterior a CSV: número, largo, ancho, área, volumen y acumulado.]
+TBB_MEMOPRO_5_CV [Crea vistas en capa VISTAS a partir de puntos.]
+TBB_MEMOPRO_5_GV [Guarda la vista actual con número o nombre.]
+TBB_MEMOPRO_5_AV [Restaura una vista guardada.]
+TBB_MEMOPRO_5_BV [Lista y borra vistas guardadas.]
+TBB_MEMOPRO_5_CLO [Copia el layout activo N veces con prefijo.]
+TBB_MEMOPRO_5_SL [Elimina layouts seleccionados de una lista.]
+TBB_MEMOPRO_5_CFTL [Configura página de varios layouts a la vez (copiar de uno existente).]
+TBB_MEMOPRO_5_IJPG [Exporta el área seleccionada a imagen JPG/PNG con recorte exacto.]
+TBB_MEMOPRO_5_IJPG_EMF [Exporta el área seleccionada a EMF vectorial sin bordes.]
+TBB_MEMOPRO_5_IJPG_PC3 [Configura el trazador PC3 para JPG/PNG.]
+TBB_MEMOPRO_6_ICE [Importa puntos desde TXT/CSV/XYZ con capas y etiquetas.]
+TBB_MEMOPRO_6_UPP [Une puntos con una polilínea.]
+TBB_MEMOPRO_6_PCC [Clasifica puntos y textos de CivilCAD en capas.]
+TBB_MEMOPRO_6_BPOL [Borra/recorta objetos por un objeto cerrado.]
+TBB_MEMOPRO_6_MALLA_PUNTOS [Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas.]
+TBB_MEMOPRO_6_EXPORTAR_PUNTOS [Exporta los puntos seleccionados (Enter = los de la malla) a XYZ con espacios para HYPACK, CSV o TXT, eligiendo la carpeta.]
+TBB_MEMOPRO_6_X_Y [Exporta las coordenadas X Y de una polilínea a TXT.]
+TBB_MEMOPRO_6_COR [Actualiza textos con coordenadas (decimales y prefijo).]
+TBB_MEMOPRO_6_CORM [Actualiza textos E/N/Z con las coordenadas de varios puntos.]
+TBB_MEMOPRO_6_PTE [Rotula la pendiente entre dos puntos.]
+TBB_MEMOPRO_6_IORTO [Inserta una ortofoto (JP2, TIF, ECW, SID, JPG, PNG) en su lugar y a su escala, con su archivo de mundo o su georreferencia interna, en la capa ORTOFOTO y al fondo.]
+TBB_MEMOPRO_6_RORTO [Recorta una ortofoto del dibujo con un polígono y guarda un archivo nuevo sólo con lo recortado, sin perder calidad (TIF, JP2, PNG o JPG); la original no se modifica. Usa GDAL (QGIS u OSGeo4W).]
+TBB_MEMOPRO_6_CLIPIT [Recorta una imagen con una polilínea cerrada (rectángulo o polígono).]
+TBB_MEMOPRO_7_ECN [Asigna elevación a curvas de nivel y las etiqueta (menú principal).]
+TBB_MEMOPRO_7_ECN_P [ECN: propagación de elevación por clic.]
+TBB_MEMOPRO_7_ECN_M [ECN: método manual.]
+TBB_MEMOPRO_7_ECN_ETIQ [ECN: etiquetas automáticas con intervalo.]
+TBB_MEMOPRO_7_ECN_ETIQM [ECN: etiqueta manual con intervalo.]
+TBB_MEMOPRO_7_ECN_RECOLOR [ECN: colorear por elevación.]
+TBB_MEMOPRO_7_ECN_DUPLICADOS [ECN: limpia etiquetas duplicadas.]
+TBB_MEMOPRO_8_TCOLOR [Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda.]
+TBB_MEMOPRO_8_COLZ [Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de GeoMar o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).]
+TBB_MEMOPRO_8_CPEC [Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa).]
+TBB_MEMOPRO_8_CCNAYUDA [Ayuda de CCN.]
+TBB_MEMOPRO_9_IXYZ [Importa archivos XYZ con simbología por profundidad.]
+TBB_MEMOPRO_9_PZ [Procesa puntos XYZ de un archivo o del dibujo: invertir, offset, rangos de Z, eliminar rango, Z mín/máx.]
+TBB_MEMOPRO_9_XYZU [Une varios archivos XYZ.]
+TBB_MEMOPRO_9_EXYZ [Exporta puntos seleccionados a XYZ.]
+TBB_MEMOPRO_9_PIT [Convierte cifras de sondaje escritas como texto (TEXT, MTEXT, bloques) en puntos con su Z: lee -18 36, 18,36 y el decimal más chico (en el mismo MTEXT o en un texto aparte); capa, color (o tabla TCOLOR), signo de profundidad, no duplica, selecciona lo que no pudo leer y exporta a XYZ.]
+TBB_MEMOPRO_9_ESON [Pone a cada punto la etiqueta de su sondaje, como en un plano de sondas: profundidad o Z, decimales, decimal más chico (con punto o de carta), lugar, rotación, capas por intervalo o por banda de la tabla de colores, color; al volver a etiquetar reemplaza las anteriores.]
+TBB_MEMOPRO_9_RSON [Reduce sondajes ya dibujados (puntos con su etiqueta, etiquetas solas y bloques con atributo): sin encimar etiquetas para el plano, del más somero al más profundo, o uno por celda. Los quitados van a una capa _ELIMINADOS apagada o se borran.]
+TBB_MEMOPRO_9_PERFIL [Genera secciones transversales batimétricas con retícula y área.]
+TBB_MEMOPRO_10_LNWP [Líneas planeadas de HYPACK paralelas a un eje (línea o polilínea): separación, lado, cantidad, nombres; se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.]
+TBB_MEMOPRO_10_LNWT [Líneas planeadas de HYPACK transversales a un eje, nombradas con su cadenamiento (0+020); se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.]
+TBB_MEMOPRO_10_RLNW [Recorta líneas planeadas ya dibujadas a un polígono (lo de adentro, o lo de afuera con un borde Outside) o las ajusta a su borde; el rótulo del nombre se mueve al nuevo inicio.]
+TBB_MEMOPRO_10_ILNW [Importa las líneas planeadas de un archivo .LNW de HYPACK, con su nombre.]
+TBB_MEMOPRO_10_ELNW [Exporta líneas y polilíneas a un archivo .LNW de HYPACK (2 decimales, como HYPACK).]
+TBB_MEMOPRO_10_IBRD [Importa un borde .BRD de HYPACK; Inside en la capa HYP_BORDE y Outside (islas) en HYP_BORDE_OUTSIDE.]
+TBB_MEMOPRO_10_EBRD [Exporta una polilínea cerrada o círculo como borde .BRD de HYPACK, Inside (se quedan los puntos de adentro) u Outside (islas).]
+TBB_MEMOPRO_10_BNP [Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.]
+TBB_MEMOPRO_11_IBM [Copia un bloque de referencia a múltiples puntos.]
+TBB_MEMOPRO_11_IBC [Inserta bloques en los puntos de capas *-Punto detectando la escala.]
+TBB_MEMOPRO_11_IBCZ [Inserta bloques en capa con escalas definidas.]
+TBB_MEMOPRO_11_VERBLOQUES [Muestra los bloques existentes en el dibujo.]
+TBB_MEMOPRO_11_CONFIGESCALAS [Muestra las escalas configuradas.]
