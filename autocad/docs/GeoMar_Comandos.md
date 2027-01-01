@@ -25,27 +25,23 @@ funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.
 | **`GMCT`** | Cambia los textos por uno tecleado o el copiado | `CTX` |
 | **`GMCE`** | Copia texto con su estilo | `CTE` |
 | **`GMCP`** | Copia texto con sus propiedades | `CTP` |
-| **`GMIG`** | Iguala propiedades de textos | `IPT` |
 | **`GMNU`** | Copia texto numerado (V-1, V-2...) | `CTN` |
+| **`GMIG`** | Iguala propiedades de textos | `IPT` |
 | **`GMAL`** | Alinea textos | `ALIT` |
 | **`GMRT`** | Rota textos sobre su punto medio | `RTT` |
 | **`GMMM`** | Mayúsculas / minúsculas | `UL` |
+| **`GMAA`** | Altura y factor de ancho de textos | `CTAF` |
 | **`GMPS`** | Prefijo y sufijo a varios textos | `PS` |
+| **`GMST`** | Suma los textos numéricos | `ST` |
+| **`GMSV`** | Suma o resta un valor a textos numéricos | `STV` |
+| **`GMAO`** | Altura y ancho, con opciones | `CTAF2` |
+| **`GMFA`** | Sólo el factor de ancho | `CTF` |
 | **`GMPI`** | Prefijo y sufijo texto por texto | `PREFSUFIND` |
 | **`GMPG`** | Prefijo y sufijo: valores por defecto | `SETPREFSUF` |
 | **`GMPV`** | Prefijo y sufijo: ver valores | `VERPREFSUF` |
 | **`GMPL`** | Prefijo y sufijo: limpiar valores | `LIMPIARPREFSUF` |
-| **`GMST`** | Suma los textos numéricos | `ST` |
-| **`GMSV`** | Suma o resta un valor a textos numéricos | `STV` |
-| **`GMPE`** | Rotula la pendiente entre dos puntos | `PTE` |
-| **`GMAA`** | Altura y factor de ancho de textos | `CTAF` |
-| **`GMAO`** | Altura y ancho, con opciones | `CTAF2` |
-| **`GMFA`** | Sólo el factor de ancho | `CTF` |
-| **`GMCO`** | Coordenadas de un punto a texto | `COR` |
-| **`GMCR`** | Coordenadas rápido (3 decimales) | `COR2` |
-| **`GMCM`** | Coordenadas E/N/Z de varios puntos | `CORM` |
 
-## Secciones y áreas (A = áreas)
+## Secciones y áreas
 
 | GeoMar | Qué hace | Antes |
 |---|---|---|
@@ -55,12 +51,12 @@ funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.
 | **`GMAC`** | Área entre terreno y corte (trapecios) | `AS` |
 | **`GMAH`** | Hatches a texto (motor de EA) | `AH` |
 | **`GMAE`** | Etiqueta áreas por capa y exporta a Excel | `EA` |
-| **`GMAX`** | Sólo exporta áreas a Excel/CSV | `HAEA-EXPORT` |
 | **`GMET`** | Elevaciones de terreno natural en secciones | `ELTN` |
 | **`GMRN`** | Cambia números por 00.00 | `R00` |
 | **`GMFG`** | Figuras con su fórmula y área total | `CAS` |
+| **`GMAX`** | Sólo exporta áreas a Excel/CSV | `HAEA-EXPORT` |
 
-## Hatch (H = hatch)
+## Hatch
 
 | GeoMar | Qué hace | Antes |
 |---|---|---|
@@ -68,7 +64,7 @@ funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.
 | **`GMHS`** | Separa un hatch por frontera | `SPH` |
 | **`GMHI`** | Hatch igual a otro | `CHS` |
 
-## Estimaciones (T = tablas, Q = quitar)
+## Estimaciones
 
 | GeoMar | Qué hace | Antes |
 |---|---|---|
@@ -79,11 +75,8 @@ funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.
 | **`GMQC`** | Quita textos de la capa CONCEPTOS | `LCO` |
 | **`GMQT`** | Quita tablas Obras Públicas / Asipona | `LIMPIARTABLA` |
 | **`GMQS`** | Quita tablas SSA | `LIMPIARCSSA` |
-| **`GMJP`** | Área del dibujo a JPG/PNG | `IJPG` |
-| **`GMEM`** | Área del dibujo a EMF vectorial | `IJPG-EMF` |
-| **`GMJC`** | Configura el trazador para JPG/PNG | `IJPG-PC3` |
 
-## Bacheo (B = bache)
+## Bacheo
 
 | GeoMar | Qué hace | Antes |
 |---|---|---|
@@ -104,7 +97,7 @@ funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.
 | **`GMEC`** | Estilo de cota | `AEC` |
 | **`GMRD`** | Redondea cotas a 2 decimales | `RC2` |
 
-## Vistas / Layout (V = vistas, Y = layouts)
+## Vistas / Layout
 
 | GeoMar | Qué hace | Antes |
 |---|---|---|
@@ -115,46 +108,58 @@ funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.
 | **`GMYC`** | Clona el layout N veces | `CLO` |
 | **`GMYB`** | Borra layouts | `SL` |
 | **`GMYP`** | Configura página de varios layouts | `CFTL` |
+| **`GMJP`** | Área del dibujo a JPG/PNG | `IJPG` |
+| **`GMEM`** | Área del dibujo a EMF vectorial | `IJPG-EMF` |
+| **`GMJC`** | Configura el trazador para JPG/PNG | `IJPG-PC3` |
 
-## Topografía (P = puntos, N = curvas de nivel, O = ortofoto/imagen)
+## Topografía
 
 | GeoMar | Qué hace | Antes |
 |---|---|---|
 | **`GMIP`** | Importa puntos TXT/CSV/XYZ | `ICE` |
-| **`GMEP`** | Exporta puntos a XYZ/CSV/TXT | `EXPORTAR-PUNTOS` |
-| **`GMPC`** | Puntos y textos de CivilCAD a capas | `PCC` |
 | **`GMUP`** | Une puntos con polilínea | `UPP` |
-| **`GMUR`** | Une puntos con referencia a objetos | `UPPA` |
-| **`GMCY`** | Coordenadas de una polilínea a TXT | `X-Y` |
+| **`GMPC`** | Puntos y textos de CivilCAD a capas | `PCC` |
+| **`GMBP`** | Borra o recorta por un polígono | `BPOL` |
 | **`GMMA`** | Malla de puntos (TIN, arroyo, curvas) | `MALLA-PUNTOS` |
+| **`GMEP`** | Exporta puntos a XYZ/CSV/TXT | `EXPORTAR-PUNTOS` |
+| **`GMCY`** | Coordenadas de una polilínea a TXT | `X-Y` |
+| **`GMCO`** | Coordenadas de un punto a texto | `COR` |
+| **`GMCM`** | Coordenadas E/N/Z de varios puntos | `CORM` |
+| **`GMPE`** | Rotula la pendiente entre dos puntos | `PTE` |
+| **`GMOI`** | Inserta ortofoto georreferenciada | `IORTO` |
+| **`GMOR`** | Recorta ortofoto a un archivo nuevo | `RORTO` |
+| **`GMOC`** | Recorta (clip) una imagen con polilínea | `CLIPIT` |
+| **`GMUR`** | Une puntos con referencia a objetos | `UPPA` |
+| **`GMCR`** | Coordenadas rápido (3 decimales) | `COR2` |
+
+## Curvas de nivel
+
+| GeoMar | Qué hace | Antes |
+|---|---|---|
 | **`GMCN`** | Curvas de nivel: elevación y etiquetas | `ECN` |
 | **`GMNP`** | Curvas: propagar elevación | `ECN-P` |
 | **`GMNM`** | Curvas: método manual | `ECN-M` |
 | **`GMNE`** | Curvas: etiquetas automáticas | `ECN-ETIQ` |
 | **`GMNI`** | Curvas: etiqueta individual | `ECN-ETIQM` |
 | **`GMNC`** | Curvas: colorear por elevación | `ECN-RECOLOR` |
-| **`GMNS`** | Curvas: sin color (los originales) | `ECN-LIMPIA` |
 | **`GMND`** | Curvas: etiquetas duplicadas | `ECN-DUPLICADOS` |
 | **`GMNQ`** | Curvas: quitar elevación y etiquetas | `ECN-QUITAR` |
+| **`GMNS`** | Curvas: sin color (los originales) | `ECN-LIMPIA` |
 | **`GMNH`** | Curvas: deshacer coloreo | `ECN-DESHACER` |
 | **`GMNL`** | Curvas: listar por elevación | `ECN-LISTA` |
 | **`GMNG`** | Curvas: configurar | `ECN-CONFIG` |
-| **`GMBP`** | Borra o recorta por un polígono | `BPOL` |
-| **`GMOC`** | Recorta (clip) una imagen con polilínea | `CLIPIT` |
-| **`GMOI`** | Inserta ortofoto georreferenciada | `IORTO` |
-| **`GMOR`** | Recorta ortofoto a un archivo nuevo | `RORTO` |
 
-## Color por elevación
+## Colores
 
 | GeoMar | Qué hace | Antes |
 |---|---|---|
 | **`GMTC`** | Tabla de colores del dibujo (.HCF) | `TCOLOR` |
-| **`-GMTC`** | Tabla de colores en la línea de comandos | `-TCOLOR` |
 | **`GMCZ`** | Colorea curvas, puntos y textos por Z | `COLZ` |
 | **`GMPZ`** | Colorea puntos por Z | `CPEC` |
 | **`GMCA`** | Ayuda de color por Z | `CCNAYUDA` |
+| **`-GMTC`** | Tabla de colores en la línea de comandos | `-TCOLOR` |
 
-## Hidrografía (X = archivos XYZ, Z = valor Z, S = sondajes, L = líneas HYPACK, D = bordes)
+## Hidrografía
 
 | GeoMar | Qué hace | Antes |
 |---|---|---|
@@ -162,6 +167,10 @@ funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.
 | **`GMXP`** | Procesa XYZ (archivo o dibujo) | `PZ` |
 | **`GMXU`** | Une archivos XYZ | `XYZU` |
 | **`GMXE`** | Exporta puntos a XYZ | `EXYZ` |
+| **`GMSP`** | Sondajes en texto a puntos | `PIT` |
+| **`GMSE`** | Etiqueta sondajes (plano de sondas) | `ESON` |
+| **`GMSR`** | Reduce sondajes sin encimar | `RSON` |
+| **`GMPF`** | Perfiles / secciones batimétricas | `PERFIL` |
 | **`GMXL`** | Lista lotes importados | `XYZLOTES` |
 | **`GMXB`** | Borra un lote | `XYZBORRAR` |
 | **`GMXR`** | Restaura capas de los lotes | `XYZRESTAURAR` |
@@ -169,11 +178,11 @@ funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.
 | **`GMZI`** | Invierte el signo de Z | `IZ` |
 | **`GMZO`** | Offset: suma una distancia a Z | `OZ` |
 | **`GMZM`** | Z mínima y máxima | `ZM` |
-| **`GMSP`** | Sondajes en texto a puntos | `PIT` |
-| **`GMSE`** | Etiqueta sondajes (plano de sondas) | `ESON` |
-| **`GMSR`** | Reduce sondajes sin encimar | `RSON` |
-| **`GMPF`** | Perfiles / secciones batimétricas | `PERFIL` |
-| **`GMDN`** | Bordes de una nube de puntos | `BNP` |
+
+## HYPACK
+
+| GeoMar | Qué hace | Antes |
+|---|---|---|
 | **`GMLP`** | Líneas planeadas paralelas | `LNWP` |
 | **`GMLT`** | Líneas planeadas transversales | `LNWT` |
 | **`GMLR`** | Recorta líneas planeadas a un polígono | `RLNW` |
@@ -181,25 +190,26 @@ funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.
 | **`GMLE`** | Exporta líneas .LNW | `ELNW` |
 | **`GMDI`** | Importa borde .BRD | `IBRD` |
 | **`GMDE`** | Exporta borde .BRD | `EBRD` |
+| **`GMDN`** | Bordes de una nube de puntos | `BNP` |
 
-## Bloques (I = insertar, M = mostrar)
+## Bloques
 
 | GeoMar | Qué hace | Antes |
 |---|---|---|
 | **`GMIM`** | Inserta un bloque en múltiples puntos | `IBM` |
 | **`GMIC`** | Inserta bloques por capa | `IBC` |
 | **`GMIE`** | Inserta bloques con escala | `IBCZ` |
+| **`GMMB`** | Muestra los bloques del dibujo | `VERBLOQUES` |
+| **`GMME`** | Muestra las escalas | `CONFIGESCALAS` |
 | **`GMIA`** | Inserta árbol | `ARBOLES` |
 | **`GMIR`** | Inserta RAP | `RAP` |
 | **`GMID`** | Inserta descarga | `DES` |
 | **`GMIV`** | Inserta pozo de visita existente | `IBPV` |
 | **`GMIT`** | Inserta poste de TM | `IBTM` |
 | **`GMIF`** | Inserta poste de CFE | `CFE` |
-| **`GMMB`** | Muestra los bloques del dibujo | `VERBLOQUES` |
 | **`GMMC`** | Muestra las capas requeridas | `VERCAPAS` |
-| **`GMME`** | Muestra las escalas | `CONFIGESCALAS` |
 
-## GeoMar (sistema)
+## GeoMar
 
 | GeoMar | Qué hace | Antes |
 |---|---|---|
@@ -207,10 +217,10 @@ funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.
 | **`GMAY`** | Ayuda: lista de comandos | `MEMO_AYUDA` |
 | **`GMCF`** | Configurar | `MEMO_CONFIG` |
 | **`GMIN`** | Información: versión y archivos | `MEMO_INFO` |
-| **`GMMN`** | Mostrar el menú | `MEMO_MENU` |
 | **`GMVR`** | Verificar que todo carga | `MEMO_VERIFICAR` |
 | **`GMFS`** | Compilar a FAS (AutoCAD) | `MEMO_COMPILAR` |
 | **`GMQM`** | Quitar el menú Memo/MemoPRO viejo | `MEMO_QUITAR_ANTERIOR` |
+| **`GMMN`** | Mostrar el menú | `MEMO_MENU` |
 
 ## Duplicados que se quitan
 

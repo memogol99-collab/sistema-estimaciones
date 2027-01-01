@@ -2413,7 +2413,7 @@ def construir_cuix(dueño):
 
     # --- Menú desplegable clásico (MENUBAR=1), como el menú Memo original ---
     arbol = arbol_menu()
-    extra = [c for c in todos if c not in cmds_del_arbol(arbol)]
+    extra = [c for c in todos if c not in cmds_del_arbol(arbol) and c not in cat.REPETIDOS]
     if extra:
         arbol.append(("Otros comandos", "Otros comandos", extra))
 
@@ -2608,6 +2608,8 @@ MemoPRO ahora se llama **GeoMar** y cada comando tiene un nombre nuevo: `GM` + d
 | G5 | `GEOMAR` | El cuadro de todos los comandos; *Ejecutar* corre el comando con su nombre GM | |
 | G6 | `GMAY` | La ayuda lista los comandos con su nombre GM | |
 | G7 | `GMTC` y `-GMTC` | Lo mismo que `TCOLOR` y `-TCOLOR` | |
+| G7b | Ficha *GeoMar* de la cinta (y menú desplegable *GeoMar*) | Grupos por lo que hacen: Textos, Secciones y áreas, Hatch, Estimaciones, Bacheo, Vistas / Layout, Topografía, **Curvas de nivel**, **Colores**, Hidrografía, **HYPACK**, Bloques y GeoMar; sin *Nube de Puntos* ni *Batimetría*, y cada comando en un solo grupo | |
+| G7c | Flecha de abajo de *Curvas de nivel*, *Hidrografía* y *Textos* | Ahí están los comandos que antes no tenían botón (`GMNQ`, `GMNS`, `GMXR`, `GMAO`, `GMFA`...) | |
 | G8 | ZWCAD: `APPLOAD` → `%APPDATA%\\GeoMar\\GeoMar_Instalar.lsp` | Menú **GeoMar** y barra **GeoMar**; el menú MemoPRO_ZW ya no está | |
 
 ## 1a. Versión 3.2.20: grupo Hidrografía, PIT 6.0 e Importar XYZ sólo para importar

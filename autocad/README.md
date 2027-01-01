@@ -39,6 +39,7 @@ Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva
 * **Cada comando con un nombre GeoMar: `GM` + dos letras** que dicen lo que hace (por ejemplo `GMBD` Bacheo, `GMTC` Tabla de colores, `GMXI` Importar XYZ, `GMSP` PIT). La lista completa, por grupo y con el nombre de antes: [`docs/GeoMar_Comandos.md`](docs/GeoMar_Comandos.md). El menú, la cinta, la ayuda (`GMAY`) y el cuadro de todos los comandos (`GEOMAR`) usan los nombres nuevos; **los nombres de antes siguen funcionando escritos**.
 * Los 13 comandos repetidos (`XYZ`, `P-Z`, `CCN`, `MLL`...) ya no tienen nombre GeoMar ni están en el menú; siguen funcionando escritos.
 * **ESON** (Etiquetar sondajes) pasó al menú: Hidrografía, junto a PIT y Reducir sondajes.
+* **Menú reacomodado por lo que hace cada comando**, cada uno en un solo grupo: *Textos*, *Secciones y áreas*, *Hatch*, *Estimaciones*, *Bacheo* (ya no dentro de Estimaciones en el menú desplegable), *Vistas / Layout* (con CAD a JPG/EMF), *Topografía* (puntos, coordenadas a texto, pendiente y ortofotos), **Curvas de nivel** (ECN y sus opciones), **Colores** (Tabla de colores, Color por Z), *Hidrografía* (XYZ, sondajes y perfil), **HYPACK** (líneas planeadas, bordes .BRD y Bordes de nube), *Bloques* y *GeoMar*. Ya no hay *Nube de Puntos* ni *Batimetría*; los comandos que no estaban en el menú (p. ej. `GMAO`, `GMFA`, `GMNQ`, `GMNS`, `GMXR`, `GMBI`) ahora están en *Más comandos* de su grupo.
 
 ## Novedades 3.2.20
 

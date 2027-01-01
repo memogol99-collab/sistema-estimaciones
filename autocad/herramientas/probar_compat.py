@@ -173,7 +173,7 @@ def bundle():
     ver("cargador: todos los nombres GeoMar", sorted(alias), sorted(cat.NOMBRES_GM.values()))
     macros = set(re.findall(r"\^C\^C([^;]+);", "\n".join(mnu)))
     ver("menú: %d comandos existen" % len(macros), sorted(macros - set(alias)), [])
-    ver("menú: todos con nombre GeoMar", sorted(m for m in macros if not (m.startswith("GM") or m == "GEOMAR")), [])
+    ver("menú: todos con nombre GeoMar", sorted(m for m in macros if not (m.lstrip("-").startswith("GM") or m == "GEOMAR")), [])
     for c in ("c:MEMOPRO", "c:MEMO_MENU", "memo:menu-zwcad", "memo:es-zwcad"):
         ver("cargador define %s" % c, ("(defun %s " % c) in cargador, True)
     inst = open(os.path.join(CONT, "GeoMar_Instalar.lsp"), encoding="cp1252").read()
@@ -274,25 +274,26 @@ def menu_original():
         return out
     orig = renombrar(_arbol_pop(zipfile.ZipFile(os.path.join(os.path.dirname(AQUI), "originales", "MEMO_SISTEMA", "Memo.cuix")))[0])
     ver("Memo.cuix original: 9 grupos", len(orig), 9)
-    # 3.2.20 (pedido del usuario): "Nube de Puntos" y "Batimetria" se juntan en
-    # "Hidrografia", en el lugar de Batimetria; sus comandos siguen en el grupo
-    juntos = [c for n in orig if n[0] in ("Nube de Puntos", "Batimetria") for c in n[1]]
-    hidro_it, hidro_mas = next((it, m) for _t, _k, ps in cat.FICHAS for g, it, m in ps if g == "Hidrografía")
-    hidro_cmds = [c for it in hidro_it for c in (it if isinstance(it, list) else [it])]
-    ver("Hidrografía: tiene los comandos de Nube de Puntos y Batimetría del original",
-        [c for c in juntos if c not in hidro_cmds + hidro_mas], [])
-    orig = [("Hidrografia", hidro_cmds) if n[0] == "Batimetria" else n for n in orig if n[0] != "Nube de Puntos"]
-
-    # catálogo: lo visible de cada grupo es lo del original
+    # 4.0 (pedido del usuario): los comandos se acomodan por lo que hacen, cada
+    # uno en un solo grupo; ningún comando del menú original se pierde
     grupos = [(g, [c for it in items for c in (it if isinstance(it, list) else [it])], mas)
               for _t, _k, ps in cat.FICHAS for g, items, mas in ps]
-    planos = []
-    for g, cmds in [(n[0], n[1]) for n in orig]:
-        planos.append((g, [c for c in cmds if isinstance(c, str)]))
-        planos += [(s[0], s[1]) for s in cmds if isinstance(s, tuple)]
-    ver("cinta: grupos en el orden del original (y MEMO)", [_sin_acentos(g) for g, _c, _m in grupos],
-        [g for g, _c in planos] + ["GeoMar"])
-    ver("cinta: botones a la vista = comandos del original", [(_sin_acentos(g), c) for g, c, _m in grupos[:-1]], planos)
+    todos = [c for _g, c, m in grupos for c in c + m]
+    ver("menú: cada comando en un solo grupo", sorted({c for c in todos if todos.count(c) > 1}), [])
+
+    def planos(nodos):
+        for n in nodos:
+            if isinstance(n, tuple):
+                yield from planos(n[1])
+            else:
+                yield n
+    ver("menú: están todos los comandos del menú original",
+        sorted(c for c in set(planos(orig)) if c not in todos), [])
+    ver("menú: están todos los comandos con nombre GeoMar",
+        sorted(c for c in cat.NOMBRES_GM if c not in todos), [])
+    ver("menú: sin grupo Nube de Puntos ni Batimetría",
+        [g for g, _c, _m in grupos if g in ("Nube de Puntos", "Batimetría")], [])
+    ver("cinta: el grupo GeoMar al final", grupos[-1][0], "GeoMar")
 
     # CUIX generado: paneles, botones a la vista y al desplegar
     z = zipfile.ZipFile(os.path.join(CONT, "GeoMar.cuix"))
@@ -319,8 +320,10 @@ def menu_original():
     def sin_mas(nodos):
         return [(_sin_acentos(n[0]), sin_mas(n[1])) if isinstance(n, tuple) else n
                 for n in nodos if not (isinstance(n, tuple) and n[0] == "Más comandos")]
-    ver("menú desplegable: grupos extra al final", [n[0] for n in arbol[len(orig):]], ["GeoMar", "Otros comandos"])
-    ver("menú desplegable: igual que el original", sin_mas(arbol[:len(orig)]), orig)
+    ver("menú desplegable: los grupos de la cinta y al final Otros comandos",
+        [n[0] for n in arbol], [g for g, _c, _m in grupos])
+    ver("menú desplegable: a la vista lo mismo que en la cinta",
+        sin_mas(arbol[:len(grupos)]), [(_sin_acentos(g), c) for g, c, _m in grupos])
 
     def mas_de(nodos, ruta=""):
         out = {}

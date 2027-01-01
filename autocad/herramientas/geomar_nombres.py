@@ -28,9 +28,17 @@ L = ["# GeoMar 4.0: comandos con GM + dos letras", "",
      "| **I** | Insertar (bloques, puntos) · **M** mostrar · **O** ortofoto/imagen · **Z** valor Z |", "",
      "Ningún comando de AutoCAD o ZWCAD empieza con GM. Los nombres de antes siguen",
      "funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.", ""]
-for g, fam, l in G:
-    L += ["## " + g + (" (" + fam + ")" if fam else ""), "", "| GeoMar | Qué hace | Antes |", "|---|---|---|"]
-    L += ["| **`%s`** | %s | `%s` |" % (nuevo[a], d, a) for a, _b, d in l] + [""]
+# 4.0: por grupo del menú (catalogo.FICHAS), en el orden de la cinta
+desc = {a: d for a, _b, d in filas}
+puestos = set()
+for _t, _k, ps in C.FICHAS:
+    for g, items, mas in ps:
+        cmds = [c for it in items for c in (it if isinstance(it, list) else [it])] + list(mas)
+        cmds = [c for c in cmds if c in nuevo and c not in puestos]
+        puestos.update(cmds)
+        L += ["## " + g, "", "| GeoMar | Qué hace | Antes |", "|---|---|---|"]
+        L += ["| **`%s`** | %s | `%s` |" % (nuevo[a], desc[a], a) for a in cmds] + [""]
+assert puestos == set(nuevo), set(nuevo) - puestos
 L += ["## Duplicados que se quitan", "", "| Antes | Era lo mismo que | En GeoMar |", "|---|---|---|"]
 L += ["| `%s` | `%s` | `%s` |" % (a, o, nuevo[o]) for a, o in RET]
 L += ["", "Total: %d comandos, %d duplicados quitados." % (len(filas), len(RET))]

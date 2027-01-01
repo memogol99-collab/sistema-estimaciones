@@ -23,9 +23,11 @@ MemoPRO ahora se llama **GeoMar** y cada comando tiene un nombre nuevo: `GM` + d
 | G5 | `GEOMAR` | El cuadro de todos los comandos; *Ejecutar* corre el comando con su nombre GM | |
 | G6 | `GMAY` | La ayuda lista los comandos con su nombre GM | |
 | G7 | `GMTC` y `-GMTC` | Lo mismo que `TCOLOR` y `-TCOLOR` | |
+| G7b | Ficha *GeoMar* de la cinta (y menú desplegable *GeoMar*) | Grupos por lo que hacen: Textos, Secciones y áreas, Hatch, Estimaciones, Bacheo, Vistas / Layout, Topografía, **Curvas de nivel**, **Colores**, Hidrografía, **HYPACK**, Bloques y GeoMar; sin *Nube de Puntos* ni *Batimetría*, y cada comando en un solo grupo | |
+| G7c | Flecha de abajo de *Curvas de nivel*, *Hidrografía* y *Textos* | Ahí están los comandos que antes no tenían botón (`GMNQ`, `GMNS`, `GMXR`, `GMAO`, `GMFA`...) | |
 | G8 | ZWCAD: `APPLOAD` → `%APPDATA%\GeoMar\GeoMar_Instalar.lsp` | Menú **GeoMar** y barra **GeoMar**; el menú MemoPRO_ZW ya no está | |
 
-## 1a. Versión 3.2.20: grupo Hidrografía, PIT 6.0 e Importar XYZ sólo para importar (probar primero)
+## 1a. Versión 3.2.20: grupo Hidrografía, PIT 6.0 e Importar XYZ sólo para importar
 
 | # | Qué hacer | Qué debe pasar | ¿Bien? |
 |---|---|---|---|
@@ -224,12 +226,12 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 | Z2 | AutoCAD: abre un dibujo | *GeoMar 4.0.0 listo en AutoCAD* y en la cinta la ficha *GeoMar*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *GeoMar* | |
 | Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de GeoMar instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\GeoMar` (misma versión) no sale ese aviso | |
 | Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\GeoMar\GeoMar_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú GeoMar queda en la barra de menús | |
-| Z2c | AutoCAD: ficha *GeoMar* | Paneles en el orden del menú Memo original (Textos, Secciones, Hatch, Estimaciones, Bacheo, Vistas / Layout, Topografía, Hidrografía, Bloques, GeoMar), cada uno con los comandos que tenía ese grupo | |
+| Z2c | AutoCAD: ficha *GeoMar* | Paneles en el orden del menú Memo original (Textos, Secciones y áreas, Hatch, Estimaciones, Bacheo, Vistas / Layout, Topografía, Curvas de nivel, Colores, Hidrografía, HYPACK, Bloques, GeoMar), cada uno con los comandos que tenía ese grupo | |
 | Z2d | AutoCAD: flecha de abajo de un panel con comandos nuevos (por ejemplo *Batimetría*) | Se despliegan los comandos que no estaban en el menú original (en *Batimetría*, los de XYZ-Tools) | |
 | Z2e | Menú desplegable *GeoMar* (barra de menús) | Mismo orden que el menú Memo original, con *Bacheo* dentro de *Estimaciones*; los comandos nuevos de cada grupo están en *Más comandos* | |
 | Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\GeoMar\GeoMar_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **GeoMar** arriba y la barra de herramientas **GeoMar**, y dice *listo en ZWCAD* | |
 | Z4 | ZWCAD: ciérralo, ábrelo y abre otro dibujo | El menú sigue y los comandos funcionan sin volver a usar APPLOAD | |
-| Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *GeoMar_ZW* | Se puede mostrar una barra por grupo del menú (*GeoMar Textos*, *GeoMar Secciones*, *GeoMar Hatch*, *GeoMar Estimaciones*, *GeoMar Bacheo*, *GeoMar Vistas / Layout*, *GeoMar Topografía*, *GeoMar Hidrografía*, *GeoMar Bloques*), con sus iconos | |
+| Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *GeoMar_ZW* | Se puede mostrar una barra por grupo del menú (*GeoMar Textos*, *GeoMar Secciones y áreas*, *GeoMar Hatch*, *GeoMar Estimaciones*, *GeoMar Bacheo*, *GeoMar Vistas / Layout*, *GeoMar Topografía*, *GeoMar Curvas de nivel*, *GeoMar Colores*, *GeoMar Hidrografía*, *GeoMar HYPACK*, *GeoMar Bloques*), con sus iconos | |
 | Z6 | ZWCAD: menú *GeoMar* → *Estimaciones* → *Bacheo* → un comando | Ejecuta el comando | |
 | Z7 | `MEMOPRO` | Cuadro con los grupos a la izquierda y sus comandos a la derecha; *Buscar* (Enter) filtra por nombre o descripción; doble clic o *Ejecutar* corre el comando | |
 | Z8 | ZWCAD: `MEMO_COMPILAR` | Avisa que sólo aplica en AutoCAD (sin error) | |
@@ -399,37 +401,38 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | Comando | Qué debe hacer | OK |
 |---|---|---|
 | `GMTX` (antes `CTB`) | Caja de herramientas de texto (diálogo con 6 herramientas). | |
-| `GMAL` (antes `ALIT`) | Alinea textos (TEXT/MTEXT) en vertical u horizontal. | |
-| `GMPE` (antes `PTE`) | Rotula la pendiente entre dos puntos. | |
-| `GMMM` (antes `UL`) | Cambia entre mayúsculas y minúsculas. | |
-| `GMPS` (antes `PS`) | Agrega prefijo y/o sufijo a varios textos. | |
-| `GMRT` (antes `RTT`) | Rota textos sobre su punto medio. | |
-| `GMIG` (antes `IPT`) | Iguala propiedades de texto. | |
-| `GMCO` (antes `COR`) | Actualiza textos con coordenadas (decimales y prefijo). | |
-| `GMCM` (antes `CORM`) | Actualiza textos E/N/Z con las coordenadas de varios puntos. | |
-| `GMST` (antes `ST`) | Suma los valores numéricos de los textos seleccionados. | |
-| `GMAA` (antes `CTAF`) | Cambia altura y factor de ancho de textos. | |
+| `GMCT` (antes `CTX`) | Cambia los textos seleccionados por un texto tecleado (Enter = usar el texto copiado). | |
 | `GMCE` (antes `CTE`) | Copia texto con opción de estilo. | |
 | `GMCP` (antes `CTP`) | Copia texto con propiedades (texto / todo / sólo rotación). | |
 | `GMNU` (antes `CTN`) | Copia texto con numeración automática (V-1, V-2, V-3...). | |
+| `GMIG` (antes `IPT`) | Iguala propiedades de texto. | |
+| `GMAL` (antes `ALIT`) | Alinea textos (TEXT/MTEXT) en vertical u horizontal. | |
+| `GMRT` (antes `RTT`) | Rota textos sobre su punto medio. | |
+| `GMMM` (antes `UL`) | Cambia entre mayúsculas y minúsculas. | |
+| `GMAA` (antes `CTAF`) | Cambia altura y factor de ancho de textos. | |
+| `GMPS` (antes `PS`) | Agrega prefijo y/o sufijo a varios textos. | |
+| `GMST` (antes `ST`) | Suma los valores numéricos de los textos seleccionados. | |
 | `GMSV` (antes `STV`) | Suma o resta un valor a textos numéricos. | |
-| `GMCT` (antes `CTX`) | Cambia los textos seleccionados por un texto tecleado (Enter = usar el texto copiado). | |
-| `GMCR` (antes `COR2`) | Coordenadas rápido (3 decimales, con prefijo). | |
+| `GMAO` (antes `CTAF2`) | Cambia altura y factor de ancho con opciones. | |
+| `GMFA` (antes `CTF`) | Cambia sólo el factor de ancho de textos. | |
 | `GMPI` (antes `PREFSUFIND`) | Agrega prefijo/sufijo texto por texto. | |
 | `GMPG` (antes `SETPREFSUF`) | Establece los valores por defecto de PS. | |
+| `GMPV` (antes `VERPREFSUF`) | Muestra los valores guardados de PS. | |
+| `GMPL` (antes `LIMPIARPREFSUF`) | Limpia los valores guardados de PS. | |
 
-### Secciones
+### Secciones y áreas
 
 | Comando | Qué debe hacer | OK |
 |---|---|---|
-| `GMET` (antes `ELTN`) | Coloca elevaciones de terreno natural en secciones (escala vertical 1:1000 o 1:100). | |
-| `GMRN` (antes `R00`) | Cambia números de los textos por 00.00 (conserva 'M2'). | |
 | `GMAR` (antes `MAREA`) | Cuadro de diálogo de áreas: elige la herramienta y cómo escribir el área. | |
 | `GMAT` (antes `HA`) | Hatch o área cerrada -> su texto, uno tras otro (Enter = terminar). Formato según MAREA. | |
-| `GMAC` (antes `AS`) | Área entre la línea de terreno y la de corte, con su fórmula por trapecios. | |
 | `GMAS` (antes `AC`) | Tocar dentro de los contornos y sumar por tipo (AC=, ACA=, AB=, ASR=, AT=); respeta tus capas. | |
-| `GMAE` (antes `EA`) | Secciones: etiquetar por capa y exportar a Excel con hoja RESUMEN (cuadro de diálogo). | |
+| `GMAC` (antes `AS`) | Área entre la línea de terreno y la de corte, con su fórmula por trapecios. | |
 | `GMAH` (antes `AH`) | Hatches seleccionados -> su texto del mismo tipo (motor de EA, por recuadro de sección). | |
+| `GMAE` (antes `EA`) | Secciones: etiquetar por capa y exportar a Excel con hoja RESUMEN (cuadro de diálogo). | |
+| `GMET` (antes `ELTN`) | Coloca elevaciones de terreno natural en secciones (escala vertical 1:1000 o 1:100). | |
+| `GMRN` (antes `R00`) | Cambia números de los textos por 00.00 (conserva 'M2'). | |
+| `GMFG` (antes `CAS`) | Generador: triángulos, trapecios, rectángulos, círculos con su fórmula y el área total. | |
 | `GMAX` (antes `HAEA-EXPORT`) | Sólo exporta las áreas a Excel/CSV. | |
 
 ### Hatch
@@ -444,37 +447,34 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 
 | Comando | Qué debe hacer | OK |
 |---|---|---|
+| `GMTA` (antes `MTABLA`) | Tabla de conceptos desde el portapapeles: detecta el formato (5 col. Obras Públicas, 7 Asipona, 4 SSA) y llama a COP/ASI/CSSA. | |
 | `GMTO` (antes `COP`) | Tabla de conceptos de 5 columnas (No. \| Código \| Concepto \| Unidad \| Precio). Lee lo copiado en Excel (portapapeles). | |
 | `GMTP` (antes `ASI`) | Tabla de conceptos de 7 columnas (No. \| Código \| Descripción \| Unidad \| P.U. \| Cantidad \| Importe) con total. Lee el portapapeles. | |
 | `GMTS` (antes `CSSA`) | Tabla de conceptos formato SSA (No. \| Concepto \| Unidad \| Cantidad) con recuadros. Lee el portapapeles. | |
-| `GMJP` (antes `IJPG`) | Exporta el área seleccionada a imagen JPG/PNG con recorte exacto. | |
-| `GMFG` (antes `CAS`) | Generador: triángulos, trapecios, rectángulos, círculos con su fórmula y el área total. | |
 | `GMQC` (antes `LCO`) | Borra TEXT y MTEXT de la capa CONCEPTOS. | |
-| `GMTA` (antes `MTABLA`) | Tabla de conceptos desde el portapapeles: detecta el formato (5 col. Obras Públicas, 7 Asipona, 4 SSA) y llama a COP/ASI/CSSA. | |
 | `GMQT` (antes `LIMPIARTABLA`) | Borra textos de las capas CONCEPTOS y ENCABEZADOS (tablas COP/ASI). | |
 | `GMQS` (antes `LIMPIARCSSA`) | Borra los elementos creados por CSSA. | |
-| `GMEM` (antes `IJPG-EMF`) | Exporta el área seleccionada a EMF vectorial sin bordes. | |
-| `GMJC` (antes `IJPG-PC3`) | Configura el trazador PC3 para JPG/PNG. | |
 
 ### Bacheo
 
 | Comando | Qué debe hacer | OK |
 |---|---|---|
+| `GMBF` (antes `MBACHEO`) | Bacheo paso a paso: Dibujar > Numerar > Cotar > Hatch > Exportar. | |
 | `GMBD` (antes `RS`) | Dibuja rectángulos (baches) de cualquier medida, con cotas por fuera y hatch individual en capa Hatch_Bache. | |
 | `GMBN` (antes `BNUM`) | Renumera los rectángulos seleccionados por vecino más cercano. | |
 | `GMBC` (antes `COTB`) | Anota largo y ancho de cada rectángulo en la capa GEOMETRIA_RECTANGULOS. | |
-| `GMBE` (antes `EXR`) | Llena el formato Generador de Bacheo (Excel): No., largo y ancho en bloques de 5 columnas x 22; área, volumen y acumulados por fórmula. | |
-| `GMBB` (antes `BTR`) | Borra los textos que quedan dentro de los rectángulos seleccionados. | |
 | `GMBS` (antes `HR`) | Sin preguntas: sombreado SÓLIDO al 70% de transparencia en todos los baches (reemplaza los anteriores). | |
-| `GMBF` (antes `MBACHEO`) | Bacheo paso a paso: Dibujar > Numerar > Cotar > Hatch > Exportar. | |
-| `GMCD` (antes `RSC`) | Crea cotas con 2 decimales (estilo de RS). | |
-| `GMEC` (antes `AEC`) | Actualiza el estilo de cota usado por RS. | |
-| `GMRD` (antes `RC2`) | Redondea cotas existentes a 2 decimales. | |
+| `GMBB` (antes `BTR`) | Borra los textos que quedan dentro de los rectángulos seleccionados. | |
+| `GMBE` (antes `EXR`) | Llena el formato Generador de Bacheo (Excel): No., largo y ancho en bloques de 5 columnas x 22; área, volumen y acumulados por fórmula. | |
+| `GMBX` (antes `EXRCSV`) | Exportación anterior a CSV: número, largo, ancho, área, volumen y acumulado. | |
 | `GMBR` (antes `RSHATCH`) | Vuelve a aplicar el hatch a polilíneas existentes. | |
 | `GMBG` (antes `RS-CONFIG`) | Configura patrón, escala, ángulo, color y capa del hatch de RS. | |
 | `GMBL` (antes `VERLISTA`) | Muestra la lista de rectángulos en memoria. | |
+| `GMBI` (antes `VERXDATA`) | Muestra el XDATA de los rectángulos. | |
 | `GMBA` (antes `AXD`) | Asigna XDATA (número, largo, ancho) a rectángulos existentes. | |
-| `GMBX` (antes `EXRCSV`) | Exportación anterior a CSV: número, largo, ancho, área, volumen y acumulado. | |
+| `GMCD` (antes `RSC`) | Crea cotas con 2 decimales (estilo de RS). | |
+| `GMEC` (antes `AEC`) | Actualiza el estilo de cota usado por RS. | |
+| `GMRD` (antes `RC2`) | Redondea cotas existentes a 2 decimales. | |
 
 ### Vistas / Layout
 
@@ -487,34 +487,56 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | `GMYC` (antes `CLO`) | Copia el layout activo N veces con prefijo. | |
 | `GMYB` (antes `SL`) | Elimina layouts seleccionados de una lista. | |
 | `GMYP` (antes `CFTL`) | Configura página de varios layouts a la vez (copiar de uno existente). | |
+| `GMJP` (antes `IJPG`) | Exporta el área seleccionada a imagen JPG/PNG con recorte exacto. | |
+| `GMEM` (antes `IJPG-EMF`) | Exporta el área seleccionada a EMF vectorial sin bordes. | |
+| `GMJC` (antes `IJPG-PC3`) | Configura el trazador PC3 para JPG/PNG. | |
 
 ### Topografía
 
 | Comando | Qué debe hacer | OK |
 |---|---|---|
-| `GMBP` (antes `BPOL`) | Borra/recorta objetos por un objeto cerrado. | |
 | `GMIP` (antes `ICE`) | Importa puntos desde TXT/CSV/XYZ con capas y etiquetas. | |
 | `GMUP` (antes `UPP`) | Une puntos con una polilínea. | |
 | `GMPC` (antes `PCC`) | Clasifica puntos y textos de CivilCAD en capas. | |
-| `GMCZ` (antes `COLZ`) | Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de GeoMar o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría). | |
-| `GMCN` (antes `ECN`) | Asigna elevación a curvas de nivel y las etiqueta (menú principal). | |
+| `GMBP` (antes `BPOL`) | Borra/recorta objetos por un objeto cerrado. | |
 | `GMMA` (antes `MALLA-PUNTOS`) | Genera malla de puntos desde puntos con elevación (red de triángulos, también siguiendo un arroyo) o desde curvas de nivel, con coloreo y etiquetas. | |
-| `GMOC` (antes `CLIPIT`) | Recorta una imagen con una polilínea cerrada (rectángulo o polígono). | |
+| `GMEP` (antes `EXPORTAR-PUNTOS`) | Exporta los puntos seleccionados (Enter = los de la malla) a XYZ con espacios para HYPACK, CSV o TXT, eligiendo la carpeta. | |
+| `GMCY` (antes `X-Y`) | Exporta las coordenadas X Y de una polilínea a TXT. | |
+| `GMCO` (antes `COR`) | Actualiza textos con coordenadas (decimales y prefijo). | |
+| `GMCM` (antes `CORM`) | Actualiza textos E/N/Z con las coordenadas de varios puntos. | |
+| `GMPE` (antes `PTE`) | Rotula la pendiente entre dos puntos. | |
 | `GMOI` (antes `IORTO`) | Inserta una ortofoto (JP2, TIF, ECW, SID, JPG, PNG) en su lugar y a su escala, con su archivo de mundo o su georreferencia interna, en la capa ORTOFOTO y al fondo. | |
 | `GMOR` (antes `RORTO`) | Recorta una ortofoto del dibujo con un polígono y guarda un archivo nuevo sólo con lo recortado, sin perder calidad (TIF, JP2, PNG o JPG); la original no se modifica. Usa GDAL (QGIS u OSGeo4W). | |
+| `GMOC` (antes `CLIPIT`) | Recorta una imagen con una polilínea cerrada (rectángulo o polígono). | |
 | `GMUR` (antes `UPPA`) | UPP con referencia a objetos automática (nodo, punto medio, intersección). | |
-| `GMEP` (antes `EXPORTAR-PUNTOS`) | Exporta los puntos seleccionados (Enter = los de la malla) a XYZ con espacios para HYPACK, CSV o TXT, eligiendo la carpeta. | |
-| `GMTC` (antes `TCOLOR`) | Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda. | |
-| `GMPZ` (antes `CPEC`) | Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa). | |
+| `GMCR` (antes `COR2`) | Coordenadas rápido (3 decimales, con prefijo). | |
+
+### Curvas de nivel
+
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `GMCN` (antes `ECN`) | Asigna elevación a curvas de nivel y las etiqueta (menú principal). | |
 | `GMNP` (antes `ECN-P`) | ECN: propagación de elevación por clic. | |
 | `GMNM` (antes `ECN-M`) | ECN: método manual. | |
 | `GMNE` (antes `ECN-ETIQ`) | ECN: etiquetas automáticas con intervalo. | |
 | `GMNI` (antes `ECN-ETIQM`) | ECN: etiqueta manual con intervalo. | |
 | `GMNC` (antes `ECN-RECOLOR`) | ECN: colorear por elevación. | |
 | `GMND` (antes `ECN-DUPLICADOS`) | ECN: limpia etiquetas duplicadas. | |
-| `GMNG` (antes `ECN-CONFIG`) | ECN: configurar parámetros. | |
+| `GMNQ` (antes `ECN-QUITAR`) | ECN: quitar elevación/etiquetas de lo seleccionado. | |
+| `GMNS` (antes `ECN-LIMPIA`) | ECN: restaura colores originales. | |
 | `GMNH` (antes `ECN-DESHACER`) | ECN: deshace el último coloreo. | |
 | `GMNL` (antes `ECN-LISTA`) | ECN: lista curvas por capa/elevación. | |
+| `GMNG` (antes `ECN-CONFIG`) | ECN: configurar parámetros. | |
+
+### Colores
+
+| Comando | Qué debe hacer | OK |
+|---|---|---|
+| `GMTC` (antes `TCOLOR`) | Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda. | |
+| `GMCZ` (antes `COLZ`) | Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de GeoMar o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría). | |
+| `GMPZ` (antes `CPEC`) | Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa). | |
+| `GMCA` (antes `CCNAYUDA`) | Ayuda de CCN. | |
+| `-GMTC` (antes `-TCOLOR`) | TCOLOR en la línea de comandos: Tabla, Rango, Z, Usar, Lista y Leyenda. | |
 
 ### Hidrografía
 
@@ -527,7 +549,19 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | `GMSP` (antes `PIT`) | Convierte cifras de sondaje escritas como texto (TEXT, MTEXT, bloques) en puntos con su Z: lee -18 36, 18,36 y el decimal más chico (en el mismo MTEXT o en un texto aparte); capa, color (o tabla TCOLOR), signo de profundidad, no duplica, selecciona lo que no pudo leer y exporta a XYZ. | |
 | `GMSE` (antes `ESON`) | Pone a cada punto la etiqueta de su sondaje, como en un plano de sondas: profundidad o Z, decimales, decimal más chico (con punto o de carta), lugar, rotación, capas por intervalo o por banda de la tabla de colores, color; al volver a etiquetar reemplaza las anteriores. | |
 | `GMSR` (antes `RSON`) | Reduce sondajes ya dibujados (puntos con su etiqueta, etiquetas solas y bloques con atributo): sin encimar etiquetas para el plano, del más somero al más profundo, o uno por celda. Los quitados van a una capa _ELIMINADOS apagada o se borran. | |
-| `GMDN` (antes `BNP`) | Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D. | |
+| `GMPF` (antes `PERFIL`) | Genera secciones transversales batimétricas con retícula y área. | |
+| `GMXL` (antes `XYZLOTES`) | Lista los lotes importados. | |
+| `GMXB` (antes `XYZBORRAR`) | Borra un lote importado. | |
+| `GMXR` (antes `XYZRESTAURAR`) | Restaura la visibilidad de capas. | |
+| `GMXA` (antes `XYZAYUDA`) | Ayuda de XYZ-Tools. | |
+| `GMZI` (antes `IZ`) | Invierte el signo de Z de los puntos seleccionados. | |
+| `GMZO` (antes `OZ`) | Suma una distancia a la Z de los puntos seleccionados. | |
+| `GMZM` (antes `ZM`) | Muestra Z mínima y máxima de la selección. | |
+
+### HYPACK
+
+| Comando | Qué debe hacer | OK |
+|---|---|---|
 | `GMLP` (antes `LNWP`) | Líneas planeadas de HYPACK paralelas a un eje (línea o polilínea): separación, lado, cantidad, nombres; se pueden recortar o ajustar al borde de un polígono y exportar a .LNW. | |
 | `GMLT` (antes `LNWT`) | Líneas planeadas de HYPACK transversales a un eje, nombradas con su cadenamiento (0+020); se pueden recortar o ajustar al borde de un polígono y exportar a .LNW. | |
 | `GMLR` (antes `RLNW`) | Recorta líneas planeadas ya dibujadas a un polígono (lo de adentro, o lo de afuera con un borde Outside) o las ajusta a su borde; el rótulo del nombre se mueve al nuevo inicio. | |
@@ -535,14 +569,7 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | `GMLE` (antes `ELNW`) | Exporta líneas y polilíneas a un archivo .LNW de HYPACK (2 decimales, como HYPACK). | |
 | `GMDI` (antes `IBRD`) | Importa un borde .BRD de HYPACK; Inside en la capa HYP_BORDE y Outside (islas) en HYP_BORDE_OUTSIDE. | |
 | `GMDE` (antes `EBRD`) | Exporta una polilínea cerrada o círculo como borde .BRD de HYPACK, Inside (se quedan los puntos de adentro) u Outside (islas). | |
-| `GMPF` (antes `PERFIL`) | Genera secciones transversales batimétricas con retícula y área. | |
-| `GMCY` (antes `X-Y`) | Exporta las coordenadas X Y de una polilínea a TXT. | |
-| `GMXL` (antes `XYZLOTES`) | Lista los lotes importados. | |
-| `GMXB` (antes `XYZBORRAR`) | Borra un lote importado. | |
-| `GMXA` (antes `XYZAYUDA`) | Ayuda de XYZ-Tools. | |
-| `GMZI` (antes `IZ`) | Invierte el signo de Z de los puntos seleccionados. | |
-| `GMZO` (antes `OZ`) | Suma una distancia a la Z de los puntos seleccionados. | |
-| `GMZM` (antes `ZM`) | Muestra Z mínima y máxima de la selección. | |
+| `GMDN` (antes `BNP`) | Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D. | |
 
 ### Bloques
 
@@ -551,15 +578,15 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 | `GMIM` (antes `IBM`) | Copia un bloque de referencia a múltiples puntos. | |
 | `GMIC` (antes `IBC`) | Inserta bloques en los puntos de capas *-Punto detectando la escala. | |
 | `GMIE` (antes `IBCZ`) | Inserta bloques en capa con escalas definidas. | |
+| `GMMB` (antes `VERBLOQUES`) | Muestra los bloques existentes en el dibujo. | |
+| `GMME` (antes `CONFIGESCALAS`) | Muestra las escalas configuradas. | |
 | `GMIA` (antes `ARBOLES`) | Inserta 'Arbol' (escala 760.32). | |
 | `GMIR` (antes `RAP`) | Inserta 'RAP'. | |
 | `GMID` (antes `DES`) | Inserta 'Descarga'. | |
 | `GMIV` (antes `IBPV`) | Inserta 'PV Existente'. | |
 | `GMIT` (antes `IBTM`) | Inserta 'Poste de TM'. | |
 | `GMIF` (antes `CFE`) | Inserta 'Poste de CFE'. | |
-| `GMMB` (antes `VERBLOQUES`) | Muestra los bloques existentes en el dibujo. | |
 | `GMMC` (antes `VERCAPAS`) | Muestra las capas finales requeridas. | |
-| `GMME` (antes `CONFIGESCALAS`) | Muestra las escalas configuradas. | |
 
 ### GeoMar
 

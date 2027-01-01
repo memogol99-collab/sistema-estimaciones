@@ -299,6 +299,9 @@ CATEGORIAS = {
 # Nombres GeoMar (GM + dos letras): el menú, la cinta y la ayuda usan éstos;
 # el cargador define cada uno como atajo al comando de antes (ver nombres_gm.py).
 from nombres_gm import NOMBRES as NOMBRES_GM  # noqa: E402
+from nombres_gm import RET as _RET  # noqa: E402
+# 4.0: comandos repetidos (el mismo que otro): sin nombre GM y fuera del menú
+REPETIDOS = {r for r, _o in _RET}
 
 
 def gm(c):
@@ -400,7 +403,7 @@ COMANDOS = {
     "EXPORTAR-PUNTOS": ("Exportar puntos", "Exporta los puntos seleccionados (Enter = los de la malla) a XYZ con espacios para HYPACK, CSV o TXT, eligiendo la carpeta.", "export", "puntos"),
     "EXP":          ("Exportar (EXP)",   "Alias de EXPORTAR-PUNTOS.", "export", "puntos"),
     "X-Y":          ("Coord. polígono",  "Exporta las coordenadas X Y de una polilínea a TXT.", "export", "puntos"),
-    "CPEC":         ("Color por Z",      "Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa).", "color", "puntos"),
+    "CPEC":         ("Puntos por Z",     "Colorea puntos AutoCAD según su elevación (con la tabla de colores de TCOLOR si está activa).", "color", "puntos"),
     "-TCOLOR":      ("Tabla de colores (línea de comandos)", "TCOLOR en la línea de comandos: Tabla, Rango, Z, Usar, Lista y Leyenda.", "tabla_color", "curvas"),
     "TCOLOR":       ("Tabla de colores", "Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda.", "tabla_color", "curvas"),
     # Curvas
@@ -490,43 +493,44 @@ COMANDOS = {
 COMANDOS_CARGADOR = ["MEMOPRO", "MEMO_AYUDA", "MEMO_MENU", "MEMO_INFO", "MEMO_QUITAR_ANTERIOR", "MEMO_VERIFICAR", "MEMO_COMPILAR"]
 
 # ---------------------------------------------------------------------------
-# Menú: la ficha GeoMar de la cinta y el menú desplegable GeoMar, en el
-# orden del menú "Memo" original (originales/MEMO_SISTEMA/Memo.cuix).
+# Menú: la ficha GeoMar de la cinta y el menú desplegable GeoMar.
+# 4.0 (pedido del usuario): los comandos se acomodan por lo que hacen, cada
+# uno en UN solo grupo (ya no como el menú "Memo" original).
 #   FICHAS = [(ficha, keytip, [(grupo, visibles, mas), ...])]
-#   visibles: lo que tenía el menú original, en su orden
+#   visibles: los botones a la vista
 #     "CMD"            -> botón grande con texto
 #     ["A", "B", "C"]  -> columna de hasta 3 botones pequeños con texto
-#   mas: comandos que no estaban en el menú original. En la cinta van en la
-#        parte que se despliega con la flecha de abajo del panel; en el
-#        menú desplegable, en el submenú "Más comandos" del grupo.
-# Un comando puede estar en dos grupos (AH y CCN, como en el original).
+#   mas: el resto del grupo. En la cinta va en la parte que se despliega con
+#        la flecha de abajo del panel; en el menú desplegable, en el
+#        submenú "Más comandos" del grupo.
 # ---------------------------------------------------------------------------
 FICHAS = [
     ("GeoMar", "GM", [
-        ("Textos", ["CTB", ["ALIT", "PTE", "UL"], ["PS", "RTT", "IPT"], ["COR", "CORM", "ST"], ["CTAF"]],
-                   ["CTE", "CTP", "CTN", "STV", "CTX", "COR2", "PREFSUFIND", "SETPREFSUF"]),
-        ("Secciones", ["ELTN", ["R00", "MAREA", "HA"], ["AS", "AC", "EA"], ["AH"]],
-                      ["HAEA-EXPORT"]),
-        ("Hatch", ["FH", "SPH", "CHS", "AH"], []),
-        ("Estimaciones", ["COP", "ASI", "CSSA", ["IJPG", "CAS", "LCO"]],
-                         ["MTABLA", "LIMPIARTABLA", "LIMPIARCSSA", "IJPG-EMF", "IJPG-PC3"]),
-        ("Bacheo", ["RS", ["BNUM", "COTB", "EXR"], ["BTR", "HR"]],
-                   ["MBACHEO", "RSC", "AEC", "RC2", "RSHATCH", "RS-CONFIG", "VERLISTA", "AXD", "EXRCSV"]),
-        ("Vistas / Layout", ["CV", ["GV", "AV", "BV"], ["CLO", "SL", "CFTL"]], []),
-        ("Topografía", ["BPOL", "ICE", ["UPP", "PCC", "COLZ"], ["ECN", "MALLA-PUNTOS", "CLIPIT"]],
-                       ["IORTO", "RORTO", "UPPA", "EXPORTAR-PUNTOS", "TCOLOR", "CPEC", "ECN-P", "ECN-M", "ECN-ETIQ", "ECN-ETIQM",
-                        "ECN-RECOLOR", "ECN-DUPLICADOS", "ECN-CONFIG", "ECN-DESHACER", "ECN-LISTA"]),
-        # 3.2.20: Hidrografía junta Nube de Puntos y Batimetría del menú original
-        ("Hidrografía", ["IXYZ", ["PZ", "XYZU", "EXYZ"], ["PIT", "ESON", "RSON"], ["TCOLOR", "COLZ", "BNP"],
-                         ["LNWP", "LNWT", "RLNW"], ["ILNW", "ELNW"], ["IBRD", "EBRD"], ["PERFIL"]],
-                        ["X-Y", "XYZLOTES", "XYZBORRAR", "XYZAYUDA", "IZ", "OZ", "ZM"]),
-        ("Bloques", ["IBM", "IBC"],
-                    ["IBCZ", "ARBOLES", "RAP", "DES", "IBPV", "IBTM", "CFE", "VERBLOQUES", "VERCAPAS", "CONFIGESCALAS"]),
+        ("Textos", ["CTB", ["CTX", "CTE", "CTP"], ["CTN", "IPT", "ALIT"], ["RTT", "UL", "CTAF"], ["PS", "ST", "STV"]],
+                   ["CTAF2", "CTF", "PREFSUFIND", "SETPREFSUF", "VERPREFSUF", "LIMPIARPREFSUF"]),
+        ("Secciones y áreas", ["MAREA", ["HA", "AC", "AS"], ["AH", "EA", "ELTN"], ["R00", "CAS"]],
+                              ["HAEA-EXPORT"]),
+        ("Hatch", ["FH", "SPH", "CHS"], []),
+        ("Estimaciones", ["MTABLA", ["COP", "ASI", "CSSA"], ["LCO", "LIMPIARTABLA", "LIMPIARCSSA"]], []),
+        ("Bacheo", ["MBACHEO", "RS", ["BNUM", "COTB", "HR"], ["BTR", "EXR", "EXRCSV"]],
+                   ["RSHATCH", "RS-CONFIG", "VERLISTA", "VERXDATA", "AXD", "RSC", "AEC", "RC2"]),
+        ("Vistas / Layout", ["CV", ["GV", "AV", "BV"], ["CLO", "SL", "CFTL"], ["IJPG", "IJPG-EMF", "IJPG-PC3"]], []),
+        ("Topografía", ["ICE", ["UPP", "PCC", "BPOL"], ["MALLA-PUNTOS", "EXPORTAR-PUNTOS", "X-Y"],
+                        ["COR", "CORM", "PTE"], ["IORTO", "RORTO", "CLIPIT"]],
+                       ["UPPA", "COR2"]),
+        ("Curvas de nivel", ["ECN", ["ECN-P", "ECN-M", "ECN-ETIQ"], ["ECN-ETIQM", "ECN-RECOLOR", "ECN-DUPLICADOS"]],
+                            ["ECN-QUITAR", "ECN-LIMPIA", "ECN-DESHACER", "ECN-LISTA", "ECN-CONFIG"]),
+        ("Colores", ["TCOLOR", ["COLZ", "CPEC", "CCNAYUDA"]], ["-TCOLOR"]),
+        ("Hidrografía", ["IXYZ", ["PZ", "XYZU", "EXYZ"], ["PIT", "ESON", "RSON"], ["PERFIL"]],
+                        ["XYZLOTES", "XYZBORRAR", "XYZRESTAURAR", "XYZAYUDA", "IZ", "OZ", "ZM"]),
+        ("HYPACK", ["LNWP", ["LNWT", "RLNW"], ["ILNW", "ELNW"], ["IBRD", "EBRD", "BNP"]], []),
+        ("Bloques", ["IBM", "IBC", ["IBCZ", "VERBLOQUES", "CONFIGESCALAS"]],
+                    ["ARBOLES", "RAP", "DES", "IBPV", "IBTM", "CFE", "VERCAPAS"]),
         ("GeoMar", ["MEMOPRO", ["MEMO_AYUDA", "MEMO_CONFIG", "MEMO_INFO"]],
                  ["MEMO_VERIFICAR", "MEMO_COMPILAR", "MEMO_QUITAR_ANTERIOR", "MEMO_MENU"]),
     ]),
 ]
 
-# En el menú desplegable estos grupos van dentro de otro, al final de sus
-# comandos (en el original, Bacheo está dentro de Estimaciones).
-SUBMENUS = {"Bacheo": "Estimaciones"}
+# En el menú desplegable estos grupos irían dentro de otro (en el menú Memo
+# original Bacheo estaba dentro de Estimaciones); desde 4.0, ninguno.
+SUBMENUS = {}
