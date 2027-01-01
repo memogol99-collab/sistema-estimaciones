@@ -25,8 +25,17 @@ import catalogo as cat  # noqa: E402
 import compat  # noqa: E402
 from minilisp import Lisp  # noqa: E402
 
-CONT = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents")
+CONT = os.path.join(os.path.dirname(AQUI), "GeoMar.bundle", "Contents")
 fallos = 0
+
+
+# GeoMar: el menú usa los nombres GM; para compararlo con el original se
+# traducen al comando de antes
+ANTES = {n: v for v, n in cat.NOMBRES_GM.items()}
+
+
+def antes(c):
+    return ANTES.get(c, c)
 
 
 def ver(desc, obtenido, esperado):
@@ -130,8 +139,8 @@ def bundle():
                 errores.append("%s L%d %s" % (os.path.relpath(p, CONT), lin, msg))
     ver("%d LISP sin errores de compatibilidad" % len(lisps), errores, [])
 
-    mnu = open(os.path.join(CONT, "MemoPRO_ZWCAD.mnu"), encoding="cp1252").read().splitlines()
-    ver("menú: grupo MemoPRO_ZW", "***MENUGROUP=MemoPRO_ZW" in mnu, True)
+    mnu = open(os.path.join(CONT, "GeoMar_ZWCAD.mnu"), encoding="cp1252").read().splitlines()
+    ver("menú: grupo GeoMar_ZW", "***MENUGROUP=GeoMar_ZW" in mnu, True)
     pop = mnu[mnu.index("***POP1") + 2: mnu.index("***TOOLBARS")]
     nivel, minimo = 0, 0
     for l in pop:
@@ -158,35 +167,40 @@ def bundle():
     cargador = open(os.path.join(CONT, "MEMO_Cargador.lsp"), encoding="cp1252").read()
     registrados = set(re.findall(r'"([A-Z0-9_\-]+)"', " ".join(re.findall(r"\(memo:al [^\n]*", cargador))))
     registrados |= set(cat.COMANDOS_CARGADOR)
+    alias = dict(re.findall(r'\(memo:alias "([^"]+)" "([^"]+)"\)', cargador))
+    ver("cargador: cada nombre GM es atajo a un comando que existe",
+        sorted(n for n, v in alias.items() if v not in registrados), [])
+    ver("cargador: todos los nombres GeoMar", sorted(alias), sorted(cat.NOMBRES_GM.values()))
     macros = set(re.findall(r"\^C\^C([^;]+);", "\n".join(mnu)))
-    ver("menú: %d comandos existen" % len(macros), sorted(macros - registrados), [])
+    ver("menú: %d comandos existen" % len(macros), sorted(macros - set(alias)), [])
+    ver("menú: todos con nombre GeoMar", sorted(m for m in macros if not (m.startswith("GM") or m == "GEOMAR")), [])
     for c in ("c:MEMOPRO", "c:MEMO_MENU", "memo:menu-zwcad", "memo:es-zwcad"):
         ver("cargador define %s" % c, ("(defun %s " % c) in cargador, True)
-    inst = open(os.path.join(CONT, "MemoPRO_Instalar.lsp"), encoding="cp1252").read()
+    inst = open(os.path.join(CONT, "GeoMar_Instalar.lsp"), encoding="cp1252").read()
     ver("instalador: rutas de soporte por ActiveX", "vla-put-SupportPath" in inst, True)
-    mnl = open(os.path.join(CONT, "MemoPRO_ZWCAD.mnl"), encoding="ascii").read()
+    mnl = open(os.path.join(CONT, "GeoMar_ZWCAD.mnl"), encoding="ascii").read()
     ver("MNL de ZWCAD carga el cargador", "MEMO_Cargador.lsp" in mnl, True)
-    mnl_ac = open(os.path.join(CONT, "MemoPRO.mnl"), encoding="ascii").read()
-    ver("MNL de AutoCAD busca junto al menú", "vla-get-MenuFileName" in mnl_ac and '"MemoPRO"' in mnl_ac, True)
-    ver("MNL de ZWCAD busca junto al menú", "vla-get-MenuFileName" in mnl and '"MemoPRO_ZW"' in mnl, True)
+    mnl_ac = open(os.path.join(CONT, "GeoMar.mnl"), encoding="ascii").read()
+    ver("MNL de AutoCAD busca junto al menú", "vla-get-MenuFileName" in mnl_ac and '"GeoMar"' in mnl_ac, True)
+    ver("MNL de ZWCAD busca junto al menú", "vla-get-MenuFileName" in mnl and '"GeoMar_ZW"' in mnl, True)
     ver("cargador usa la carpeta desde la que se cargó", "memo:*dir-cargador*" in cargador, True)
     for c in ("(defun memoi:diagnostico", "SECURELOAD", "TRUSTEDPATHS", "(defun memoi:copias"):
         ver("instalador: %s" % c, c in inst, True)
     # fichas de la cinta: sin WorkspaceBehavior, AutoCAD carga el CUIX pero no
     # las agrega al espacio de trabajo (no se ven)
-    rib = zipfile.ZipFile(os.path.join(CONT, "MemoPRO.cuix")).read("RibbonRoot.cui").decode("utf-8")
+    rib = zipfile.ZipFile(os.path.join(CONT, "GeoMar.cuix")).read("RibbonRoot.cui").decode("utf-8")
     fichas = re.findall(r"<RibbonTabSource\b[^>]*>", rib)
     ver("CUIX: %d fichas que AutoCAD agrega al espacio de trabajo" % len(fichas),
         [f for f in fichas if 'WorkspaceBehavior="AddTabOnly"' not in f], [])
     ver("CUIX: las fichas del catálogo", len(fichas), len(cat.FICHAS))
     # el espacio de trabajo recuerda la ficha por su UID: la ficha MemoPRO
     # usa el de "MemoPRO Estimaciones" de la 3.2.3, que el usuario ya veía
-    ver("CUIX: la ficha MemoPRO conserva el UID de la 3.2.3",
-        bool(re.search(r'Text="MemoPRO" UID="RBNU_900_8CA80"', fichas[0])), True)
+    ver("CUIX: la ficha GeoMar conserva el UID de la 3.2.3",
+        bool(re.search(r'Text="GeoMar" UID="RBNU_900_8CA80"', fichas[0])), True)
     n = [f[0] for f in cat.FICHAS]
     nombres_fichas = n[0] if len(n) == 1 else ", ".join(n[:-1]) + " y " + n[-1]
     ver("MEMO_MENU nombra las fichas reales", "Mostrar fichas > marque %s." % nombres_fichas in cargador, True)
-    cuix = zipfile.ZipFile(os.path.join(CONT, "MemoPRO.cuix"))
+    cuix = zipfile.ZipFile(os.path.join(CONT, "GeoMar.cuix"))
     uids = re.findall(r'\bUID="([^"]+)"', "\n".join(cuix.read(x).decode("utf-8") for x in cuix.namelist() if x.endswith(".cui")))
     ver("CUIX: %d UID sin repetir" % len(uids), sorted(u for u, k in Counter(uids).items() if k > 1), [])
 
@@ -200,7 +214,7 @@ def _sin_acentos(s):
 
 def _arbol_pop(z):
     """Menú desplegable de un CUIX: [comando | (submenú, [...])]."""
-    macros = {m.get("UID"): m.find(".//Command").text.replace("^C^C", "").strip()
+    macros = {m.get("UID"): antes(m.find(".//Command").text.replace("^C^C", "").strip())
               for m in ET.fromstring(z.read("MenuGroup.cui")).iter("MenuMacro")}
     pm = ET.fromstring(z.read("PopMenuRoot.cui"))
     menus = {p.get("UID"): p for p in pm.findall("PopMenu")}
@@ -235,7 +249,7 @@ def _arbol_mnu(lineas):
         cierres = 0
         while et.startswith("<-"):
             cierres, et = cierres + 1, et[2:]
-        pila[-1].append(re.match(r"\^C\^C([^;]+);", macro).group(1))
+        pila[-1].append(antes(re.match(r"\^C\^C([^;]+);", macro).group(1)))
         for _ in range(cierres):
             pila.pop()
     return raiz, len(pila)
@@ -277,12 +291,12 @@ def menu_original():
         planos.append((g, [c for c in cmds if isinstance(c, str)]))
         planos += [(s[0], s[1]) for s in cmds if isinstance(s, tuple)]
     ver("cinta: grupos en el orden del original (y MEMO)", [_sin_acentos(g) for g, _c, _m in grupos],
-        [g for g, _c in planos] + ["MEMO"])
+        [g for g, _c in planos] + ["GeoMar"])
     ver("cinta: botones a la vista = comandos del original", [(_sin_acentos(g), c) for g, c, _m in grupos[:-1]], planos)
 
     # CUIX generado: paneles, botones a la vista y al desplegar
-    z = zipfile.ZipFile(os.path.join(CONT, "MemoPRO.cuix"))
-    macros = {m.get("UID"): m.find(".//Command").text.replace("^C^C", "").strip()
+    z = zipfile.ZipFile(os.path.join(CONT, "GeoMar.cuix"))
+    macros = {m.get("UID"): antes(m.find(".//Command").text.replace("^C^C", "").strip())
               for m in ET.fromstring(z.read("MenuGroup.cui")).iter("MenuMacro")}
     rib = ET.fromstring(z.read("RibbonRoot.cui"))
     paneles = {p.get("UID"): p for p in rib.iter("RibbonPanelSource")}
@@ -305,7 +319,7 @@ def menu_original():
     def sin_mas(nodos):
         return [(_sin_acentos(n[0]), sin_mas(n[1])) if isinstance(n, tuple) else n
                 for n in nodos if not (isinstance(n, tuple) and n[0] == "Más comandos")]
-    ver("menú desplegable: grupos extra al final", [n[0] for n in arbol[len(orig):]], ["MEMO", "Otros comandos"])
+    ver("menú desplegable: grupos extra al final", [n[0] for n in arbol[len(orig):]], ["GeoMar", "Otros comandos"])
     ver("menú desplegable: igual que el original", sin_mas(arbol[:len(orig)]), orig)
 
     def mas_de(nodos, ruta=""):
@@ -320,18 +334,18 @@ def menu_original():
     ver("menú desplegable: Más comandos = lo nuevo de cada grupo", mas_de(arbol), {g: m for g, _c, m in grupos if m})
 
     # ZWCAD: el mismo menú
-    mnu = open(os.path.join(CONT, "MemoPRO_ZWCAD.mnu"), encoding="cp1252").read().splitlines()
+    mnu = open(os.path.join(CONT, "GeoMar_ZWCAD.mnu"), encoding="cp1252").read().splitlines()
     zw, abiertos = _arbol_mnu(mnu[mnu.index("***POP1") + 3: mnu.index("***TOOLBARS")])
     ver("ZWCAD: submenús cerrados", abiertos, 1)
     ver("ZWCAD: mismo menú que AutoCAD", zw, ["MEMOPRO"] + [n for n in arbol if n[0] != "Otros comandos"])
 
 
 def mnl():
-    """MemoPRO.mnl con ActiveX simulado: debe cargar el sistema aunque su
+    """GeoMar.mnl con ActiveX simulado: debe cargar el sistema aunque su
     carpeta no esté en las rutas de soporte (lo busca junto al menú)."""
     from minilisp import Sym, T
-    print("MemoPRO.mnl (minilisp, ActiveX simulado):")
-    texto = open(os.path.join(CONT, "MemoPRO.mnl"), encoding="ascii").read()
+    print("GeoMar.mnl (minilisp, ActiveX simulado):")
+    texto = open(os.path.join(CONT, "GeoMar.mnl"), encoding="ascii").read()
 
     def correr(existen=(), soporte=None, menu=None, cargado=False):
         L = Lisp()
@@ -347,7 +361,7 @@ def mnl():
             return None
 
         def item(_coleccion, nombre):
-            if menu is None or nombre.upper() != "MEMOPRO":
+            if menu is None or nombre.upper() != "GEOMAR":
                 raise RuntimeError("no existe el grupo")
             return "GRUPO"
 
@@ -365,20 +379,20 @@ def mnl():
             L.ev(forma)
         return cargados, L.get(Sym("MEMO:*DIR-CARGADOR*"))
 
-    c, d = correr(existen=[r"C:\B\Contents\MEMO_Cargador.lsp"], menu=r"C:\B\Contents\MemoPRO.cuix")
+    c, d = correr(existen=[r"C:\B\Contents\MEMO_Cargador.lsp"], menu=r"C:\B\Contents\GeoMar.cuix")
     ver("sin rutas de soporte: lo busca junto al menú", (c, d),
         ([r"C:\B\Contents/MEMO_Cargador.lsp"], r"C:\B\Contents"))
-    c, d = correr(soporte=r"C:\S\MEMO_Cargador.lsp", menu=r"C:\B\Contents\MemoPRO.cuix")
+    c, d = correr(soporte=r"C:\S\MEMO_Cargador.lsp", menu=r"C:\B\Contents\GeoMar.cuix")
     ver("sin cargador junto al menú: usa findfile", (c, d), ([r"C:\S\MEMO_Cargador.lsp"], r"C:\S"))
     c, d = correr(existen=[r"C:\B\Contents\MEMO_Cargador.lsp"], soporte=r"C:\VIEJA\MEMO_Cargador.lsp",
-                  menu=r"C:\B\Contents\MemoPRO.cuix")
+                  menu=r"C:\B\Contents\GeoMar.cuix")
     ver("copia vieja en rutas de soporte: usa la del menú", (c, d),
         ([r"C:\B\Contents/MEMO_Cargador.lsp"], r"C:\B\Contents"))
     c, d = correr(soporte=r"C:\S\MEMO_Cargador.lsp")
     ver("sin menú (ActiveX falla): usa findfile", (c, d), ([r"C:\S\MEMO_Cargador.lsp"], r"C:\S"))
     c, _d = correr(soporte=r"C:\S\MEMO_Cargador.lsp", cargado=True)
     ver("ya cargado: no vuelve a cargar", c, [])
-    c, _d = correr(menu=r"C:\B\Contents\MemoPRO.cuix")
+    c, _d = correr(menu=r"C:\B\Contents\GeoMar.cuix")
     ver("sin cargador junto al menú: no truena", c, [])
     c, _d = correr()
     ver("sin menú ni rutas: no truena", c, [])
@@ -426,7 +440,7 @@ def copias():
         L.ev(L.leer("(memo:aviso-copias)")[0])
         return "".join(salida)
 
-    pf = "C:/Program Files/Autodesk/ApplicationPlugins/MemoPRO.bundle/Contents"
+    pf = "C:/Program Files/Autodesk/ApplicationPlugins/GeoMar.bundle/Contents"
     vieja = "C:/Users/u/AppData/Roaming/Autodesk/ApplicationPlugins/MEMO_SISTEMA.bundle/Contents"
     ver("una sola copia: sin aviso", correr([(pf, "3.2.2")]), "")
     ver("misma versión (copia de %APPDATA%\\MemoPRO): sin aviso",
@@ -467,7 +481,7 @@ def menu():
 
     def correr(zw=False, cargado=False, activex=True, cmdload=True, apploading=False, atascado=False):
         L = Lisp()
-        g = "MEMOPRO_ZW" if zw else "MEMOPRO"
+        g = "GEOMAR_ZW" if zw else "GEOMAR"
         grupos = {g} if cargado else set()
         r = {"command": [], "getkword": 0, "menu_activex": 0, "barra": [], "vla_load": [], "texto": []}
         L.glob[Sym("MEMO:RAIZ")] = "C:/B/Contents"
@@ -492,7 +506,7 @@ def menu():
         def item(col, nombre):
             if col == "GRUPOS" and nombre.upper() == g and g in grupos:
                 return "GRUPO"
-            if col == "MENUS" and nombre.upper() == "MEMOPRO":
+            if col == "MENUS" and nombre.upper() == "GEOMAR":
                 return "POP"
             raise RuntimeError("no existe")
 
@@ -540,7 +554,7 @@ def menu():
     r = correr(apploading=True)
     ver("AutoCAD, APPLOAD, menú sin cargar: lo carga con ActiveX",
         (r["vla_load"], r["command"], r["cargado"], r["getkword"]),
-        ([r"C:\B\Contents\MemoPRO.cuix"], [], True, 0))
+        ([r"C:\B\Contents\GeoMar.cuix"], [], True, 0))
     r = correr(apploading=True, activex=False)
     ver("AutoCAD, APPLOAD, ActiveX falla: sin command, pide escribir MEMO_MENU",
         (r["command"], r["menu_activex"], r["cargado"], "MEMO_MENU" in r["texto"]), ([], 0, False, True))
@@ -556,7 +570,7 @@ def menu():
     # ZWCAD
     r = correr(zw=True, apploading=True)
     ver("ZWCAD, APPLOAD: carga con ActiveX, sin command",
-        (r["command"], r["cargado"], r["barra"]), ([], True, ["MemoPRO_ZW"]))
+        (r["command"], r["cargado"], r["barra"]), ([], True, ["GeoMar_ZW"]))
     r = correr(zw=True, apploading=True, activex=False)
     ver("ZWCAD, APPLOAD, ActiveX falla: sin command, pide escribir MEMO_MENU",
         (r["command"], r["menu_activex"], "MEMO_MENU" in r["texto"]), ([], 0, True))

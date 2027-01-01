@@ -1,13 +1,13 @@
 @echo off
 setlocal
-title MemoPRO - Instalador
+title GeoMar - Instalador
 echo ============================================================
-echo   MemoPRO - Instalacion para AutoCAD y ZWCAD (2018 o posterior)
+echo   GeoMar - Instalacion para AutoCAD y ZWCAD (2018 o posterior)
 echo ============================================================
 echo.
-set "ORIGEN=%~dp0MemoPRO.bundle"
+set "ORIGEN=%~dp0GeoMar.bundle"
 if not exist "%ORIGEN%\PackageContents.xml" (
-  echo No se encontro la carpeta MemoPRO.bundle junto a este archivo.
+  echo No se encontro la carpeta GeoMar.bundle junto a este archivo.
   echo Descomprima TODO el ZIP antes de ejecutar INSTALAR.bat
   pause
   exit /b 1
@@ -33,18 +33,19 @@ rem --- Perfil del usuario (no necesita administrador). Se hace ANTES de pedir
 rem     permisos: la ventana de administrador puede ser de otra cuenta y no
 rem     veria las copias viejas de este usuario.
 echo Perfil de usuario: quitando copias anteriores...
-for %%B in ("MemoPRO.bundle" "MEMO_SISTEMA.bundle") do call :borrar "%APPDATA%\Autodesk\ApplicationPlugins\%%~B"
+for %%B in ("GeoMar.bundle" "MemoPRO.bundle" "MEMO_SISTEMA.bundle") do call :borrar "%APPDATA%\Autodesk\ApplicationPlugins\%%~B"
 call :borrar "%APPDATA%\MemoPRO"
+call :borrar "%APPDATA%\GeoMar"
 if defined QUEDAN (
   echo.
   echo   No se pudo borrar una copia anterior ^(ver arriba^). Cierre las ventanas
   echo   que tengan abierta esa carpeta y vuelva a ejecutar INSTALAR.bat.
   pause
 )
-rem     copia para ZWCAD y para reparar AutoCAD (MemoPRO_Instalar.lsp)
-xcopy "%ORIGEN%\Contents" "%APPDATA%\MemoPRO\" /E /I /Q /Y >nul
-if not exist "%APPDATA%\MemoPRO\MEMO_Cargador.lsp" (
-  echo   ERROR al copiar a %APPDATA%\MemoPRO
+rem     copia para ZWCAD y para reparar AutoCAD (GeoMar_Instalar.lsp)
+xcopy "%ORIGEN%\Contents" "%APPDATA%\GeoMar\" /E /I /Q /Y >nul
+if not exist "%APPDATA%\GeoMar\MEMO_Cargador.lsp" (
+  echo   ERROR al copiar a %APPDATA%\GeoMar
   pause
 )
 echo.
@@ -61,7 +62,7 @@ echo No se dieron permisos de administrador.
 :usuario
 set "DESTINO=%APPDATA%\Autodesk\ApplicationPlugins"
 echo Se instala en su perfil de usuario. Al abrir AutoCAD le pedira permiso
-echo para cargar los LISP de MemoPRO: elija "Cargar siempre".
+echo para cargar los LISP de GeoMar: elija "Cargar siempre".
 goto seguir
 :admin
 set "DESTINO=%ProgramFiles%\Autodesk\ApplicationPlugins"
@@ -71,7 +72,7 @@ echo ^(ubicacion de confianza: AutoCAD no mostrara avisos de seguridad^).
 echo.
 echo Quitando copias anteriores de Program Files y ProgramData...
 for %%D in ("%ProgramFiles%\Autodesk\ApplicationPlugins" "%ProgramData%\Autodesk\ApplicationPlugins") do (
-  for %%B in ("MemoPRO.bundle" "MEMO_SISTEMA.bundle") do call :borrar "%%~D\%%~B"
+  for %%B in ("GeoMar.bundle" "MemoPRO.bundle" "MEMO_SISTEMA.bundle") do call :borrar "%%~D\%%~B"
 )
 if defined QUEDAN (
   echo.
@@ -80,15 +81,15 @@ if defined QUEDAN (
   echo.
 )
 if not exist "%DESTINO%" mkdir "%DESTINO%"
-xcopy "%ORIGEN%" "%DESTINO%\MemoPRO.bundle\" /E /I /Q /Y >nul
-if not exist "%DESTINO%\MemoPRO.bundle\Contents\MEMO_Cargador.lsp" (
-  echo ERROR al copiar los archivos a %DESTINO%\MemoPRO.bundle
+xcopy "%ORIGEN%" "%DESTINO%\GeoMar.bundle\" /E /I /Q /Y >nul
+if not exist "%DESTINO%\GeoMar.bundle\Contents\MEMO_Cargador.lsp" (
+  echo ERROR al copiar los archivos a %DESTINO%\GeoMar.bundle
   pause
   exit /b 1
 )
 echo.
-echo Instalado para AutoCAD en: %DESTINO%\MemoPRO.bundle
-if exist "%APPDATA%\MemoPRO\MEMO_Cargador.lsp" echo Copia para ZWCAD en:       %APPDATA%\MemoPRO
+echo Instalado para AutoCAD en: %DESTINO%\GeoMar.bundle
+if exist "%APPDATA%\GeoMar\MEMO_Cargador.lsp" echo Copia para ZWCAD en:       %APPDATA%\GeoMar
 
 rem --- Copias puestas a mano dentro de AutoCAD (carpeta Support): no se borran
 rem     solas (junto a ellas puede haber LISP del usuario), pero se avisan:
@@ -99,19 +100,19 @@ for /d %%A in ("%ProgramFiles%\Autodesk\AutoCAD *") do (
 )
 echo.
 echo ---------------------------- AUTOCAD ----------------------------
-echo   1. Abra AutoCAD: debe decir "MemoPRO ... listo en AutoCAD" y aparece la
-echo      ficha MemoPRO, con los grupos del menu Memo de antes.
+echo   1. Abra AutoCAD: debe decir "GeoMar ... listo en AutoCAD" y aparece la
+echo      ficha GeoMar, con los grupos del menu Memo de antes.
 echo   2. Si dice "ATENCION, hay copias anteriores": quite las carpetas que indica.
-echo   3. Una sola vez: MEMO_QUITAR_ANTERIOR y quite los LISP viejos de APPLOAD ^> Conjunto de inicio.
+echo   3. Una sola vez: GMQM y quite los LISP viejos de APPLOAD ^> Conjunto de inicio.
 echo   4. Si los comandos o el menu no cargan: escriba APPLOAD y cargue
-echo      %%APPDATA%%\MemoPRO\MemoPRO_Instalar.lsp  ^(revisa y repara^).
+echo      %%APPDATA%%\GeoMar\GeoMar_Instalar.lsp  ^(revisa y repara^).
 echo.
 echo ---------------------------- ZWCAD ------------------------------
 echo   Solo la primera vez (las actualizaciones ya no lo necesitan):
 echo   1. Abra ZWCAD y escriba APPLOAD
-echo   2. Cargue el archivo:  %%APPDATA%%\MemoPRO\MemoPRO_Instalar.lsp
+echo   2. Cargue el archivo:  %%APPDATA%%\GeoMar\GeoMar_Instalar.lsp
 echo      ^(o arrastrelo a la ventana del dibujo^)
-echo   3. Aparece el menu MemoPRO arriba. Escriba MEMOPRO para ver todos los comandos.
+echo   3. Aparece el menu GeoMar arriba. Escriba GEOMAR para ver todos los comandos.
 echo.
 pause
 exit /b 0
@@ -139,7 +140,7 @@ rem suelto en Support: se quita el archivo, nunca la carpeta de AutoCAD
 for %%P in ("%CARPETA%") do if /i "%%~nxP"=="Support" set "CARPETA=%~2"
 if not defined AMANO (
   echo.
-  echo ATENCION: hay copias viejas de MemoPRO o MEMO SISTEMA dentro de AutoCAD.
+  echo ATENCION: hay copias viejas de GeoMar, MemoPRO o MEMO SISTEMA dentro de AutoCAD.
   echo Pueden dejarlo detenido en el logo al abrir. Con AutoCAD cerrado, saque
   echo esto de ahi ^(muevalo, por ejemplo, al Escritorio; no lo borre si guardo
   echo ahi LISP suyos^):

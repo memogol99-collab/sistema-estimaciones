@@ -1,35 +1,44 @@
-# MemoPRO para AutoCAD y ZWCAD
+# GeoMar para AutoCAD y ZWCAD
+
+*(Antes MemoPRO.)*
 
 Rutinas LISP para estimaciones, secciones, topografía y batimetría, con **instalación en un paso** y un **menú de fichas con iconos**.
 
-![Ficha MemoPRO](docs/vista_previa_fichas.png)
+![Ficha GeoMar](docs/vista_previa_fichas.png)
 
 ## Instalar
 
 Funciona con **AutoCAD 2018 o posterior** (también Civil 3D y Map) y con **ZWCAD 2018 o posterior**, en **inglés o en español**.
 
-1. Descarga [`MemoPRO_bundle.zip`](MemoPRO_bundle.zip) y descomprímelo.
+1. Descarga [`GeoMar_bundle.zip`](GeoMar_bundle.zip) y descomprímelo.
 2. Cierra AutoCAD y ZWCAD.
-3. Doble clic en **`INSTALAR.bat`** y responde **Sí** cuando Windows pida permiso de administrador. Instala el bundle de AutoCAD en Program Files (ubicación de confianza: AutoCAD carga los LISP sin preguntar) y deja una copia para ZWCAD en `%APPDATA%\MemoPRO`. Si AutoCAD o ZWCAD están abiertos, espera a que los cierres.
+3. Doble clic en **`INSTALAR.bat`** y responde **Sí** cuando Windows pida permiso de administrador. Instala el bundle de AutoCAD en Program Files (ubicación de confianza: AutoCAD carga los LISP sin preguntar) y deja una copia para ZWCAD en `%APPDATA%\GeoMar`. Si AutoCAD o ZWCAD están abiertos, espera a que los cierres.
 
 **AutoCAD**
 
-4. Abre AutoCAD: aparece la ficha **MemoPRO**, con los grupos del menú *Memo* de antes y en el mismo orden. Si no aparece: escribe `_CUI` → a la izquierda, *Espacios de trabajo* → tu espacio actual → *Personalizar espacio de trabajo* → en *Archivos de personalización parcial*: MEMOPRO → *Cinta de opciones* → *Fichas* → marca **MemoPRO** → *Hecho* → *Aceptar*.
+4. Abre AutoCAD: aparece la ficha **GeoMar**, con los grupos del menú *Memo* de antes y en el mismo orden. Si no aparece: escribe `_CUI` → a la izquierda, *Espacios de trabajo* → tu espacio actual → *Personalizar espacio de trabajo* → en *Archivos de personalización parcial*: GEOMAR → *Cinta de opciones* → *Fichas* → marca **GeoMar** → *Hecho* → *Aceptar*.
 5. **Sólo la primera vez**, si tenías el `Memo.cuix` anterior:
-   - Escribe `MEMO_QUITAR_ANTERIOR`.
+   - Escribe `GMQM`.
    - Quita los LISP viejos del *Conjunto de inicio* de `APPLOAD`.
-6. **Si los comandos o el menú no cargan:** escribe `APPLOAD` y carga `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp`. Revisa la instalación, la repara y muestra un diagnóstico; si aun así no funciona, presiona F2 y envía una captura de ese texto.
-7. **Si al abrir dice *ATENCIÓN, hay copias anteriores de MemoPRO instaladas*** (o vuelve a salir *MEMO SISTEMA 2.5.2*): cierra AutoCAD y borra las carpetas que indica. La de tu perfil se abre con **Win + R** → `%APPDATA%\Autodesk\ApplicationPlugins`.
+6. **Si los comandos o el menú no cargan:** escribe `APPLOAD` y carga `%APPDATA%\GeoMar\GeoMar_Instalar.lsp`. Revisa la instalación, la repara y muestra un diagnóstico; si aun así no funciona, presiona F2 y envía una captura de ese texto.
+7. **Si al abrir dice *ATENCIÓN, hay copias anteriores de GeoMar instaladas*** (o vuelve a salir *MEMO SISTEMA 2.5.2*): cierra AutoCAD y borra las carpetas que indica. La de tu perfil se abre con **Win + R** → `%APPDATA%\Autodesk\ApplicationPlugins`.
 8. **Si AutoCAD se queda en el logo al abrir:** suele ser una copia vieja puesta a mano dentro de la carpeta de AutoCAD. Ciérralo desde el Administrador de tareas y ejecuta de nuevo `INSTALAR.bat`: al final dice qué carpetas sacar de ahí (muévelas en lugar de borrarlas si guardaste ahí LISP tuyos).
 
 **ZWCAD** (sólo la primera vez)
 
-4. Escribe `APPLOAD` y carga `%APPDATA%\MemoPRO\MemoPRO_Instalar.lsp` (o arrástralo a la ventana del dibujo).
-5. Aparecen el menú **MemoPRO** y la barra de herramientas **MemoPRO**. Las barras de cada grupo (*MemoPRO Textos*, *MemoPRO Secciones*...) se muestran con clic derecho sobre cualquier barra → *MemoPRO_ZW*. ZWCAD no tiene las fichas de la cinta del MemoPRO: usa el menú, las barras o el comando **`MEMOPRO`**.
+4. Escribe `APPLOAD` y carga `%APPDATA%\GeoMar\GeoMar_Instalar.lsp` (o arrástralo a la ventana del dibujo).
+5. Aparecen el menú **GeoMar** y la barra de herramientas **GeoMar**. Las barras de cada grupo (*GeoMar Textos*, *GeoMar Secciones*...) se muestran con clic derecho sobre cualquier barra → *GeoMar_ZW*. ZWCAD no tiene las fichas de la cinta del GeoMar: usa el menú, las barras o el comando **`GEOMAR`**.
 
-**En ambos:** en un dibujo nuevo ejecuta `MEMO_VERIFICAR`: debe decir *Todo correcto*.
+**En ambos:** en un dibujo nuevo ejecuta `GMVR`: debe decir *Todo correcto*.
 
 Para actualizar, vuelve a ejecutar `INSTALAR.bat`; tu configuración se conserva (en ZWCAD no hace falta repetir el paso 4).
+
+## Novedades 4.0: GeoMar
+
+* **MemoPRO ahora se llama GeoMar.** Paquete `GeoMar.bundle`, ficha y menú **GeoMar**, barras *GeoMar* en ZWCAD. `INSTALAR.bat` borra las copias de MemoPRO, y al abrir AutoCAD o ZWCAD se quita solo el menú MemoPRO si seguía cargado.
+* **Cada comando con un nombre GeoMar: `GM` + dos letras** que dicen lo que hace (por ejemplo `GMBD` Bacheo, `GMTC` Tabla de colores, `GMXI` Importar XYZ, `GMSP` PIT). La lista completa, por grupo y con el nombre de antes: [`docs/GeoMar_Comandos.md`](docs/GeoMar_Comandos.md). El menú, la cinta, la ayuda (`GMAY`) y el cuadro de todos los comandos (`GEOMAR`) usan los nombres nuevos; **los nombres de antes siguen funcionando escritos**.
+* Los 13 comandos repetidos (`XYZ`, `P-Z`, `CCN`, `MLL`...) ya no tienen nombre GeoMar ni están en el menú; siguen funcionando escritos.
+* **ESON** (Etiquetar sondajes) pasó al menú: Hidrografía, junto a PIT y Reducir sondajes.
 
 ## Novedades 3.2.20
 

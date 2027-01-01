@@ -35,7 +35,7 @@ sys.path.insert(0, AQUI)
 from minilisp import Lisp, Sym, T  # noqa: E402
 import catalogo  # noqa: E402
 
-MALLA = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Topografia", "MP_MallaPuntos.lsp")
+MALLA = os.path.join(os.path.dirname(AQUI), "GeoMar.bundle", "Contents", "LISP", "Topografia", "MP_MallaPuntos.lsp")
 
 FALLAS = []
 

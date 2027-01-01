@@ -29,7 +29,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from minilisp import Func, Lisp, Sym, T  # noqa: E402
 
-XYZ = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Batimetria", "XYZ_Tools.lsp")
+XYZ = os.path.join(os.path.dirname(AQUI), "GeoMar.bundle", "Contents", "LISP", "Batimetria", "XYZ_Tools.lsp")
 
 FALLAS = []
 

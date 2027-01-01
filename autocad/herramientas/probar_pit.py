@@ -30,7 +30,7 @@ from probar_xyz import Ename, campo, dot  # noqa: E402
 
 RAIZ = os.path.dirname(AQUI)
 FUENTE = os.path.join(RAIZ, "fuente", "PIT_PuntoInsTexto.lsp")
-BUNDLE = os.path.join(RAIZ, "MemoPRO.bundle", "Contents", "LISP", "Batimetria", "PIT_PuntoInsTexto.lsp")
+BUNDLE = os.path.join(RAIZ, "GeoMar.bundle", "Contents", "LISP", "Batimetria", "PIT_PuntoInsTexto.lsp")
 LSP = BUNDLE if os.path.exists(BUNDLE) and "PIT 6.1" in open(BUNDLE, encoding="cp1252").read() else FUENTE
 FALLAS = []
 ANCHO = 0.8          # ancho de cada letra / altura, en el textbox simulado

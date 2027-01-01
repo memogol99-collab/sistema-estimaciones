@@ -27,7 +27,7 @@ from probar_xyz import Ename, campo  # noqa: E402
 from minilisp import Sym  # noqa: E402
 from probar_xyz import dot  # noqa: E402
 
-LSP = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Topografia", "CCN_CurvasNivel.lsp")
+LSP = os.path.join(os.path.dirname(AQUI), "GeoMar.bundle", "Contents", "LISP", "Topografia", "CCN_CurvasNivel.lsp")
 FALLAS = []
 T = Sym("T")
 

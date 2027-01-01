@@ -32,7 +32,7 @@ from minilisp import Sym  # noqa: E402
 from probar_xyz import Abortar, Ename, campo, dot  # noqa: E402
 
 FUENTE = os.path.join(os.path.dirname(AQUI), "fuente", "HYP_LineasBordes.lsp")
-LSP = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Batimetria", "HYP_LineasBordes.lsp")
+LSP = os.path.join(os.path.dirname(AQUI), "GeoMar.bundle", "Contents", "LISP", "Batimetria", "HYP_LineasBordes.lsp")
 FALLAS = []
 T = Sym("T")
 
@@ -231,9 +231,9 @@ def bundle():
     datos = open(LSP, "rb").read()
     fuente = open(FUENTE, encoding="utf-8").read().replace("\r\n", "\n").replace("\n", "\r\n").encode("cp1252")
     cab = ("Origen: @fuente/HYP_LineasBordes.lsp" in datos.decode("latin-1")
-           and datos.startswith((";;; MemoPRO %s - archivo generado" % version).encode()))
+           and datos.startswith((";;; GeoMar %s - archivo generado" % version).encode()))
     chk(cab and datos.endswith(fuente) and datos.count(b"\n") == datos.count(b"\r\n"),
-        "el archivo del bundle (MemoPRO %s) está al día con fuente/HYP_LineasBordes.lsp, en ANSI y con CRLF" % version)
+        "el archivo del bundle (GeoMar %s) está al día con fuente/HYP_LineasBordes.lsp, en ANSI y con CRLF" % version)
 
 
 def py(x):

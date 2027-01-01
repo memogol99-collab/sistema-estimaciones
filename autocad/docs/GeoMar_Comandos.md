@@ -1,4 +1,4 @@
-# GeoMar: comandos con GM + dos letras (propuesta 3)
+# GeoMar 4.0: comandos con GM + dos letras
 
 Cada comando es **GM + dos letras** de lo que hace, sin tomar en cuenta los nombres de
 antes. La primera letra agrupa la familia, así se adivinan:
@@ -14,8 +14,8 @@ antes. La primera letra agrupa la familia, así se adivinan:
 | **A** | Áreas · **H** hatch · **T** tablas · **Q** quitar · **V** vistas · **Y** layouts |
 | **I** | Insertar (bloques, puntos) · **M** mostrar · **O** ortofoto/imagen · **Z** valor Z |
 
-Ningún comando de AutoCAD o ZWCAD empieza con GM. Los nombres de antes pueden seguir
-funcionando un tiempo como atajos, si así lo quieres.
+Ningún comando de AutoCAD o ZWCAD empieza con GM. Los nombres de antes siguen
+funcionando escritos; el menú, la cinta y la ayuda usan los nombres GM.
 
 ## Textos
 

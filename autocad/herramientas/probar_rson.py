@@ -30,7 +30,7 @@ from minilisp import Sym  # noqa: E402
 from probar_xyz import Ename, campo, dot  # noqa: E402
 
 FUENTE = os.path.join(os.path.dirname(AQUI), "fuente", "RSON_ReducirSondajes.lsp")
-LSP = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Batimetria", "RSON_ReducirSondajes.lsp")
+LSP = os.path.join(os.path.dirname(AQUI), "GeoMar.bundle", "Contents", "LISP", "Batimetria", "RSON_ReducirSondajes.lsp")
 FALLAS = []
 T = Sym("T")
 ANCHO = 0.8          # ancho de cada letra / altura, en el textbox simulado

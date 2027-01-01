@@ -79,6 +79,7 @@ ARCHIVOS = [
     ("LISP_NubePuntos/perfil_transversal.lsp",                 "Batimetria/PERFIL_Transversal.lsp",          ["getfiled-c"]),
     ("@fuente/BNP_BordesNube.lsp",                            "Batimetria/BNP_BordesNube.lsp",              []),   # 3.2.12 (lleva su copia de la red de MEMO_MallaTIN)
     ("@fuente/HYP_LineasBordes.lsp",                          "Batimetria/HYP_LineasBordes.lsp",            []),   # 3.2.16: líneas .LNW y bordes .BRD de HYPACK
+    ("@fuente/ESON_EtiquetarSondajes.lsp",                    "Batimetria/ESON_EtiquetarSondajes.lsp",      []),   # GeoMar 4.0: etiquetar sondajes
     ("@fuente/RSON_ReducirSondajes.lsp",                      "Batimetria/RSON_ReducirSondajes.lsp",        []),   # 3.2.18: reducir sondajes dibujados
     ("@fuente/TCOLOR_TablaColores.lsp",                       "Batimetria/TCOLOR_TablaColores.lsp",         []),   # 3.2.19: tabla de colores para todos
     # --- Bloques -----------------------------------------------------------
@@ -295,6 +296,17 @@ CATEGORIAS = {
 }
 
 # ---------------------------------------------------------------------------
+# Nombres GeoMar (GM + dos letras): el menú, la cinta y la ayuda usan éstos;
+# el cargador define cada uno como atajo al comando de antes (ver nombres_gm.py).
+from nombres_gm import NOMBRES as NOMBRES_GM  # noqa: E402
+
+
+def gm(c):
+    """Nombre GeoMar de un comando (o el mismo si no tiene)."""
+    return NOMBRES_GM.get(c, c)
+
+
+# ---------------------------------------------------------------------------
 # Comandos:  COMANDO -> (etiqueta corta, descripción/tooltip, glifo, categoría)
 # ---------------------------------------------------------------------------
 COMANDOS = {
@@ -392,7 +404,7 @@ COMANDOS = {
     "-TCOLOR":      ("Tabla de colores (línea de comandos)", "TCOLOR en la línea de comandos: Tabla, Rango, Z, Usar, Lista y Leyenda.", "tabla_color", "curvas"),
     "TCOLOR":       ("Tabla de colores", "Elige la tabla de colores (.HCF de HYPACK) que usan todos los comandos que colorean por elevación o profundidad: COLZ, XYZ-Tools, MALLA-PUNTOS, CPEC y ECN. Rango: el mismo estilo de colores con otro mínimo, máximo e intervalo. También lista las bandas y dibuja la leyenda.", "tabla_color", "curvas"),
     # Curvas
-    "COLZ":         ("Color por Z",      "Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de MemoPRO o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).", "curvas", "curvas"),
+    "COLZ":         ("Color por Z",      "Colorea curvas, puntos y textos por elevación o profundidad, con las paletas de GeoMar o una tabla de color de HYPACK (.HCF); también guarda la tabla como .HCF (no modifica geometría).", "curvas", "curvas"),
     "CCN":          ("Color curvas",     "Nombre anterior de COLZ.", "curvas", "curvas"),
     "CCNT":         ("Color curvas (T)", "Alias de CCN.", "curvas", "curvas"),
     "CCNAYUDA":     ("Ayuda CCN",        "Ayuda de CCN.", "ayuda", "curvas"),
@@ -430,6 +442,7 @@ COMANDOS = {
     "RORTO":        ("Recortar ortofoto", "Recorta una ortofoto del dibujo con un polígono y guarda un archivo nuevo sólo con lo recortado, sin perder calidad (TIF, JP2, PNG o JPG); la original no se modifica. Usa GDAL (QGIS u OSGeo4W).", "orto_recorte", "imagen"),
     "BNP":          ("Bordes de nube",   "Borde exterior e islas de una nube de puntos (POINT), como en una superficie de Civil 3D: quita los triángulos con lados más largos que la longitud máxima y dibuja polilíneas cerradas 2D o 3D.", "borde", "puntos"),
     "BORDESNUBE":   ("Bordes de nube",   "Igual que BNP.", "borde", "puntos"),
+    "ESON":         ("Etiquetar sondajes", "Pone a cada punto la etiqueta de su sondaje, como en un plano de sondas: profundidad o Z, decimales, decimal más chico (con punto o de carta), lugar, rotación, capas por intervalo o por banda de la tabla de colores, color; al volver a etiquetar reemplaza las anteriores.", "texto", "xyz"),
     "RSON":         ("Reducir sondajes", "Reduce sondajes ya dibujados (puntos con su etiqueta, etiquetas solas y bloques con atributo): sin encimar etiquetas para el plano, del más somero al más profundo, o uno por celda. Los quitados van a una capa _ELIMINADOS apagada o se borran.", "reducir", "xyz"),
     "LNWP":         ("Líneas paralelas", "Líneas planeadas de HYPACK paralelas a un eje (línea o polilínea): separación, lado, cantidad, nombres; se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.", "lineas_par", "hypack"),
     "LNWT":         ("Transversales",    "Líneas planeadas de HYPACK transversales a un eje, nombradas con su cadenamiento (0+020); se pueden recortar o ajustar al borde de un polígono y exportar a .LNW.", "lineas_trans", "hypack"),
@@ -462,9 +475,9 @@ COMANDOS = {
     "MBACHEO":      ("Flujo bacheo",     "Bacheo paso a paso: Dibujar > Numerar > Cotar > Hatch > Exportar.", "rect", "bacheo"),
     # MEMO (definidos en el cargador)
     "MEMOPRO":      ("Todos los comandos", "Cuadro con todos los comandos por grupo y con buscador: elige uno y se ejecuta (útil en ZWCAD, que no tiene las fichas).", "lista", "memo"),
-    "MEMO_AYUDA":   ("Ayuda",            "Lista todos los comandos del MemoPRO por categoría.", "ayuda", "memo"),
-    "MEMO_MENU":    ("Mostrar menú",     "Carga el menú MemoPRO si no está cargado: fichas en AutoCAD; menú y barras de herramientas en ZWCAD.", "ayuda", "memo"),
-    "MEMO_INFO":    ("Info",             "Muestra versión, carpeta y archivos cargados del MemoPRO.", "info", "memo"),
+    "MEMO_AYUDA":   ("Ayuda",            "Lista todos los comandos de GeoMar por categoría.", "ayuda", "memo"),
+    "MEMO_MENU":    ("Mostrar menú",     "Carga el menú GeoMar si no está cargado: fichas en AutoCAD; menú y barras de herramientas en ZWCAD.", "ayuda", "memo"),
+    "MEMO_INFO":    ("Info",             "Muestra versión, carpeta y archivos cargados de GeoMar.", "info", "memo"),
     "MEMO_QUITAR_ANTERIOR": ("Quitar menú viejo", "Descarga el menú anterior 'MEMO' (Memo.cuix) para que no se duplique.", "limpiar", "memo"),
     "MEMO_CONFIG":  ("Configurar",       "Anchos de tablas, espesor de bacheo, uso del portapapeles, etc.", "engrane", "memo"),
     "MEMO_VERIFICAR": ("Verificar",      "Carga todos los archivos y comprueba que cada comando exista (usar en un dibujo nuevo).", "lista", "memo"),
@@ -477,7 +490,7 @@ COMANDOS = {
 COMANDOS_CARGADOR = ["MEMOPRO", "MEMO_AYUDA", "MEMO_MENU", "MEMO_INFO", "MEMO_QUITAR_ANTERIOR", "MEMO_VERIFICAR", "MEMO_COMPILAR"]
 
 # ---------------------------------------------------------------------------
-# Menú: la ficha MemoPRO de la cinta y el menú desplegable MemoPRO, en el
+# Menú: la ficha GeoMar de la cinta y el menú desplegable GeoMar, en el
 # orden del menú "Memo" original (originales/MEMO_SISTEMA/Memo.cuix).
 #   FICHAS = [(ficha, keytip, [(grupo, visibles, mas), ...])]
 #   visibles: lo que tenía el menú original, en su orden
@@ -489,7 +502,7 @@ COMANDOS_CARGADOR = ["MEMOPRO", "MEMO_AYUDA", "MEMO_MENU", "MEMO_INFO", "MEMO_QU
 # Un comando puede estar en dos grupos (AH y CCN, como en el original).
 # ---------------------------------------------------------------------------
 FICHAS = [
-    ("MemoPRO", "MP", [
+    ("GeoMar", "GM", [
         ("Textos", ["CTB", ["ALIT", "PTE", "UL"], ["PS", "RTT", "IPT"], ["COR", "CORM", "ST"], ["CTAF"]],
                    ["CTE", "CTP", "CTN", "STV", "CTX", "COR2", "PREFSUFIND", "SETPREFSUF"]),
         ("Secciones", ["ELTN", ["R00", "MAREA", "HA"], ["AS", "AC", "EA"], ["AH"]],
@@ -504,12 +517,12 @@ FICHAS = [
                        ["IORTO", "RORTO", "UPPA", "EXPORTAR-PUNTOS", "TCOLOR", "CPEC", "ECN-P", "ECN-M", "ECN-ETIQ", "ECN-ETIQM",
                         "ECN-RECOLOR", "ECN-DUPLICADOS", "ECN-CONFIG", "ECN-DESHACER", "ECN-LISTA"]),
         # 3.2.20: Hidrografía junta Nube de Puntos y Batimetría del menú original
-        ("Hidrografía", ["IXYZ", ["PZ", "XYZU", "EXYZ"], ["PIT", "PERFIL", "RSON"], ["TCOLOR", "COLZ", "BNP"],
-                         ["LNWP", "LNWT", "RLNW"], ["ILNW", "ELNW"], ["IBRD", "EBRD"]],
-                        ["X-Y", "XYZLOTES", "XYZBORRAR", "XYZAYUDA", "XYZ", "P-Z", "IZ", "OZ", "ZM"]),
+        ("Hidrografía", ["IXYZ", ["PZ", "XYZU", "EXYZ"], ["PIT", "ESON", "RSON"], ["TCOLOR", "COLZ", "BNP"],
+                         ["LNWP", "LNWT", "RLNW"], ["ILNW", "ELNW"], ["IBRD", "EBRD"], ["PERFIL"]],
+                        ["X-Y", "XYZLOTES", "XYZBORRAR", "XYZAYUDA", "IZ", "OZ", "ZM"]),
         ("Bloques", ["IBM", "IBC"],
                     ["IBCZ", "ARBOLES", "RAP", "DES", "IBPV", "IBTM", "CFE", "VERBLOQUES", "VERCAPAS", "CONFIGESCALAS"]),
-        ("MEMO", ["MEMOPRO", ["MEMO_AYUDA", "MEMO_CONFIG", "MEMO_INFO"]],
+        ("GeoMar", ["MEMOPRO", ["MEMO_AYUDA", "MEMO_CONFIG", "MEMO_INFO"]],
                  ["MEMO_VERIFICAR", "MEMO_COMPILAR", "MEMO_QUITAR_ANTERIOR", "MEMO_MENU"]),
     ]),
 ]

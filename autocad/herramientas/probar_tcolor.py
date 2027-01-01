@@ -27,7 +27,7 @@ from probar_ccn import tabla_sintetica  # noqa: E402
 from probar_xyz import Ename, campo, dot  # noqa: E402
 
 RAIZ = os.path.dirname(AQUI)
-LISP = os.path.join(RAIZ, "MemoPRO.bundle", "Contents", "LISP")
+LISP = os.path.join(RAIZ, "GeoMar.bundle", "Contents", "LISP")
 LIB = os.path.join(LISP, "Sistema", "MEMO_Lib.lsp")
 ARCH = {
     "TCOLOR": os.path.join(LISP, "Batimetria", "TCOLOR_TablaColores.lsp"),

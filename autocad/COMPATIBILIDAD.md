@@ -1,4 +1,4 @@
-# Compatibilidad AutoCAD / ZWCAD - MemoPRO 3.2.20
+# Compatibilidad AutoCAD / ZWCAD - GeoMar 4.0.0
 
 > Archivo generado por `herramientas/construir_bundle.py` (no editar a mano).
 
@@ -7,7 +7,7 @@
 | Programa | Versiones | Idioma | Instalación |
 |---|---|---|---|
 | AutoCAD | 2018 o posterior | inglés, español u otro | `INSTALAR.bat` (bundle con fichas de cinta) |
-| ZWCAD | 2018 o posterior | inglés o español | `INSTALAR.bat` y una vez `MemoPRO_Instalar.lsp` dentro de ZWCAD (menú y barras de herramientas) |
+| ZWCAD | 2018 o posterior | inglés o español | `INSTALAR.bat` y una vez `GeoMar_Instalar.lsp` dentro de ZWCAD (menú y barras de herramientas) |
 
 ## Cambios automáticos en todas las rutinas
 
@@ -151,5 +151,5 @@ depende del programa o del idioma. Los originales en `originales/` no se tocan.
 
 ## Revisión final
 
-Archivos revisados: 53. Errores: 0. Avisos: 0.
+Archivos revisados: 54. Errores: 0. Avisos: 0.
 

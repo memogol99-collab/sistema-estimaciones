@@ -1,18 +1,18 @@
 # -*- coding: utf-8 -*-
 """
-Genera el paquete MemoPRO.bundle a partir de autocad/originales.
+Genera el paquete GeoMar.bundle a partir de autocad/originales.
 
     python construir_bundle.py
 
 Produce:
-  autocad/MemoPRO.bundle/
+  autocad/GeoMar.bundle/
       PackageContents.xml           -> lo lee AutoCAD al arrancar (Autoloader)
       Contents/MEMO_Cargador.lsp    -> UN solo cargador con carga bajo demanda
-      Contents/MemoPRO.cuix         -> ficha MemoPRO (Ribbon) + menú desplegable
-      Contents/MemoPRO.mnl          -> se carga junto con el CUIX (respaldo)
+      Contents/GeoMar.cuix         -> ficha GeoMar (Ribbon) + menú desplegable
+      Contents/GeoMar.mnl          -> se carga junto con el CUIX (respaldo)
       Contents/Iconos/*.png         -> iconos 16 y 32 px
       Contents/LISP/<categoría>/*.lsp
-  autocad/MemoPRO_bundle.zip   -> todo lo anterior + instaladores .bat
+  autocad/GeoMar_bundle.zip   -> todo lo anterior + instaladores .bat
 
 Requiere Python 3.8+ y Pillow (pip install pillow).
 """
@@ -32,15 +32,15 @@ import iconos
 import compat  # noqa: E402
 import copiar_tin  # noqa: E402
 
-VERSION = "3.2.20"
+VERSION = "4.0.0"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(AQUI)                       # autocad/
 ORIG = os.path.join(BASE, "originales", "MEMO_SISTEMA")
-BUNDLE = os.path.join(BASE, "MemoPRO.bundle")
+BUNDLE = os.path.join(BASE, "GeoMar.bundle")
 CONT = os.path.join(BUNDLE, "Contents")
-MENU = "MemoPRO"
-MENU_ZW = "MemoPRO_ZWCAD"        # menú clásico (MNU) para ZWCAD
-GRUPO_ZW = "MemoPRO_ZW"          # su grupo de menú (distinto del CUIX de AutoCAD)
+MENU = "GeoMar"
+MENU_ZW = "GeoMar_ZWCAD"        # menú clásico (MNU) para ZWCAD
+GRUPO_ZW = "GeoMar_ZW"          # su grupo de menú (distinto del CUIX de AutoCAD)
 
 MAX_SIMBOLO = 32
 SIMB = r"[\w\-*:!?.$&]"   # caracteres válidos en un símbolo AutoLISP
@@ -271,7 +271,7 @@ MALLA_PUNTOS_TIN = [
      '    (foreach p mpt:*cuadro*\n'
      '      (if (not (equal (mpt:pct (memo:cfg (car p))) (mpt:pct (cdr p)) 1e-9))\n'
      '        (memo:cfg-set (car p) (cdr p)))))\n'),
-    ('MALLA DE PUNTOS v4.7 + MEMO (entre curvas)', 'MALLA DE PUNTOS v4.7 + MemoPRO ' + VERSION + ' (puntos o curvas)'),
+    ('MALLA DE PUNTOS v4.7 + MEMO (entre curvas)', 'MALLA DE PUNTOS v4.7 + GeoMar ' + VERSION + ' (puntos o curvas)'),
     ('  (princ (strcat "\\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))\n',
      '  (princ (strcat "\\n  Distancia X: " (rtos mp-dx 2 2) "  Y: " (rtos mp-dy 2 2)))\n'
      '  (princ (strcat "\\n  Interpolar desde: "\n'
@@ -1149,7 +1149,7 @@ def leer_fuente(origen):
 
 def escribir_lisp(destino, texto, origen, parches):
     nl = "\r\n"
-    cab = (";;; MemoPRO %s - archivo generado por construir_bundle.py%s"
+    cab = (";;; GeoMar %s - archivo generado por construir_bundle.py%s"
            ";;; Origen: %s%s" % (VERSION, nl, origen.encode("ascii", "replace").decode(), nl))
     if parches:
         cab += ";;; Parches aplicados: %s%s" % (", ".join(parches), nl)
@@ -1306,7 +1306,7 @@ def ascii_lisp(s):
 
 
 CARGADOR = r""";;; =====================================================================
-;;;  MEMO_Cargador.lsp  -  MemoPRO @VERSION@
+;;;  MEMO_Cargador.lsp  -  GeoMar @VERSION@
 ;;;  ARCHIVO GENERADO: no editar a mano; edite herramientas/catalogo.py
 ;;;
 ;;;  Un solo cargador para todos los LISP. NO carga los @NARCH@ archivos al
@@ -1365,15 +1365,17 @@ CARGADOR = r""";;; =============================================================
     (if (setq pos (vl-string-search ";" txt))
       (setq dirs (cons (substr txt 1 pos) dirs) txt (substr txt (+ pos 2)))
       (setq dirs (cons txt dirs) txt "")))
-  ;; carpeta desde la que se cargó este archivo (MemoPRO.mnl o MemoPRO_Instalar.lsp)
+  ;; carpeta desde la que se cargó este archivo (GeoMar.mnl o GeoMar_Instalar.lsp)
   (if (= (type memo:*dir-cargador*) 'STR) (setq dirs (cons memo:*dir-cargador* dirs)))
   (if memo:*zw*
-    ;; ZWCAD: la copia que deja INSTALAR.bat en %APPDATA%\MemoPRO
-    (if (getenv "APPDATA") (setq dirs (cons (strcat (getenv "APPDATA") "/MemoPRO") dirs)))
+    ;; ZWCAD: la copia que deja INSTALAR.bat en %APPDATA%\GeoMar
+    (if (getenv "APPDATA")
+      (foreach b '("/GeoMar" "/MemoPRO")        ; la actual y la de MemoPRO (anterior)
+        (setq dirs (cons (strcat (getenv "APPDATA") b) dirs))))
     ;; AutoCAD: los bundles del Autoloader
     (foreach e '("APPDATA" "ProgramFiles" "ProgramData")
       (if (getenv e)
-        (foreach b '("MemoPRO.bundle" "MEMO_SISTEMA.bundle")   ; nombre actual y el anterior
+        (foreach b '("GeoMar.bundle" "MemoPRO.bundle" "MEMO_SISTEMA.bundle")   ; nombre actual y los anteriores
           (setq dirs (cons (strcat (getenv e) "/Autodesk/ApplicationPlugins/" b "/Contents") dirs))))))
   (foreach d dirs
     (setq d (vl-string-right-trim "/" (vl-string-translate "\\" "/" d)))
@@ -1392,14 +1394,14 @@ CARGADOR = r""";;; =============================================================
 
 ;; Copias de versión anterior: pueden trabar el arranque del programa. Se
 ;; avisa cuáles son y qué carpeta quitar. Las de la misma versión (la copia
-;; de %APPDATA%\MemoPRO que deja INSTALAR.bat) no se avisan: no estorban.
+;; de %APPDATA%\GeoMar que deja INSTALAR.bat) no se avisan: no estorban.
 (defun memo:aviso-copias (/ viejas)
   (setq viejas (vl-remove-if-not
                  '(lambda (c) (< (memo:ver-num (caddr c)) (memo:ver-num (caddr memo:*mejor*))))
                  memo:*copias*))
   (if viejas
     (progn
-      (princ "\nMEMO: ATENCIÓN, hay copias anteriores de MemoPRO instaladas:")
+      (princ "\nMEMO: ATENCIÓN, hay copias anteriores de GeoMar instaladas:")
       (foreach c memo:*copias*
         (princ (strcat "\n   versión " (if (= (caddr c) "0") "anterior a 2.5.2" (caddr c)) "  " (cadr c))))
       (princ (strcat "\n   Se usa la " (caddr memo:*mejor*) ". Las anteriores pueden trabar el arranque de "
@@ -1426,7 +1428,7 @@ CARGADOR = r""";;; =============================================================
         (setq memo:raiz (findfile "MEMO_Cargador.lsp"))
         (if memo:raiz
           (setq memo:raiz (vl-string-translate "\\" "/" (vl-filename-directory memo:raiz))))))
-    (setq memo:archivos-cargados nil memo:num-comandos 0 memo:*mapa* nil memo:*stubs* nil memo:*ya-definidos* nil
+    (setq memo:archivos-cargados nil memo:num-comandos 0 memo:*mapa* nil memo:*stubs* nil memo:*alias* nil memo:*ya-definidos* nil
           memo:*envueltos* nil memo:*marca-abierta* nil)
     (setq memo:dir-fas (strcat (vl-string-translate "\\" "/" (cond ((getenv "APPDATA")) ((getvar "TEMPPREFIX")) ("C:/")))
                                "/MEMO_SISTEMA/FAS/"))
@@ -1481,6 +1483,13 @@ CARGADOR = r""";;; =============================================================
         (setq memo:*stubs* (cons (cons cmd (vl-princ-to-string (eval sym))) memo:*stubs*))
         (setq memo:num-comandos (1+ memo:num-comandos))))
 
+;; Nombre GeoMar (GM + dos letras) como atajo al comando de antes: se
+    ;; resuelve al usarse, así sirve igual con el stub o con el comando ya
+    ;; cargado y envuelto
+    (defun memo:alias (nuevo viejo)
+      (eval (list 'defun (read (strcat "C:" nuevo)) nil (list (read (strcat "C:" viejo)))))
+      (setq memo:*alias* (cons (cons nuevo viejo) memo:*alias*)))
+
     ;; T si el comando todavía es el stub (su archivo no lo definió)
     (defun memo:es-stub-p (cmd / s)
       (and (setq s (assoc cmd memo:*stubs*))
@@ -1492,13 +1501,23 @@ CARGADOR = r""";;; =============================================================
         (if (vl-catch-all-error-p (vl-catch-all-apply 'load (list (memo:ruta "@LIB@"))))
           (princ "\nMEMO: no se pudo cargar la biblioteca MEMO_Lib."))
 @AUTOLOADS@
+@ALIAS@
         (setq memo:*mapa* (reverse memo:*mapa*))
         (if memo:*reemplazando*
           (princ (strcat "\nMEMO: se reemplazó la versión " memo:*reemplazando* " cargada antes por la " memo:version ".")))
         (memo:aviso-copias)
+        ;; 4.0: el menú MemoPRO (el de antes de GeoMar) se descarga solo, con
+        ;; ActiveX (sin comandos: esto corre al cargar el menú)
+        (foreach g '("MemoPRO" "MemoPRO_ZW")
+          (if (and (menugroup g)
+                   (not (vl-catch-all-error-p
+                          (vl-catch-all-apply
+                            '(lambda () (vla-Unload (vla-Item (vla-get-MenuGroups (vlax-get-acad-object)) g)))
+                            nil))))
+            (princ (strcat "\nGeoMar: se quitó el menú anterior " g "."))))
         ;; menús de versiones anteriores cargados con CUILOAD (quedan guardados)
-        (if (and (not memo:*zw*) (vl-some 'menugroup '("MEMO" "MEMO_SISTEMA")))
-          (princ "\nMEMO: sigue cargado el menú anterior (MEMO o MEMO_SISTEMA). Para quitarlo escriba una vez MEMO_QUITAR_ANTERIOR."))
+        (if (vl-some 'menugroup '("MEMO" "MEMO_SISTEMA" "MemoPRO" "MemoPRO_ZW"))
+          (princ "\nGeoMar: sigue cargado un menú anterior (MemoPRO, MEMO o MEMO_SISTEMA). Para quitarlo escriba una vez GMQM."))
         (if memo:*ya-definidos*
           (progn
             (princ "\nMEMO: otro LISP cargado antes ya definía estos comandos; se usa la versión MEMO:")
@@ -1506,9 +1525,9 @@ CARGADOR = r""";;; =============================================================
             (foreach c (reverse memo:*ya-definidos*) (princ (strcat c " ")))
             (princ "\n      (revise APPLOAD > Conjunto de inicio y quite los LISP viejos)")))
         (setq memo:cargado T)
-        (princ (strcat "\nMemoPRO " memo:version " listo en " (if memo:*zw* "ZWCAD" "AutoCAD") ": " (itoa memo:num-comandos)
+        (princ (strcat "\nGeoMar " memo:version " listo en " (if memo:*zw* "ZWCAD" "AutoCAD") ": " (itoa memo:num-comandos)
                        " comandos" (if memo:usar-fas " (compilados)" "")
-                       ". Escriba MEMOPRO para elegir un comando o MEMO_AYUDA para ver la lista.")))
+                       ". Escriba GEOMAR para elegir un comando o GMAY para ver la lista.")))
       (princ "\nMEMO: no se encontró MEMO_Cargador.lsp en las rutas de soporte."))))
 
 ;;; ---------------------------------------------------------------------
@@ -1516,15 +1535,15 @@ CARGADOR = r""";;; =============================================================
 ;;; ---------------------------------------------------------------------
 (defun c:MEMO_AYUDA ()
   (textscr)
-  (princ (strcat "\n========== MemoPRO " memo:version " =========="))
+  (princ (strcat "\n========== GeoMar " memo:version " =========="))
 @AYUDA@
   (princ "\n\nComandos renombrados por chocar con tu acad.pgp:")
 @RENOMBRES@
-  (princ "\n\nTip: pase el cursor sobre los botones de MemoPRO en la cinta para ver la descripción.")
+  (princ "\n\nTip: pase el cursor sobre los botones de GeoMar en la cinta para ver la descripción.")
   (princ))
 
 (defun c:MEMO_INFO ()
-  (princ (strcat "\nMemoPRO " memo:version "  en " (if memo:*zw* "ZWCAD" "AutoCAD")
+  (princ (strcat "\nGeoMar " memo:version "  en " (if memo:*zw* "ZWCAD" "AutoCAD")
                  " (" (vl-princ-to-string (getvar "ACADVER")) ")"))
   (princ (strcat "\nCarpeta: " (if memo:raiz memo:raiz "(no encontrada)")))
   (princ "\nCopias instaladas:")
@@ -1552,7 +1571,7 @@ CARGADOR = r""";;; =============================================================
   (setq old (getvar "CMDECHO"))
   (setvar "CMDECHO" 0)
   (setq n 0)
-  (foreach g '("MEMO" "MEMO_SISTEMA")      ; menús de versiones anteriores
+  (foreach g '("MEMO" "MEMO_SISTEMA" "MemoPRO" "MemoPRO_ZW")      ; menús de versiones anteriores
     (if (menugroup g)
       (progn (command (if memo:*zw* "_.MENUUNLOAD" "_.CUIUNLOAD") g) (setq n (1+ n))
              (princ (strcat "\nMenú anterior " g " descargado.")))))
@@ -1570,9 +1589,9 @@ CARGADOR = r""";;; =============================================================
     '(lambda ()
        (setq acad (vlax-get-acad-object)
              menus (vla-get-Menus (vla-Item (vla-get-MenuGroups acad) 0)))
-       (if (vl-catch-all-error-p (setq menu (vl-catch-all-apply 'vla-Item (list menus "MemoPRO"))))
+       (if (vl-catch-all-error-p (setq menu (vl-catch-all-apply 'vla-Item (list menus "GeoMar"))))
          (progn
-           (setq menu (vla-Add menus "MemoPRO"))
+           (setq menu (vla-Add menus "GeoMar"))
            (foreach sec memo:*menu-def*
              (setq sub (vla-AddSubMenu menu (vla-get-Count menu) (car sec)))
              (foreach it (cdr sec)
@@ -1601,12 +1620,12 @@ CARGADOR = r""";;; =============================================================
     nil))
 
 ;;; ¿Se puede usar (command) y preguntar? No mientras hay otro comando
-;;; activo: por ejemplo, cuando MemoPRO_Instalar.lsp se carga con APPLOAD
+;;; activo: por ejemplo, cuando GeoMar_Instalar.lsp se carga con APPLOAD
 ;;; y su ventana sigue abierta. Entonces el menú se carga sólo con ActiveX.
 (defun memo:linea-libre () (= 0 (getvar "CMDACTIVE")))
 
-;;; ZWCAD: menú clásico MemoPRO_ZWCAD.mnu (menú desplegable y barras de
-;;; herramientas con iconos). Con el menú se carga MemoPRO_ZWCAD.mnl, que
+;;; ZWCAD: menú clásico GeoMar_ZWCAD.mnu (menú desplegable y barras de
+;;; herramientas con iconos). Con el menú se carga GeoMar_ZWCAD.mnl, que
 ;;; carga este sistema en cada dibujo.
 (defun memo:menu-zwcad (/ mnu old libre n)
   (setq mnu (vl-string-translate "/" "\\" (strcat memo:raiz "/@MENUZW@.mnu"))
@@ -1635,16 +1654,16 @@ CARGADOR = r""";;; =============================================================
        ((not libre)
         (princ "\nPara cargar el menú: cierre esta ventana (APPLOAD) y escriba MEMO_MENU."))
        (T
-        (princ "\n*** ZWCAD no pudo cargar el menú. Se crea el menú desplegable MemoPRO con ActiveX. ***")
+        (princ "\n*** ZWCAD no pudo cargar el menú. Se crea el menú desplegable GeoMar con ActiveX. ***")
         (memo:menu-activex)))))
   (if (menugroup "@GRUPOZW@")
     (progn
       (memo:menu-en-barra "@GRUPOZW@")
       (vl-catch-all-apply 'setvar '("MENUBAR" 1))
-      (princ "\nArriba, en la barra de menús, está el menú MemoPRO.")
+      (princ "\nArriba, en la barra de menús, está el menú GeoMar.")
       (princ "\nBarras de herramientas: clic derecho sobre cualquier barra > @GRUPOZW@ >")
-      (princ "\n  MemoPRO y una barra por grupo del menú (@BARRASZW@).")
-      (princ "\nEl comando MEMOPRO abre un cuadro con todos los comandos.")))
+      (princ "\n  GeoMar y una barra por grupo del menú (@BARRASZW@).")
+      (princ "\nEl comando GEOMAR abre un cuadro con todos los comandos.")))
   (princ))
 
 ;;; Carga y muestra el menú MEMO (fichas y menú desplegable)
@@ -1704,7 +1723,7 @@ CARGADOR = r""";;; =============================================================
         (progn
           (vl-catch-all-apply 'setvar '("MENUBAR" 1))
           (princ "\nSe activó la barra de menús clásica (para quitarla: MENUBAR y 0).")))
-      (princ "\nMenú MemoPRO cargado. Arriba, en la barra de menús, debe verse el menú MemoPRO.")
+      (princ "\nMenú GeoMar cargado. Arriba, en la barra de menús, debe verse el menú GeoMar.")
       (princ "\nSi @LAS_FICHAS@ no @APARECE@ en la cinta:")
       (princ "\n  1. Clic derecho sobre la cinta > Mostrar fichas > marque @FICHAS@.")
       (princ "\n  2. Si no @ESTA@ en esa lista: escriba _CUI > a la izquierda, Espacios de trabajo > su espacio actual >")
@@ -1781,7 +1800,7 @@ CARGADOR = r""";;; =============================================================
 (defun c:MEMOPRO (/ dcl r it)
   (setq dcl (memo:dcl-abrir
               (list "memopro : dialog {"
-                    (strcat "  label = \"MemoPRO " memo:version " - Todos los comandos\";")
+                    (strcat "  label = \"GeoMar " memo:version " - Todos los comandos\";")
                     "  : row {"
                     "    : list_box { key = \"grupos\"; label = \"Grupo\"; width = 24; height = 20; }"
                     "    : column {"
@@ -1796,10 +1815,10 @@ CARGADOR = r""";;; =============================================================
                     "  }"
                     "}")))
   (cond
-    ((not dcl) (princ "\nNo se pudo crear el cuadro de MemoPRO (carpeta temporal)."))
+    ((not dcl) (princ "\nNo se pudo crear el cuadro de GeoMar (carpeta temporal)."))
     ((not (new_dialog "memopro" (car dcl)))
      (memo:dcl-cerrar dcl)
-     (princ "\nNo se pudo abrir el cuadro de MemoPRO."))
+     (princ "\nNo se pudo abrir el cuadro de GeoMar."))
     (T
      (start_list "grupos")
      (foreach sec memo:*menu-def* (add_list (car sec)))
@@ -1816,7 +1835,7 @@ CARGADOR = r""";;; =============================================================
      (memo:dcl-cerrar dcl)
      (if (and (= r 1) (setq it (nth memo:*lz-cmd* memo:*lz-vista*)))
        (progn
-         (princ (strcat "\nMemoPRO: " (cadr it)))
+         (princ (strcat "\nGeoMar: " (cadr it)))
          (memo:llamar (cadr it))))))
   (princ))
 
@@ -1852,13 +1871,13 @@ CARGADOR = r""";;; =============================================================
 
 
 INSTALADOR = r""";;; =====================================================================
-;;;  MemoPRO_Instalar.lsp  -  MemoPRO @VERSION@
-;;;  Instala, revisa y repara MemoPRO desde dentro del programa:
+;;;  GeoMar_Instalar.lsp  -  GeoMar @VERSION@
+;;;  Instala, revisa y repara GeoMar desde dentro del programa:
 ;;;   - ZWCAD 2018 o posterior: instalación (una sola vez);
 ;;;   - AutoCAD 2018 o posterior: si el menú o los comandos no cargan.
 ;;;  Uso:
 ;;;   1. Ejecute INSTALAR.bat.
-;;;   2. Escriba APPLOAD y cargue este archivo (está en %APPDATA%\MemoPRO
+;;;   2. Escriba APPLOAD y cargue este archivo (está en %APPDATA%\GeoMar
 ;;;      y en el bundle), o arrástrelo a la ventana del dibujo.
 ;;;  Muestra qué hay instalado y qué está cargado, agrega la carpeta a las
 ;;;  rutas de soporte (y, en AutoCAD, a las de confianza, para que no pida
@@ -1883,16 +1902,16 @@ INSTALADOR = r""";;; ===========================================================
 
 ;; Copias que deja INSTALAR.bat, de la preferida a la última.
 ;;  AutoCAD: el bundle en Program Files (ubicación de confianza), en
-;;  ProgramData y en el perfil del usuario; después %APPDATA%\MemoPRO.
-;;  ZWCAD: %APPDATA%\MemoPRO.
+;;  ProgramData y en el perfil del usuario; después %APPDATA%\GeoMar.
+;;  ZWCAD: %APPDATA%\GeoMar.
 (defun memoi:copias (zw / res)
   (foreach d (append
                (if (not zw)
                  (mapcar '(lambda (e)
                             (if (getenv e)
-                              (strcat (getenv e) "\\Autodesk\\ApplicationPlugins\\MemoPRO.bundle\\Contents")))
+                              (strcat (getenv e) "\\Autodesk\\ApplicationPlugins\\GeoMar.bundle\\Contents")))
                          '("ProgramFiles" "ProgramData" "APPDATA")))
-               (list (if (getenv "APPDATA") (strcat (getenv "APPDATA") "\\MemoPRO"))))
+               (list (if (getenv "APPDATA") (strcat (getenv "APPDATA") "\\GeoMar"))))
     (if (and d (findfile (strcat d "\\MEMO_Cargador.lsp")))
       (setq res (cons d res))))
   (reverse res))
@@ -1903,7 +1922,7 @@ INSTALADOR = r""";;; ===========================================================
   (cond
     ((setq f (findfile "MEMO_Cargador.lsp"))
      (vl-filename-directory f))
-    ((setq f (getfiled "MemoPRO: indique dónde está MEMO_Cargador.lsp" "" "lsp" 0))
+    ((setq f (getfiled "GeoMar: indique dónde está MEMO_Cargador.lsp" "" "lsp" 0))
      (if (= (strcase (vl-filename-base f)) "MEMO_CARGADOR") (vl-filename-directory f)))))
 
 ;; Agrega carpetas al final de las rutas de soporte (sin repetirlas)
@@ -1942,11 +1961,11 @@ INSTALADOR = r""";;; ===========================================================
                      (if (and (numberp v) (= 0 (logand v 2)))
                        "  (AutoCAD no carga los bundles al iniciar: escriba APPAUTOLOAD y ponga 14)"
                        "")))))
-  (princ "\nCopias de MemoPRO:")
+  (princ "\nCopias de GeoMar:")
   (if copias
     (foreach d copias (princ (strcat "\n   " (memoi:version d) "  " d)))
     (princ "\n   ninguna en las carpetas de INSTALAR.bat"))
-  (setq g (if zw "MemoPRO_ZW" "MemoPRO")
+  (setq g (if zw "GeoMar_ZW" "GeoMar")
         f (vl-catch-all-apply
             '(lambda () (vla-get-MenuFileName (vla-Item (vla-get-MenuGroups (vlax-get-acad-object)) g)))
             nil))
@@ -1957,14 +1976,14 @@ INSTALADOR = r""";;; ===========================================================
                            ", carpeta " (vl-princ-to-string memo:raiz))
                    "NO cargados"))))
 
-(defun c:MEMOPRO_INSTALAR (/ zw copias d res)
+(defun c:GEOMAR_INSTALAR (/ zw copias d res)
   (setq zw (memoi:zwcad-p)
         copias (memoi:copias zw))
-  (princ (strcat "\n=== MemoPRO @VERSION@: instalación y revisión en " (if zw "ZWCAD" "AutoCAD") " ==="))
+  (princ (strcat "\n=== GeoMar @VERSION@: instalación y revisión en " (if zw "ZWCAD" "AutoCAD") " ==="))
   (memoi:diagnostico zw copias)
   (setq d (if copias (car copias) (memoi:otra-carpeta)))
   (if (not d)
-    (princ "\n\nNo se encontró MemoPRO. Ejecute primero INSTALAR.bat.")
+    (princ "\n\nNo se encontró GeoMar. Ejecute primero INSTALAR.bat.")
     (progn
       (princ (strcat "\n\nSe usa la copia de: " d))
       (if (memoi:rutas (list d (strcat d "\\Iconos") (strcat d "\\Plantillas")))
@@ -1975,7 +1994,7 @@ INSTALADOR = r""";;; ===========================================================
       (if (not zw)
         (progn
           (foreach c (if copias copias (list d)) (memoi:confianza c))
-          (princ "\nCarpetas de confianza: listas (AutoCAD ya no pide permiso para cargar MemoPRO).")))
+          (princ "\nCarpetas de confianza: listas (AutoCAD ya no pide permiso para cargar GeoMar).")))
       (if (or (not memo:cargado) (/= memo:version "@VERSION@"))
         (progn
           (setq memo:cargado nil memo:*dir-cargador* d)
@@ -1985,17 +2004,17 @@ INSTALADOR = r""";;; ===========================================================
       (if memo:cargado
         (progn
           (c:MEMO_MENU)
-          (princ "\n\nListo. Escriba MEMOPRO para ver todos los comandos.")
+          (princ "\n\nListo. Escriba GEOMAR para ver todos los comandos.")
           (if zw
             (progn
-              (princ "\nMemoPRO se cargará solo al abrir cada dibujo (lo carga el menú).")
-              (princ "\nSi al abrir otro dibujo no aparece 'MemoPRO listo', agregue MEMO_Cargador.lsp")
+              (princ "\nGeoMar se cargará solo al abrir cada dibujo (lo carga el menú).")
+              (princ "\nSi al abrir otro dibujo no aparece 'GeoMar listo', agregue MEMO_Cargador.lsp")
               (princ "\nal Conjunto de inicio (APPLOAD > Conjunto de inicio > Contenido)."))
-            (princ "\nAl volver a abrir AutoCAD debe aparecer 'MemoPRO @VERSION@ listo en AutoCAD'.")))
+            (princ "\nAl volver a abrir AutoCAD debe aparecer 'GeoMar @VERSION@ listo en AutoCAD'.")))
         (princ "\n*** No se pudieron cargar los comandos. Presione F2 y envíe una captura de este texto. ***"))))
   (princ))
 
-(c:MEMOPRO_INSTALAR)
+(c:GEOMAR_INSTALAR)
 """
 
 
@@ -2004,10 +2023,15 @@ def construir_instalador():
     if not parentesis_balanceados(texto):
         raise SystemExit("Instalador desbalanceado")
     texto = texto.replace("\r\n", "\n").replace("\n", "\r\n")
-    open(os.path.join(CONT, "MemoPRO_Instalar.lsp"), "wb").write(texto.encode("cp1252"))
+    open(os.path.join(CONT, "GeoMar_Instalar.lsp"), "wb").write(texto.encode("cp1252"))
 
 
 def construir_cargador(mapa):
+    definidos = {c for _d, cmds in mapa for c in cmds} | set(cat.COMANDOS_CARGADOR) | {"MEMO_CONFIG"}
+    alias = ["        (memo:alias %s %s)" % (lisp_str(n), lisp_str(v)) for v, n in cat.NOMBRES_GM.items() if v in definidos]
+    faltan = sorted(v for v in cat.NOMBRES_GM if v not in definidos)
+    if faltan:
+        raise SystemExit("nombres_gm: estos comandos no existen: %s" % faltan)
     autoloads = []
     for destino, cmds in mapa:
         if cmds:
@@ -2020,16 +2044,16 @@ def construir_cargador(mapa):
             ayuda.append("  (princ %s)" % lisp_str("\n  -- " + panel))
             for c in cmds_de(items) + mas:
                 desc = cat.COMANDOS[c][1]
-                ayuda.append("  (princ %s)" % lisp_str("\n   %-16s %s" % (c, desc)))
+                ayuda.append("  (princ %s)" % lisp_str("\n   %-8s %s" % (cat.gm(c), desc)))
     ren = ["  (princ %s)" % lisp_str("\n   %-5s -> %-22s (tu alias %s)" % (v, n, a))
            for v, (n, a) in cat.RENOMBRADOS.items()]
     menudef = []
     for _t, panel, items, mas in grupos():
         menudef.append("  (%s %s)" % (lisp_str(panel), " ".join(
-            "(%s %s %s)" % (lisp_str(con_comando(cat.COMANDOS[c][0], c)), lisp_str(c), lisp_str(cat.COMANDOS[c][1]))
+            "(%s %s %s)" % (lisp_str(con_comando(cat.COMANDOS[c][0], c)), lisp_str(cat.gm(c)), lisp_str(cat.COMANDOS[c][1]))
             for c in cmds_de(items) + mas)))
     texto = (CARGADOR.replace("@VERSION@", VERSION).replace("@MENUDEF@", "\n".join(menudef)).replace("@NARCH@", str(len(mapa)))
-             .replace("@CFG@", "\n".join(cfg)).replace("@AUTOLOADS@", "\n".join(autoloads))
+             .replace("@CFG@", "\n".join(cfg)).replace("@AUTOLOADS@", "\n".join(autoloads)).replace("@ALIAS@", "\n".join(alias))
              .replace("@AYUDA@", "\n".join(ayuda)).replace("@RENOMBRES@", "\n".join(ren))
              .replace("@LIB@", cat.BIBLIOTECA[1][:-4]).replace("@MENU@", MENU)
              .replace("@FICHAS@", nombres_fichas())
@@ -2069,9 +2093,9 @@ MNL = r""";;; @ARCHIVO@.mnl - @PROGRAMA@ lo carga junto con @ARCHIVO@.@EXT@ (en 
         (setq memo:*dir-cargador* (vl-filename-directory memo:*mnl-f*))
         (setq memo:*mnl-f* (vl-catch-all-apply 'load (list memo:*mnl-f*)))
         (if (vl-catch-all-error-p memo:*mnl-f*)
-          (princ (strcat "\nMemoPRO: error al cargar MEMO_Cargador.lsp: "
+          (princ (strcat "\nGeoMar: error al cargar MEMO_Cargador.lsp: "
                          (vl-catch-all-error-message memo:*mnl-f*)))))
-      (princ "\nMemoPRO: no se encuentra MEMO_Cargador.lsp junto al menu @GRUPO@."))
+      (princ "\nGeoMar: no se encuentra MEMO_Cargador.lsp junto al menu @GRUPO@."))
     (setq memo:*mnl-f* nil)))
 (princ)
 """
@@ -2113,8 +2137,8 @@ def nombres_fichas():
 def barras_zwcad():
     """(grupo, comandos) de las barras de herramientas de ZWCAD: una por
     grupo, con los botones que el panel muestra en la cinta. Los de MEMO ya
-    están en la barra MemoPRO."""
-    return [(panel, cmds_de(items)) for _t, panel, items, _m in grupos() if panel != "MEMO"]
+    están en la barra GeoMar."""
+    return [(panel, cmds_de(items)) for _t, panel, items, _m in grupos() if panel != "GeoMar"]
 
 
 def arbol_menu():
@@ -2164,9 +2188,11 @@ def revisar_fichas():
 
 
 def con_comando(et, c):
-    """'Etiqueta (CMD)' para menús, sin repetir el comando si la etiqueta
-    ya lo trae (por ejemplo 'Áreas (MAREA)')."""
-    return et if et.rstrip().endswith("(%s)" % c) else "%s (%s)" % (et, c)
+    """'Etiqueta (GMxx)' para menús, con el nombre GeoMar del comando (sin
+    repetir el comando de antes si la etiqueta lo trae, como 'Áreas (MAREA)')."""
+    if et.rstrip().endswith("(%s)" % c):
+        et = et.rstrip()[:-len(c) - 2].rstrip()
+    return "%s (%s)" % (et, cat.gm(c))
 
 
 def _mnu_texto(t):
@@ -2179,16 +2205,16 @@ def _mnu_id(prefijo, cmd):
 
 
 def construir_mnu_zwcad(dueño):
-    """MemoPRO_ZWCAD.mnu: el menú desplegable MemoPRO (el mismo que el de
-    AutoCAD, como el menú Memo original), la barra MemoPRO visible y una
-    barra oculta por grupo. ZWCAD carga MemoPRO_ZWCAD.mnl junto con el menú."""
+    """GeoMar_ZWCAD.mnu: el menú desplegable GeoMar (el mismo que el de
+    AutoCAD, como el menú Memo original), la barra GeoMar visible y una
+    barra oculta por grupo. ZWCAD carga GeoMar_ZWCAD.mnl junto con el menú."""
     validos = set(dueño) | set(cat.COMANDOS_CARGADOR)
-    t = ["//  %s.mnu - MemoPRO %s para ZWCAD (menú clásico)" % (MENU_ZW, VERSION),
+    t = ["//  %s.mnu - GeoMar %s para ZWCAD (menú clásico)" % (MENU_ZW, VERSION),
          "//  Archivo generado por construir_bundle.py: no editar a mano.",
-         "//  Se carga con MEMO_MENU (o con MemoPRO_Instalar.lsp).",
+         "//  Se carga con MEMO_MENU (o con GeoMar_Instalar.lsp).",
          "***MENUGROUP=%s" % GRUPO_ZW, "", "***POP1", "**MEMOPRO_POP",
-         "ID_ZW_MEMOPRO [Memo&PRO]",
-         "ID_ZP_MEMOPRO [Todos los comandos... (MEMOPRO)]^C^CMEMOPRO;",
+         "ID_ZW_MEMOPRO [Geo&Mar]",
+         "ID_ZP_MEMOPRO [Todos los comandos... (GEOMAR)]^C^CGEOMAR;",
          "              [--]"]
     ayudas, usados = [("ID_ZP_MEMOPRO", cat.COMANDOS["MEMOPRO"][1])], {"ID_ZP_MEMOPRO"}
     lineas = []  # [identificador, prefijo, etiqueta, macro]
@@ -2207,7 +2233,7 @@ def construir_mnu_zwcad(dueño):
                     ident = "%s_%d" % (base, n)
                     n += 1
                 usados.add(ident)
-                lineas.append([ident, "", con_comando(cat.COMANDOS[h][0], h), "^C^C%s;" % h])
+                lineas.append([ident, "", con_comando(cat.COMANDOS[h][0], h), "^C^C%s;" % cat.gm(h)])
                 ayudas.append((ident, cat.COMANDOS[h][1]))
         lineas[-1][1] += "<-"
 
@@ -2226,12 +2252,12 @@ def construir_mnu_zwcad(dueño):
                 continue
             ib = _mnu_id(ident.replace("TB_", "TBB_"), c)
             t.append('%s [_Button("%s", "%s", "%s")]^C^C%s;' % (
-                ib, _mnu_texto(con_comando(cat.COMANDOS[c][0], c)), nombre_icono(c, 16), nombre_icono(c, 32), c))
+                ib, _mnu_texto(con_comando(cat.COMANDOS[c][0], c)), nombre_icono(c, 16), nombre_icono(c, 32), cat.gm(c)))
             ayudas.append((ib, cat.COMANDOS[c][1]))
 
-    barra("MemoPRO", "TB_MEMOPRO", "_Show", 120, ["MEMOPRO", "MEMO_AYUDA", "MEMO_CONFIG", "MEMO_INFO"])
+    barra("GeoMar", "TB_MEMOPRO", "_Show", 120, ["MEMOPRO", "MEMO_AYUDA", "MEMO_CONFIG", "MEMO_INFO"])
     for i, (grupo, cmds) in enumerate(barras_zwcad()):
-        barra("MemoPRO " + grupo, "TB_MEMOPRO_%d" % i, "_Hide", 160 + 30 * i, [c for c in cmds if c in validos])
+        barra("GeoMar " + grupo, "TB_MEMOPRO_%d" % i, "_Hide", 160 + 30 * i, [c for c in cmds if c in validos])
     t += ["", "***HELPSTRINGS"]
     for ident, desc in ayudas:
         t.append("%s [%s]" % (ident, _mnu_texto(desc)))
@@ -2245,7 +2271,7 @@ def construir_mnu_zwcad(dueño):
 # ---------------------------------------------------------------------------
 AVISO = """<?xml version="1.0" encoding="utf-8"?>
 <!--
-Archivo generado por construir_bundle.py (MemoPRO %s).
+Archivo generado por construir_bundle.py (GeoMar %s).
 Para cambiar el menu edite autocad/herramientas/catalogo.py y vuelva a generar.
 -->
 """ % VERSION
@@ -2280,9 +2306,9 @@ def raiz_vacia(nombre):
     return AVISO + "<%s %s />\n" % (nombre, NS)
 
 
-# La ficha MemoPRO conserva el UID de la ficha "MemoPRO Estimaciones" de la
+# La ficha GeoMar conserva el UID de la ficha "GeoMar Estimaciones" de la
 # 3.2.3: en un espacio de trabajo donde ya estaba, sigue apareciendo.
-UID_FICHA = {"MemoPRO": "MemoPRO Estimaciones"}
+UID_FICHA = {"GeoMar": "MemoPRO Estimaciones"}
 
 
 def construir_cuix(dueño):
@@ -2305,7 +2331,7 @@ def construir_cuix(dueño):
             raise SystemExit("Falta describir %s en COMANDOS" % c)
 
     # --- MenuGroup (macros) ---
-    mg = [AVISO, '<MenuGroup %s Name="%s" DisplayName="MemoPRO">' % (NS, MENU), '  <MacroGroup Name="MEMO">']
+    mg = [AVISO, '<MenuGroup %s Name="%s" DisplayName="GeoMar">' % (NS, MENU), '  <MacroGroup Name="MEMO">']
     for c in todos:
         et, desc, _g, _cat = cat.COMANDOS[c]
         mg.append('    <MenuMacro UID="%s">' % uid("MMU", c))
@@ -2313,7 +2339,7 @@ def construir_cuix(dueño):
         mg.append('        <Revision MajorVersion="16" MinorVersion="2" UserVersion="1" />')
         mg.append("        " + REV)
         mg.append('        <Name xlate="true" UID="%s">%s</Name>' % (uid("XLS", "n" + c), escape(con_comando(et, c))))
-        mg.append("        <Command>^C^C%s</Command>" % escape(c))
+        mg.append("        <Command>^C^C%s</Command>" % escape(cat.gm(c)))
         mg.append('        <HelpString xlate="true" UID="%s">%s</HelpString>' % (uid("XLS", "h" + c), escape(desc)))
         mg.append('        <SmallImage Name=%s />' % quoteattr(nombre_icono(c, 16)))
         mg.append('        <LargeImage Name=%s />' % quoteattr(nombre_icono(c, 32)))
@@ -2509,21 +2535,21 @@ def construir_cuix(dueño):
 # ---------------------------------------------------------------------------
 def construir_package():
     pc = """<?xml version="1.0" encoding="utf-8"?>
-<!-- MemoPRO %(v)s - Autoloader de AutoCAD 2018 o posterior (R22.0 en adelante).
-     En ZWCAD no se usa este archivo: vea LEEME.txt (MemoPRO_Instalar.lsp).
-     Copie la carpeta MemoPRO.bundle a:
+<!-- GeoMar %(v)s - Autoloader de AutoCAD 2018 o posterior (R22.0 en adelante).
+     En ZWCAD no se usa este archivo: vea LEEME.txt (GeoMar_Instalar.lsp).
+     Copie la carpeta GeoMar.bundle a:
        %%ProgramFiles%%\\Autodesk\\ApplicationPlugins   (recomendado, ubicación de confianza)
        o %%APPDATA%%\\Autodesk\\ApplicationPlugins       (sin permisos de administrador)
      y reinicie AutoCAD. No hace falta APPLOAD, CUILOAD ni Startup Suite. -->
 <ApplicationPackage SchemaVersion="1.0" AutodeskProduct="AutoCAD" ProductType="Application"
-    Name="MemoPRO" AppVersion="%(v)s" Author="MEMO"
+    Name="GeoMar" AppVersion="%(v)s" Author="MEMO"
     Description="Rutinas LISP para estimaciones, secciones, topografía y batimetría con menú de fichas."
     AppNameSpace="memo.sistema" HelpFile="./Contents/LEEME.txt"
     ProductCode="{%(pc)s}" UpgradeCode="{%(uc)s}">
   <CompanyDetails Name="MEMO" />
   <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R22.0"
       SupportPath="./Contents;./Contents/Iconos;./Contents/Plantillas" />
-  <Components Description="MemoPRO">
+  <Components Description="GeoMar">
     <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R22.0" />
     <ComponentEntry AppName="MEMO_Menu" Version="%(v)s" ModuleName="./Contents/%(m)s.cuix"
         AppDescription="Menú MEMO con fichas e iconos" LoadOnAutoCADStartup="True" />
@@ -2532,32 +2558,32 @@ def construir_package():
   </Components>
 </ApplicationPackage>
 """ % {"v": VERSION, "m": MENU,
-       "pc": str(uuid.uuid5(uuid.NAMESPACE_URL, "memopro-product-" + VERSION)).upper(),
-       "uc": str(uuid.uuid5(uuid.NAMESPACE_URL, "memo-sistema-upgrade")).upper()}
+       "pc": str(uuid.uuid5(uuid.NAMESPACE_URL, "geomar-product-" + VERSION)).upper(),
+       "uc": str(uuid.uuid5(uuid.NAMESPACE_URL, "geomar-upgrade")).upper()}
     import xml.dom.minidom
     xml.dom.minidom.parseString(pc.encode("utf-8"))
     open(os.path.join(BUNDLE, "PackageContents.xml"), "wb").write(pc.encode("utf-8"))
 
 
 def construir_leeme(mapa):
-    t = ["MemoPRO %s" % VERSION, "=" * 40, "",
+    t = ["GeoMar %s" % VERSION, "=" * 40, "",
          "AutoCAD 2018 o posterior y ZWCAD 2018 o posterior, en inglés o en español.", "",
-         "Escriba MEMOPRO para elegir cualquier comando en un cuadro con buscador.",
+         "Escriba GEOMAR para elegir cualquier comando en un cuadro con buscador (GMAY: la lista).",
          "Escriba MEMO_AYUDA para ver todos los comandos en la línea de comandos.",
          "Escriba MEMO_INFO para ver el programa, la carpeta y los archivos cargados.", "",
          "AutoCAD: INSTALAR.bat copia esta carpeta como bundle y se carga sola.",
-         "  Si los comandos o el menú no cargan: APPLOAD > cargue MemoPRO_Instalar.lsp",
+         "  Si los comandos o el menú no cargan: APPLOAD > cargue GeoMar_Instalar.lsp",
          "  (revisa, repara y muestra un diagnóstico).",
-         "ZWCAD (sólo la primera vez): APPLOAD > cargue %APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp",
+         "ZWCAD (sólo la primera vez): APPLOAD > cargue %APPDATA%\\GeoMar\\GeoMar_Instalar.lsp",
          "  (INSTALAR.bat copia ahí esta carpeta). Agrega las rutas de soporte, carga el",
-         "  menú MemoPRO y las barras de herramientas; después se carga solo en cada dibujo.", "",
+         "  menú GeoMar y las barras de herramientas; después se carga solo en cada dibujo.", "",
          "Archivos LISP incluidos y sus comandos:", ""]
     for d, cs in mapa:
         t.append("  %-45s %s" % (d, " ".join(cs)))
     open(os.path.join(CONT, "LEEME.txt"), "wb").write("\r\n".join(t).encode("utf-8-sig"))
 
 
-PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
+PRUEBAS_CABECERA = """# Lista de pruebas - GeoMar @VERSION@
 
 > Archivo generado por `herramientas/construir_bundle.py`, a partir de `catalogo.py`.
 > Imprime esta lista o cópiala a Excel y marca cada prueba.
@@ -2565,15 +2591,30 @@ PRUEBAS_CABECERA = """# Lista de pruebas - MemoPRO @VERSION@
 ## 0. Prueba automática (2 minutos, en cada programa)
 
 1. Abre un **dibujo nuevo** (con plantilla vacía) en AutoCAD o en ZWCAD.
-2. Escribe `MEMO_INFO`: debe decir *MemoPRO @VERSION@ en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú MemoPRO: cargado* (en ZWCAD, *Menú MemoPRO_ZW: cargado*).
-3. Escribe `MEMO_VERIFICAR` y presiona Enter: al final debe decir **Todo correcto**.
+2. Escribe `GMIN`: debe decir *GeoMar @VERSION@ en AutoCAD* (o *en ZWCAD*), la carpeta, *Biblioteca MEMO_Lib: cargada* y *Menú GeoMar: cargado* (en ZWCAD, *Menú GeoMar_ZW: cargado*).
+3. Escribe `GMVR` y presiona Enter: al final debe decir **Todo correcto**.
    Si aparece *ERROR AL CARGAR* o *NO DEFINIDO*, copia ese texto y envíamelo.
 
-## 1. Lo nuevo en 3.2.20: grupo Hidrografía, PIT 6.0 e Importar XYZ sólo para importar (probar primero)
+## 1. Lo nuevo en 4.0: GeoMar (probar primero)
+
+MemoPRO ahora se llama **GeoMar** y cada comando tiene un nombre nuevo: `GM` + dos letras (la lista completa, con el nombre de antes, está en `docs/GeoMar_Comandos.md`). Los nombres de antes siguen funcionando escritos.
 
 | # | Qué hacer | Qué debe pasar | ¿Bien? |
 |---|---|---|---|
-| H1 | Ficha *MemoPRO* de la cinta y menú *MemoPRO* | Ya no están *Nube de Puntos* ni *Batimetría*: en su lugar, **Hidrografía** con *Importar XYZ*, *Procesar Z*, *Unir XYZ*, *Exportar XYZ*, *PIT*, *PERFIL*, *Reducir sondajes*, *Tabla de colores*, *Color por Z*, *Bordes de nube*, las líneas .LNW y los bordes .BRD; *Coord. polígono* (X-Y), los lotes y los comandos viejos de XYZ en *Más comandos* | |
+| G1 | Cierra AutoCAD y ZWCAD. Doble clic en `INSTALAR.bat` | Borra `MemoPRO.bundle` y `%APPDATA%\\MemoPRO` (*Borrada: ...*) e instala `GeoMar.bundle` | |
+| G2 | Abre AutoCAD | *GeoMar 4.0.0 listo en AutoCAD*; si seguía el menú MemoPRO, *se quitó el menú anterior MemoPRO*. En la cinta, la ficha **GeoMar** (y ya no la de MemoPRO) | |
+| G3 | Pasa el cursor sobre un botón, por ejemplo *Bacheo* → *Bacheo RS* | La etiqueta termina en el nombre nuevo, por ejemplo *(GMBD)* | |
+| G4 | Escribe `GMBD`, y después `RS` | Los dos hacen lo mismo | |
+| G5 | `GEOMAR` | El cuadro de todos los comandos; *Ejecutar* corre el comando con su nombre GM | |
+| G6 | `GMAY` | La ayuda lista los comandos con su nombre GM | |
+| G7 | `GMTC` y `-GMTC` | Lo mismo que `TCOLOR` y `-TCOLOR` | |
+| G8 | ZWCAD: `APPLOAD` → `%APPDATA%\\GeoMar\\GeoMar_Instalar.lsp` | Menú **GeoMar** y barra **GeoMar**; el menú MemoPRO_ZW ya no está | |
+
+## 1a. Versión 3.2.20: grupo Hidrografía, PIT 6.0 e Importar XYZ sólo para importar
+
+| # | Qué hacer | Qué debe pasar | ¿Bien? |
+|---|---|---|---|
+| H1 | Ficha *GeoMar* de la cinta y menú *GeoMar* | Ya no están *Nube de Puntos* ni *Batimetría*: en su lugar, **Hidrografía** con *Importar XYZ*, *Procesar Z*, *Unir XYZ*, *Exportar XYZ*, *PIT*, *PERFIL*, *Reducir sondajes*, *Tabla de colores*, *Color por Z*, *Bordes de nube*, las líneas .LNW y los bordes .BRD; *Coord. polígono* (X-Y), los lotes y los comandos viejos de XYZ en *Más comandos* | |
 | H2 | `IXYZ` (o `XYZ`) | Cuadro *Importar XYZ (IXYZ)*: sólo importar; arriba quedó sólo *Etiquetas...* junto a *Buscar...* | |
 | H3 | `PZ` con *Fuente: Puntos del dibujo* → *Offset* | Cambia la Z de los puntos, sin pasar por el cuadro de importar | |
 | H4 | `PIT` → cuadro → *Signo: Profundidad* → selecciona textos de un plano de sondas | Un punto por cifra con Z negativa, en el lugar del texto (ninguno en 0,0); el reporte dice cuántos y la Z mínima y máxima | |
@@ -2733,7 +2774,7 @@ Una **polilínea cerrada a lo largo del cauce** (sus lados largos son las orilla
 | A7b | Puntos sólo junto a una orilla | Dice *Sólo una orilla tiene puntos: la otra toma su Z* | |
 | A7c | El polígono del arroyo es una polilínea 3D (`3DPOLY`) | Lo acepta y sale igual que con una polilínea normal | |
 | A8 | Enter en lugar de seleccionar el polígono del arroyo | Dice *Sin arroyo (no se seleccionó una polilínea)* y hace la malla normal | |
-| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + MemoPRO @VERSION@* | |
+| A9 | `MLL` | El encabezado dice *MALLA DE PUNTOS v4.7 + GeoMar @VERSION@* | |
 
 ## 1d. Versión 3.2.5 y 3.2.6: malla de puntos desde PUNTOS
 
@@ -2761,20 +2802,20 @@ Haz estas pruebas en cada programa que uses, 2018 o posterior: **AutoCAD en espa
 
 | # | Prueba | Resultado esperado | OK |
 |---|---|---|---|
-| Z1 | Doble clic en `INSTALAR.bat` | Windows pide permiso de administrador (responde Sí). Dice *Instalado para AutoCAD en: C:\\Program Files\\...* y *Copia para ZWCAD en: ...\\AppData\\Roaming\\MemoPRO* | |
+| Z1 | Doble clic en `INSTALAR.bat` | Windows pide permiso de administrador (responde Sí). Dice *Instalado para AutoCAD en: C:\\Program Files\\...* y *Copia para ZWCAD en: ...\\AppData\\Roaming\\GeoMar* | |
 | Z1b | `INSTALAR.bat` con AutoCAD abierto | Avisa que AutoCAD está abierto y espera a que lo cierres | |
-| Z1c | Con una copia vieja en `%APPDATA%\\Autodesk\\ApplicationPlugins\\MEMO_SISTEMA.bundle` (o `MemoPRO.bundle`): `INSTALAR.bat` | La borra antes de pedir permiso de administrador. Al abrir AutoCAD ya no sale *MEMO SISTEMA 2.5.2 listo* ni *se reemplazó la versión...* | |
+| Z1c | Con una copia vieja en `%APPDATA%\\Autodesk\\ApplicationPlugins\\MEMO_SISTEMA.bundle` (o `GeoMar.bundle`): `INSTALAR.bat` | La borra antes de pedir permiso de administrador. Al abrir AutoCAD ya no sale *MEMO SISTEMA 2.5.2 listo* ni *se reemplazó la versión...* | |
 | Z1d | Con una carpeta vieja que tenga `MEMO_Cargador.lsp` dentro de `C:\\Program Files\\Autodesk\\AutoCAD 20xx\\Support`: `INSTALAR.bat` | Al final dice *ATENCION: hay copias viejas ... dentro de AutoCAD* con esa carpeta (o el `.bundle` completo) y **no** la borra | |
-| Z2 | AutoCAD: abre un dibujo | *MemoPRO @VERSION@ listo en AutoCAD* y en la cinta la ficha *MemoPRO*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *MemoPRO* | |
-| Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de MemoPRO instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\\MemoPRO` (misma versión) no sale ese aviso | |
-| Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú MemoPRO queda en la barra de menús | |
-| Z2c | AutoCAD: ficha *MemoPRO* | Paneles en el orden del menú Memo original (@GRUPOS@), cada uno con los comandos que tenía ese grupo | |
+| Z2 | AutoCAD: abre un dibujo | *GeoMar @VERSION@ listo en AutoCAD* y en la cinta la ficha *GeoMar*, sin agregarla a mano en CUI. Si tenías las tres fichas de la 3.2.3, queda sólo *GeoMar* | |
+| Z2a | AutoCAD con una copia de una versión anterior instalada | *ATENCIÓN, hay copias anteriores de GeoMar instaladas* y debajo la carpeta que hay que borrar (el `.bundle` completo). Con la copia de `%APPDATA%\\GeoMar` (misma versión) no sale ese aviso | |
+| Z2b | AutoCAD: `APPLOAD` → `%APPDATA%\\GeoMar\\GeoMar_Instalar.lsp` | Muestra el diagnóstico (copias instaladas, menú, SECURELOAD) y deja los comandos cargados. Al reabrir AutoCAD carga solo; no pregunta nada mientras la ventana de APPLOAD está abierta y el menú GeoMar queda en la barra de menús | |
+| Z2c | AutoCAD: ficha *GeoMar* | Paneles en el orden del menú Memo original (@GRUPOS@), cada uno con los comandos que tenía ese grupo | |
 | Z2d | AutoCAD: flecha de abajo de un panel con comandos nuevos (por ejemplo *Batimetría*) | Se despliegan los comandos que no estaban en el menú original (en *Batimetría*, los de XYZ-Tools) | |
-| Z2e | Menú desplegable *MemoPRO* (barra de menús) | Mismo orden que el menú Memo original, con *Bacheo* dentro de *Estimaciones*; los comandos nuevos de cada grupo están en *Más comandos* | |
-| Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\\MemoPRO\\MemoPRO_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **MemoPRO** arriba y la barra de herramientas **MemoPRO**, y dice *listo en ZWCAD* | |
+| Z2e | Menú desplegable *GeoMar* (barra de menús) | Mismo orden que el menú Memo original, con *Bacheo* dentro de *Estimaciones*; los comandos nuevos de cada grupo están en *Más comandos* | |
+| Z3 | ZWCAD: `APPLOAD` → `%APPDATA%\\GeoMar\\GeoMar_Instalar.lsp` | *Rutas de soporte: listas*, aparecen el menú **GeoMar** arriba y la barra de herramientas **GeoMar**, y dice *listo en ZWCAD* | |
 | Z4 | ZWCAD: ciérralo, ábrelo y abre otro dibujo | El menú sigue y los comandos funcionan sin volver a usar APPLOAD | |
-| Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *MemoPRO_ZW* | Se puede mostrar una barra por grupo del menú (@BARRAS@), con sus iconos | |
-| Z6 | ZWCAD: menú *MemoPRO* → *Estimaciones* → *Bacheo* → un comando | Ejecuta el comando | |
+| Z5 | ZWCAD: clic derecho sobre una barra de herramientas → *GeoMar_ZW* | Se puede mostrar una barra por grupo del menú (@BARRAS@), con sus iconos | |
+| Z6 | ZWCAD: menú *GeoMar* → *Estimaciones* → *Bacheo* → un comando | Ejecuta el comando | |
 | Z7 | `MEMOPRO` | Cuadro con los grupos a la izquierda y sus comandos a la derecha; *Buscar* (Enter) filtra por nombre o descripción; doble clic o *Ejecutar* corre el comando | |
 | Z8 | ZWCAD: `MEMO_COMPILAR` | Avisa que sólo aplica en AutoCAD (sin error) | |
 
@@ -2942,7 +2983,7 @@ Una prueba rápida por comando: ejecútalo en `Ejercicio COMANDOS NUEVOS.dwg` y 
 def construir_pruebas():
     t = [PRUEBAS_CABECERA.replace("@VERSION@", VERSION)
          .replace("@GRUPOS@", ", ".join(g[1] for g in grupos()))
-         .replace("@BARRAS@", ", ".join("*MemoPRO %s*" % g for g, _c in barras_zwcad()))]
+         .replace("@BARRAS@", ", ".join("*GeoMar %s*" % g for g, _c in barras_zwcad()))]
     listados = set()
     for _t, panel, items, mas in grupos():
         # en el orden del menú; un comando que está en dos grupos, una vez
@@ -2954,7 +2995,7 @@ def construir_pruebas():
         t.append("| Comando | Qué debe hacer | OK |")
         t.append("|---|---|---|")
         for c in cmds:
-            t.append("| `%s` | %s | |" % (c, cat.COMANDOS[c][1].replace("|", "\\|")))
+            t.append("| `%s` (antes `%s`) | %s | |" % (cat.gm(c), c, cat.COMANDOS[c][1].replace("|", "\\|")))
     open(os.path.join(BASE, "LISTA_DE_PRUEBAS.md"), "w", encoding="utf-8").write("\n".join(t) + "\n")
 
 
@@ -2999,13 +3040,13 @@ COMPAT_REGLAS = [
 
 
 def construir_informe_compat():
-    t = ["# Compatibilidad AutoCAD / ZWCAD - MemoPRO %s" % VERSION, "",
+    t = ["# Compatibilidad AutoCAD / ZWCAD - GeoMar %s" % VERSION, "",
          "> Archivo generado por `herramientas/construir_bundle.py` (no editar a mano).", "",
          "## Programas", "",
          "| Programa | Versiones | Idioma | Instalación |",
          "|---|---|---|---|",
          "| AutoCAD | 2018 o posterior | inglés, español u otro | `INSTALAR.bat` (bundle con fichas de cinta) |",
-         "| ZWCAD | 2018 o posterior | inglés o español | `INSTALAR.bat` y una vez `MemoPRO_Instalar.lsp` dentro de ZWCAD (menú y barras de herramientas) |",
+         "| ZWCAD | 2018 o posterior | inglés o español | `INSTALAR.bat` y una vez `GeoMar_Instalar.lsp` dentro de ZWCAD (menú y barras de herramientas) |",
          "",
          "## Cambios automáticos en todas las rutinas", "",
          "Al generar el sistema, `herramientas/compat.py` revisa cada llamada de cada LISP y corrige lo que",
@@ -3037,7 +3078,7 @@ def construir_informe_compat():
 
 
 def construir_zip():
-    ruta = os.path.join(BASE, "MemoPRO_bundle.zip")
+    ruta = os.path.join(BASE, "GeoMar_bundle.zip")
     with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as z:
         for raiz, _d, archivos in os.walk(BUNDLE):
             for a in sorted(archivos):
@@ -3057,7 +3098,7 @@ def main():
     shutil.copytree(os.path.join(FUENTE, "plantillas"), os.path.join(CONT, "Plantillas"))
     construir_cargador(mapa)
     construir_instalador()
-    for nombre in ("MEMO_Cargador.lsp", "MemoPRO_Instalar.lsp"):
+    for nombre in ("MEMO_Cargador.lsp", "GeoMar_Instalar.lsp"):
         ruta = os.path.join(CONT, nombre)
         if os.path.exists(ruta):
             COMPAT_INFORME.append((nombre, [], compat.revisar(open(ruta, encoding="latin-1").read())))

@@ -2,7 +2,7 @@
 """
 Prueba automática de BNP (bordes de una nube de puntos), sin AutoCAD.
 
-Ejecuta el BNP_BordesNube.lsp REAL del bundle (MemoPRO.bundle/Contents/LISP/
+Ejecuta el BNP_BordesNube.lsp REAL del bundle (GeoMar.bundle/Contents/LISP/
 Batimetria, el que genera construir_bundle.py desde fuente/) con el intérprete
 minilisp.py y un AutoCAD simulado (POINT, capas, polilíneas, cuadro de
 diálogo, preguntas y deshacer):
@@ -37,7 +37,7 @@ from minilisp import Sym  # noqa: E402
 from probar_xyz import Abortar, Ename, campo, dot  # noqa: E402
 
 BNP = os.path.join(os.path.dirname(AQUI), "fuente", "BNP_BordesNube.lsp")
-LSP = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP", "Batimetria", "BNP_BordesNube.lsp")
+LSP = os.path.join(os.path.dirname(AQUI), "GeoMar.bundle", "Contents", "LISP", "Batimetria", "BNP_BordesNube.lsp")
 FALLAS = []
 
 
@@ -656,9 +656,9 @@ def bundle():
     datos = open(LSP, "rb").read()
     fuente = open(BNP, encoding="utf-8").read().replace("\r\n", "\n").replace("\n", "\r\n").encode("cp1252")
     cab = ("Origen: @fuente/BNP_BordesNube.lsp" in datos.decode("latin-1")
-           and datos.startswith((";;; MemoPRO %s - archivo generado" % version).encode()))
+           and datos.startswith((";;; GeoMar %s - archivo generado" % version).encode()))
     chk(cab and datos.endswith(fuente) and datos.count(b"\n") == datos.count(b"\r\n"),
-        "el archivo del bundle (MemoPRO %s) está al día con fuente/BNP_BordesNube.lsp, en ANSI y con CRLF" % version)
+        "el archivo del bundle (GeoMar %s) está al día con fuente/BNP_BordesNube.lsp, en ANSI y con CRLF" % version)
 
 
 def main():

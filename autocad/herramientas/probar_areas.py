@@ -13,7 +13,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from minilisp import Lisp, Sym  # noqa: E402
 
-LISP = os.path.join(os.path.dirname(AQUI), "MemoPRO.bundle", "Contents", "LISP")
+LISP = os.path.join(os.path.dirname(AQUI), "GeoMar.bundle", "Contents", "LISP")
 CFG = {}
 
 

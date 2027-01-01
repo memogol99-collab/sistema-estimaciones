@@ -1,10 +1,10 @@
 @echo off
 setlocal
-title MemoPRO - Desinstalar
+title GeoMar - Desinstalar
 set "QUEDAN="
 rem --- La ventana de administrador (/sistema) solo borra Program Files y ProgramData
 if /i "%~1"=="/sistema" goto cerrados
-echo En ZWCAD, ANTES de continuar: escriba MENUUNLOAD, elija MemoPRO_ZW y presione Descargar.
+echo En ZWCAD, ANTES de continuar: escriba MENUUNLOAD, elija GeoMar_ZW (y MemoPRO_ZW si sigue) y presione Descargar.
 echo Despues cierre AutoCAD y ZWCAD.
 pause
 rem --- AutoCAD y ZWCAD deben estar cerrados
@@ -21,13 +21,14 @@ if /i "%~1"=="/sistema" goto sistema
 
 rem --- Perfil del usuario (antes de pedir permisos: la ventana de
 rem     administrador puede ser de otra cuenta)
-for %%B in ("MemoPRO.bundle" "MEMO_SISTEMA.bundle") do call :borrar "%APPDATA%\Autodesk\ApplicationPlugins\%%~B"
+for %%B in ("GeoMar.bundle" "MemoPRO.bundle" "MEMO_SISTEMA.bundle") do call :borrar "%APPDATA%\Autodesk\ApplicationPlugins\%%~B"
 call :borrar "%APPDATA%\MemoPRO"
+call :borrar "%APPDATA%\GeoMar"
 
 rem --- Program Files y ProgramData: necesitan permisos de administrador
 set "HAY="
 for %%D in ("%ProgramFiles%\Autodesk\ApplicationPlugins" "%ProgramData%\Autodesk\ApplicationPlugins") do (
-  for %%B in ("MemoPRO.bundle" "MEMO_SISTEMA.bundle") do if exist "%%~D\%%~B" set "HAY=1"
+  for %%B in ("GeoMar.bundle" "MemoPRO.bundle" "MEMO_SISTEMA.bundle") do if exist "%%~D\%%~B" set "HAY=1"
 )
 if not defined HAY goto fin
 net session >nul 2>&1
@@ -39,7 +40,7 @@ echo No se dieron permisos de administrador: la copia de Program Files sigue ins
 goto fin
 :sistema
 for %%D in ("%ProgramFiles%\Autodesk\ApplicationPlugins" "%ProgramData%\Autodesk\ApplicationPlugins") do (
-  for %%B in ("MemoPRO.bundle" "MEMO_SISTEMA.bundle") do call :borrar "%%~D\%%~B"
+  for %%B in ("GeoMar.bundle" "MemoPRO.bundle" "MEMO_SISTEMA.bundle") do call :borrar "%%~D\%%~B"
 )
 :fin
 echo Listo. Su configuracion ^(MEMO_CONFIG^) queda guardada por si vuelve a instalar.
